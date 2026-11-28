@@ -86,8 +86,19 @@ menghasilkan halaman kosong di macOS (28-11-2026).
 
 Kertas laporan per nota (Penjualan/Pembelian Detil, Laba Rugi per Transaksi) mengikuti layout lama
 (`analisis/ui/laporan_cetak.json`): kepala nota kiri No. Transaksi, Tanggal, Kasir; kanan Sales, Pelanggan/Supplier,
-Catatan; tanggal nota "28 Nov 2026" dan Jml dua desimal. Laporan lain masih memakai tanggal dd/mm/yyyy dan Jml
-tanpa desimal paksa, padahal sebagian layout lamanya memakai format seperti di atas; belum diseragamkan.
+Catatan.
+
+Format tanggal dan jumlah di semua laporan mengikuti `OutputFormat` layout lamanya (pembantu di `Preview.tsx`):
+
+| Format | Contoh | Dipakai di |
+|---|---|---|
+| `tglBln` (dd Mmm yyyy) | 28 Nov 2026 | Detil, Harian (kepala tanggal), Order, Retur, Stok Opname, Laba Rugi per Transaksi dan Harian |
+| `tglBlnPanjang` (dd Mmmm yyyy) | 28 November 2026 | Penjualan/Pembelian Bulanan |
+| `tglPendek` (dd/mm/yy) | 28/11/26 | Penjualan per Barang, Kas |
+| `tglID` (dd/mm/yyyy) | 28/11/2026 | per Sales, per Supplier, jatuh tempo Piutang/Hutang, Pelunasan |
+| `jml2` (###,##0.00) | 2,00 | Jml barang, stok, margin %, Terlaris, Omset |
+
+Uang tetap tanpa desimal. Singkatan Agustus ditulis "Agu" (belum dicek dengan cetakan lama).
 
 ### Hak akses
 

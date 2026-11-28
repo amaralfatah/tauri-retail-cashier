@@ -23,6 +23,23 @@ const sum = (rows: Row[], f: (r: Row) => number) => rows.reduce((s, r) => s + f(
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const bulanTahun = (iso: string) => `${BULAN[Number(iso.slice(5, 7)) - 1] ?? iso.slice(5, 7)} ${iso.slice(0, 4)}`;
 const hari = (x: unknown) => String(x ?? "").slice(0, 10);
+
+// Format kolom mengikuti OutputFormat di layout lama (analisis/ui/laporan_cetak.json).
+const BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const tglPola = (iso: unknown, f: (d: string, m: number, y: string) => string) => {
+  const s = String(iso ?? "");
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  return m ? f(m[3], Number(m[2]) - 1, m[1]) : s;
+};
+/** "dd Mmm yyyy": 28 Nov 2026 */
+const tglBln = (iso: unknown) => tglPola(iso, (d, m, y) => `${d} ${BULAN_PENDEK[m] ?? m + 1} ${y}`);
+/** "dd Mmmm yyyy": 28 November 2026 */
+const tglBlnPanjang = (iso: unknown) => tglPola(iso, (d, m, y) => `${d} ${BULAN[m] ?? m + 1} ${y}`);
+/** "dd/mm/yy": 28/11/26 */
+const tglPendek = (iso: unknown) => tglPola(iso, (d, m, y) => `${d}/${String(m + 1).padStart(2, "0")}/${y.slice(2)}`);
+const desimal2 = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** "###,##0.00": 2,00 */
+const jml2 = (v: unknown) => desimal2.format(Number(v) || 0);
 /** Satu nota pada tanggalnya. */
 const bukaNota = (menu: string, r: Row): Buka => ({ menu, filter: { notrans: String(r.notrans ?? ""), dari: hari(r.tgltrans), sampai: hari(r.tgltrans) } });
 /** Satu tanggal ("yyyy-mm-dd") atau satu bulan ("yyyy-mm"). */
@@ -48,17 +65,6 @@ function infoRow(left: string, lv: ReactNode, right: string, rv: ReactNode, ncol
 }
 
 /* ---- Penjualan / pembelian / laba rugi per nota ---- */
-// Format kolom dari layout lama (RptTransJualDetil, RptTransBeliDetil, RptLabaRugiPerTrans):
-// tanggal nota "dd Mmm yyyy", jumlah barang "###,##0.00".
-const BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-const tglNota = (iso: unknown) => {
-  const s = String(iso ?? "");
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  return m ? `${m[3]} ${BULAN_PENDEK[Number(m[2]) - 1] ?? m[2]} ${m[1]}` : s;
-};
-const jmlFmt = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const jmlNota = (v: unknown) => jmlFmt.format(Number(v) || 0);
-
 function perNota(rows: Row[], mode: "jual" | "beli" | "lr"): Built {
   const jual = mode !== "beli";
   const lr = mode === "lr";
@@ -74,14 +80,14 @@ function perNota(rows: Row[], mode: "jual" | "beli" | "lr"): Built {
     out.push({ cls: "spasi", cells: [c("", N)] });
     // Susunan seperti layout lama: kiri No. Transaksi, Tanggal, Kasir; kanan Sales (hanya penjualan), Pelanggan/Supplier, Catatan.
     out.push(infoRow(lr && h.kode === "RJ" ? "No. Retur" : "No. Transaksi", no, jual ? "Sales" : "", h.namasales as string, N, split));
-    out.push(infoRow("Tanggal", tglNota(h.tgltrans), jual ? "Pelanggan" : "Supplier", (jual ? h.namapelanggan : h.namapemasok) as string, N, split));
+    out.push(infoRow("Tanggal", tglBln(h.tgltrans), jual ? "Pelanggan" : "Supplier", (jual ? h.namapelanggan : h.namapemasok) as string, N, split));
     out.push(infoRow("Kasir", h.namakasir as string, "Catatan", h.catatan as string, N, split));
     out.push({ cls: "head", cells: lr
       ? ["No", "Kode", "Nama Barang", "Jml", "Satuan", "Hrg.Beli", "Hrg.Jual", "Laba/Rugi"]
       : ["No", "Kode", "Nama Barang", "Jml", "Satuan", "Harga", "Subtotal"] });
     ls.forEach((r, i) => out.push({ cls: "row", cells: lr
-      ? [i + 1, r.kodebarang as string, r.namabarang as string, jmlNota(r.jmljual), r.satuanjual as string, rp(r.hrgbelij), rp(r.hrgterjual), rp(r.keuntungansubtotal)]
-      : [i + 1, r.kodebarang as string, r.namabarang as string, jmlNota(r.jmljual), r.satuanjual as string, rp(r.hrgterjual), rp(r.subtotal)] }));
+      ? [i + 1, r.kodebarang as string, r.namabarang as string, jml2(r.jmljual), r.satuanjual as string, rp(r.hrgbelij), rp(r.hrgterjual), rp(r.keuntungansubtotal)]
+      : [i + 1, r.kodebarang as string, r.namabarang as string, jml2(r.jmljual), r.satuanjual as string, rp(r.hrgterjual), rp(r.subtotal)] }));
     const total = sum(ls, (r) => n(r.subtotal));
     if (lr) {
       // Seperti aslinya: laba = jumlah laba tiap baris; retur bernilai negatif dan diskon nota tidak dikurangkan.
@@ -115,7 +121,7 @@ function harian(rows: Row[], jual: boolean): Built {
   const N = cols.length;
   const out: Def[] = [];
   for (const [tgl, ls] of groupBy(rows, (r) => String(r.tgltrans))) {
-    out.push({ cls: "grp", cells: [c(`Tanggal : ${tglID(tgl)}`, N)] });
+    out.push({ cls: "grp", cells: [c(`Tanggal : ${tglBln(tgl)}`, N)] });
     out.push({ cls: "head", cells: jual ? ["No", "No. Transaksi", "Pelanggan", "Sales", "Kasir", "Jml. Transaksi"] : ["No", "No. Transaksi", "Supplier", "Kasir", "Jml. Transaksi"] });
     ls.forEach((r, i) => out.push({ cls: "row", buka: bukaNota(jual ? "mnLapPenjualanDetil" : "mnLapPembelianDetil", r), cells: jual
       ? [i + 1, r.notrans as string, r.namapelanggan as string, r.namasales as string, r.namakasir as string, rp(r.totaltrans)]
@@ -153,7 +159,7 @@ function bulanan(rows: Row[], field: string, lr: "harian" | "bulanan" | null, to
     out.push({ cls: "grp", cells: [c(bulanan ? `Tahun : ${g}` : `${lr ? "Bulan" : "Bulan"} : ${bulanTahun(g + "-01")}`, N)] });
     out.push({ cls: "head", cells: ["No", "Tanggal", lr ? "Laba/Rugi" : "Jml. Transaksi"] });
     const per = groupBy(ls, (r) => String(r.tgltrans).slice(0, bulanan ? 7 : 10));
-    per.forEach(([k, xs], i) => out.push({ cls: "row", buka: tujuan ? bukaTanggal(tujuan, k) : undefined, cells: [i + 1, bulanan ? bulanTahun(k) : tglID(k), rp(sum(xs, (r) => n(r[field])))] }));
+    per.forEach(([k, xs], i) => out.push({ cls: "row", buka: tujuan ? bukaTanggal(tujuan, k) : undefined, cells: [i + 1, bulanan ? bulanTahun(k) : lr ? tglBln(k) : tglBlnPanjang(k), rp(sum(xs, (r) => n(r[field])))] }));
     out.push(tail(N, `${subLabel} :`, [rp(sum(ls, (r) => n(r[field])))]));
   }
   out.push({ cls: "spasi", cells: [c("", N)] });
@@ -169,7 +175,7 @@ function perBarang(rows: Row[]): Built {
   for (const [kode, ls] of groupBy(rows, (r) => String(r.kodebarang))) {
     out.push({ cls: "grp", cells: [c(`Kode Barang : ${kode}    Barcode : ${ls[0].barcode ?? ""}    Nama Barang : ${ls[0].namabarang ?? ""}`, N)] });
     out.push({ cls: "head", cells: ["No", "No. Transaksi", "Tgl", "Jml", "", "Harga", "Subtotal", "Pelanggan", "Sales"] });
-    ls.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.notrans as string, tglID(r.tgltrans), qty(r.jmljual), r.satuanjual as string, rp(r.hrgterjual), rp(r.subtotal), r.namapelanggan as string, r.namasales as string] }));
+    ls.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.notrans as string, tglPendek(r.tgltrans), jml2(r.jmljual), r.satuanjual as string, rp(r.hrgterjual), rp(r.subtotal), r.namapelanggan as string, r.namasales as string] }));
     out.push(tail(N - 2, "Total per Barang :", [rp(sum(ls, (r) => n(r.subtotal))), ""]));
   }
   out.push({ cls: "spasi", cells: [c("", N)] });
@@ -198,7 +204,7 @@ function kas(rows: Row[]): Built {
   const cols: Col[] = [{ w: 5, a: "r" }, { w: 14 }, { w: 10 }, { w: 15 }, { w: 22 }, { w: 11, a: "r" }, { w: 11, a: "r" }, { w: 12, a: "r" }];
   const N = cols.length;
   const out: Def[] = [{ cls: "head", cells: ["No", "No. Kas", "Tgl.", "No. Ref", "Keterangan", "Keluar", "Masuk", "Saldo Akhir"] }];
-  rows.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.nokas as string, tglID(r.tglkas), (r.noreftrans as string) ?? "", (r.keterangan as string) ?? "", rp(r.keluar), rp(r.masuk), rp(r.saldo)] }));
+  rows.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.nokas as string, tglPendek(r.tglkas), (r.noreftrans as string) ?? "", (r.keterangan as string) ?? "", rp(r.keluar), rp(r.masuk), rp(r.saldo)] }));
   const masuk = sum(rows, (r) => n(r.masuk));
   const keluar = sum(rows, (r) => n(r.keluar));
   out.push({ cls: "spasi", cells: [c("", N)] });
@@ -219,7 +225,7 @@ function stok(rows: Row[], ctx: StokCtx, detil: boolean): Built {
   const out: Def[] = [];
   const nilaiBeli = (r: Row) => n(r.stokakhir) * n(r.hrgbeli);
   const nilaiJual = (r: Row) => n(r.stokakhir) * n(r.hrgjual);
-  const totals = (ls: Row[]) => [qty(sum(ls, (r) => n(r.stokakhir))), rp(sum(ls, nilaiBeli)), rp(sum(ls, nilaiJual))];
+  const totals = (ls: Row[]) => [jml2(sum(ls, (r) => n(r.stokakhir))), rp(sum(ls, nilaiBeli)), rp(sum(ls, nilaiJual))];
   for (const [kel, lk] of groupBy(rows, (r) => String(r.kodekelompok ?? ""))) {
     out.push({ cls: "grp", cells: [c(`Kelompok : ${ctx.kelompok.get(kel) ?? ""}${kel ? ` (${kel})` : ""}`, N)] });
     for (const [kat, ls] of groupBy(lk, (r) => String(r.kodekategori ?? ""))) {
@@ -230,9 +236,9 @@ function stok(rows: Row[], ctx: StokCtx, detil: boolean): Built {
       ls.forEach((r, i) => {
         const hb = n(r.hrgbeli), hj = n(r.hrgjual);
         out.push({ cls: "row", cells: detil
-          ? [i + 1, r.kodebarang as string, r.namabarang as string, (r.barcode as string) ?? "", r.kodesatuan as string, qty(r.stokawal), qty(r.stokmasuk), qty(r.stokkeluar), qty(r.stokopname), qty(r.stokakhir),
-            rp(hb), rp(hj), r.marginpersen != null ? qty(r.marginpersen) : hb ? qty(((hj - hb) / hb) * 100) : "0", rp(r.marginnilai ?? hj - hb), rp(nilaiBeli(r)), rp(nilaiJual(r))]
-          : [i + 1, r.kodebarang as string, r.namabarang as string, r.kodesatuan as string, qty(r.stokawal), qty(r.stokmasuk), qty(r.stokkeluar), qty(r.stokopname), qty(r.stokakhir)] });
+          ? [i + 1, r.kodebarang as string, r.namabarang as string, (r.barcode as string) ?? "", r.kodesatuan as string, jml2(r.stokawal), jml2(r.stokmasuk), jml2(r.stokkeluar), jml2(r.stokopname), jml2(r.stokakhir),
+            rp(hb), rp(hj), r.marginpersen != null ? jml2(r.marginpersen) : hb ? jml2(((hj - hb) / hb) * 100) : jml2(0), rp(r.marginnilai ?? hj - hb), rp(nilaiBeli(r)), rp(nilaiJual(r))]
+          : [i + 1, r.kodebarang as string, r.namabarang as string, r.kodesatuan as string, jml2(r.stokawal), jml2(r.stokmasuk), jml2(r.stokkeluar), jml2(r.stokopname), jml2(r.stokakhir)] });
       });
       if (detil) out.push({ cls: "sub", cells: [c("Total per Kategori :", 9, "r"), ...totals(ls).slice(0, 1), c("", 4), ...totals(ls).slice(1)] });
     }
@@ -248,7 +254,7 @@ function stok(rows: Row[], ctx: StokCtx, detil: boolean): Built {
 function batasStok(rows: Row[], max: boolean): Built {
   const cols: Col[] = [{ w: 6, a: "r" }, { w: 18 }, { w: 40 }, { w: 12, a: "r" }, { w: 10 }, { w: 14, a: "r" }];
   const out: Def[] = [{ cls: "head", cells: ["No", "Kode", "Nama Barang", "Jml. Stok", "Satuan", max ? "Maksimum" : "Minimal"] }];
-  rows.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.kodebarang as string, r.namabarang as string, qty(r.stokakhir), r.kodesatuan as string, qty(max ? r.stokmax : r.stokmin)] }));
+  rows.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.kodebarang as string, r.namabarang as string, jml2(r.stokakhir), r.kodesatuan as string, jml2(max ? r.stokmax : r.stokmin)] }));
   return { cols, rows: out };
 }
 
@@ -263,11 +269,11 @@ function orderRetur(rows: Row[], kind: "order_jual" | "order_beli" | "retur_jual
     const h = ls[0];
     out.push({ cls: "spasi", cells: [c("", N)] });
     out.push(infoRow("No. Transaksi", no, "Kasir", h.namakasir as string, N, 4));
-    out.push(infoRow("Tanggal", tglID(h.tgllap), jual ? "Pelanggan" : "Supplier", (jual ? h.namapelanggan : h.namapemasok) as string, N, 4));
+    out.push(infoRow("Tanggal", tglBln(h.tgllap), jual ? "Pelanggan" : "Supplier", (jual ? h.namapelanggan : h.namapemasok) as string, N, 4));
     out.push(infoRow(jual && order ? "Sales" : "Catatan", jual && order ? (h.namasales as string) : (h.catatan as string), order ? "Status" : "", order ? (n(h.status) === 1 ? "Sudah diambil" : "Belum diambil") : "", N, 4));
     if (jual && order) out.push(infoRow("Catatan", h.catatan as string, "", "", N, 4));
     out.push({ cls: "head", cells: ["No", "Kode", "Nama Barang", "Jml", "Satuan", "Harga", "Subtotal"] });
-    ls.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.kodebarang as string, r.namabarang as string, qty(r.jmljual), r.satuanjual as string, rp(r.hrgterjual), rp(r.subtotal)] }));
+    ls.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.kodebarang as string, r.namabarang as string, jml2(r.jmljual), r.satuanjual as string, rp(r.hrgterjual), rp(r.subtotal)] }));
     out.push(tail(N, "Total :", [rp(sum(ls, (r) => n(r.subtotal)))]));
     if (jual && order) out.push(tail(N, "Uang Muka :", [rp(h.jmlbayar)], "sub2"));
   }
@@ -316,7 +322,7 @@ function peringkat(rows: Row[], omset: boolean): Built {
   const cols: Col[] = [{ w: 6, a: "r" }, { w: 20 }, { w: 40 }, { w: 22, a: "r" }, { w: 12 }];
   const N = cols.length;
   const out: Def[] = [{ cls: "head", cells: ["No", "Kode", "Nama Barang", omset ? "Total Penjualan" : "Jumlah Terjual", "Satuan"] }];
-  rows.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.kodebarang as string, r.namabarang as string, omset ? rp(r.jmlomset) : qty(r.jmltotal), r.kodesatuan as string] }));
+  rows.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.kodebarang as string, r.namabarang as string, jml2(omset ? r.jmlomset : r.jmltotal), r.kodesatuan as string] }));
   if (omset) {
     out.push({ cls: "spasi", cells: [c("", N)] });
     out.push({ cls: "tot", cells: [c("Total :", 3, "r"), rp(sum(rows, (r) => n(r.jmlomset))), ""] });
@@ -333,9 +339,9 @@ function opname(rows: Row[]): Built {
     const h = ls[0];
     out.push({ cls: "spasi", cells: [c("", N)] });
     out.push(infoRow("No. Transaksi", no, "Petugas", h.namakasir as string, N, 4));
-    out.push(infoRow("Tanggal", tglID(h.tgllap), "Catatan", (h.catatan as string) ?? "", N, 4));
+    out.push(infoRow("Tanggal", tglBln(h.tgllap), "Catatan", (h.catatan as string) ?? "", N, 4));
     out.push({ cls: "head", cells: ["No", "Kode", "Nama Barang", "Satuan", "Jml. Opname", "Jml. Asli", "Stok Akhir"] });
-    ls.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.kodebarang as string, r.namabarang as string, r.kodesatuan as string, qty(r.selisih), qty(r.stokasal), qty(n(r.stokasal) + n(r.selisih))] }));
+    ls.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.kodebarang as string, r.namabarang as string, r.kodesatuan as string, jml2(r.selisih), jml2(r.stokasal), jml2(n(r.stokasal) + n(r.selisih))] }));
   }
   return { cols, rows: out };
 }
