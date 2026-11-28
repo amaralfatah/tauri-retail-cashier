@@ -13,6 +13,8 @@ export const UKURAN_TAMPILAN: ReadonlyArray<readonly [string, string]> = [
 
 export async function terapkanUkuran(nilai: string = getLocal("ukuranTampilan")) {
   const f = (Number(nilai) || 100) / 100;
+  // Dipakai CSS untuk ukuran yang harus tetap di layar, mis. ruang tombol jendela macOS.
+  document.documentElement.style.setProperty("--zoom-tampilan", String(f));
   try {
     await getCurrentWebview().setZoom(f);
   } catch {

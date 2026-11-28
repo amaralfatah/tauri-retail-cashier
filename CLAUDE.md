@@ -12,6 +12,8 @@ jadi tata letak layar lama boleh dipakai. Nama aplikasinya sekarang KasirJet (li
 - Lihat tampilan tanpa Tauri: buka `http://localhost:1420` di browser biasa saat `npm run dev` atau `tauri dev` berjalan.
   `src/dev/tauriMock.ts` meniru backend dengan data contoh, hanya saat pengembangan dan hanya di luar jendela Tauri.
   Perintah yang belum ditiru mengembalikan `null` dan tercatat di console sebagai `[tauriMock]`. Tambahkan ke switch-nya kalau perlu.
+- Bar judul gabungan macOS (seperti Excel; `src/lib/bilahJendela.ts`, `titleBarStyle: "Overlay"`) hanya tampil di jendela Tauri macOS.
+  Lihat di browser dev lewat `?simulasiBilahMac=1`. Jendela minimal 720px supaya muat setengah layar; cek layar baru di lebar itu.
 
 ## Tampilan: sudah pindah penuh ke shadcn (`modern`)
 

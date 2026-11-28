@@ -122,14 +122,19 @@ function DialogBody({ page, kontak }: { page: Page; kontak?: KontakAwal }) {
   }
 }
 
-function PopupItems(props: { nodes: MenuNode[]; kasir: boolean; ditolak: ReadonlySet<string>; onPick: (n: MenuNode) => void; sub?: boolean }) {
+function PopupItems(props: { nodes: MenuNode[]; kasir: boolean; ditolak: ReadonlySet<string>; onPick: (n: MenuNode) => void; sub?: boolean; kiri?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
+  // Jendela sempit (mis. setengah layar): submenu membuka ke kiri kalau di kanan tidak muat.
+  const [subKiri, setSubKiri] = useState(false);
   return (
     <ul data-slot="menu"
       className={cn("m-0 min-w-52 list-none rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-lg",
-        props.sub ? "absolute top-[-5px] left-full ml-1" : "relative")}>
+        props.sub ? (props.kiri ? "absolute top-[-5px] right-full mr-1" : "absolute top-[-5px] left-full ml-1") : "relative")}>
       {props.nodes.filter((n) => allowedFor(props.kasir, n, props.ditolak)).map((n, i, tampil) => (
-        <li key={n.id} className="relative" onMouseEnter={() => setOpen(n.children.length ? n.id : null)}>
+        <li key={n.id} className="relative" onMouseEnter={(e) => {
+          setOpen(n.children.length ? n.id : null);
+          if (n.children.length) setSubKiri(e.currentTarget.getBoundingClientRect().right + 240 > window.innerWidth);
+        }}>
           {pisahMenu(tampil[i - 1], n) && <div role="separator" data-slot="menu-separator" className="-mx-1 my-1 h-px bg-border" />}
           <button type="button" data-slot="menu-item"
             className={cn("flex w-full cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 text-left outline-none",
@@ -139,7 +144,7 @@ function PopupItems(props: { nodes: MenuNode[]; kasir: boolean; ditolak: Readonl
             <span>{n.caption}</span>
             {n.children.length > 0 && <ChevronRight className="size-4 text-muted-foreground" />}
           </button>
-          {open === n.id && <PopupItems sub nodes={n.children} kasir={props.kasir} ditolak={props.ditolak} onPick={props.onPick} />}
+          {open === n.id && <PopupItems sub kiri={subKiri} nodes={n.children} kasir={props.kasir} ditolak={props.ditolak} onPick={props.onPick} />}
         </li>
       ))}
     </ul>
@@ -298,17 +303,18 @@ export default function App() {
     return () => document.removeEventListener("mousedown", outside);
   }, [popup]);
 
-  if (splash) return <Splash namaUsaha={setting.namausaha} />;
+  if (splash) return <><BilahGeser /><Splash namaUsaha={setting.namausaha} /></>;
   if (!ready || !statusDimuat) return null;
   if (komputer?.perluPilihan || awalBuka) {
-    return <PilihanAwal namaUsaha={setting.namausaha} onSelesai={() => { setAwalBuka(false); setReady(false); setMulaiKe((n) => n + 1); }} />;
+    return <><BilahGeser /><PilihanAwal namaUsaha={setting.namausaha} onSelesai={() => { setAwalBuka(false); setReady(false); setMulaiKe((n) => n + 1); }} /></>;
   }
   if (!user) {
-    return <Login namaUsaha={setting.namausaha} onLogin={(u) => { setUser(u); open("home"); }} />;
+    return <><BilahGeser /><Login namaUsaha={setting.namausaha} onLogin={(u) => { setUser(u); open("home"); }} /></>;
   }
-  if (user.must_change) return <GantiPassword wajib onDone={() => setUser({ ...user, must_change: false })} />;
+  if (user.must_change) return <><BilahGeser /><GantiPassword wajib onDone={() => setUser({ ...user, must_change: false })} /></>;
 
   const isKasir = user.level === "Kasir";
+  const bilahMac = document.documentElement.dataset.bilah === "mac";
   const logout = async () => { await api.logout(); setUser(null); setDialogs([]); open("home"); };
   const lepasKasir = (k: Kasir) => { delete isiKasir.current[k]; setHidup((h) => { const n = { ...h }; delete n[k]; return n; }); };
   const ada = (k: Kasir) => !!hidup[k] || page === k;
@@ -418,43 +424,68 @@ export default function App() {
       </span>
     );
   };
+  // Status Pusat, versi baru, dan tema. Di macOS ada di kiri bar judul (seperti AutoSave di Excel); di Windows di kanan navigasi.
+  const alatStatus = (
+    <>
+      <IkonStatusPusat onBuka={() => { void muatStatusPusat(); setBukaPusat(true); }} />
+      {versiBaru && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          data-slot="tombol-versi-baru"
+          aria-label={`Versi baru ${versiBaru.versi} tersedia. Klik untuk memperbarui.`}
+          title={`Versi baru ${versiBaru.versi} tersedia`}
+          className="relative h-8 gap-1.5 px-2 text-[13px] font-medium text-primary hover:bg-foreground/6 hover:text-primary"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={bukaPembaruan}
+        >
+          <CircleArrowDownIcon className="size-4" />
+          <span className="hidden @min-[1480px]/nav:inline">Versi Baru</span>
+          <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-muted" />
+        </Button>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-label={resolvedTheme === "dark" ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
+        title={resolvedTheme === "dark" ? "Mode Terang (ramah mata di ruangan terang)" : "Mode Gelap (redup)"}
+        className="h-8 gap-1.5 px-2 text-[13px] font-medium text-foreground/80 hover:bg-foreground/6 hover:text-foreground"
+        onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+      >
+        {resolvedTheme === "dark" ? <SunIcon className="size-4 text-warning" /> : <MoonIcon className="size-4" />}
+        <span className="hidden @min-[1480px]/nav:inline">{resolvedTheme === "dark" ? "Terang" : "Gelap"}</span>
+      </Button>
+    </>
+  );
   return (
     <AppCtx.Provider value={{ user, setting, reloadSetting, go, ditolak, setJudul }}>
       <div className="mdi-app">
+        {bilahMac && (
+          // Bar judul gabungan macOS, seperti Excel: tombol jendela di kiri, judul di tengah, alat di kanan.
+          // Tingginya dibagi zoom tampilan supaya tetap sejajar dengan tombol jendela (trafficLightPosition di tauri.conf.json).
+          <header className="mdi-bilah-judul no-print @container/nav grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 bg-muted px-2.5" data-tauri-drag-region>
+            {/* Kolom kiri dan kanan sama lebar, jadi judul tepat di tengah jendela; kalau sempit, judul yang terpotong. */}
+            <div className="mdi-bilah-kiri flex items-center gap-0.5 self-stretch" data-tauri-drag-region>{alatStatus}</div>
+            {/* Seperti nama file di Excel: nama toko tebal, nama layar lebih redup. */}
+            <span className="pointer-events-none truncate text-center text-[13px] text-foreground/60">
+              <span className="font-semibold text-foreground">{setting.namausaha || "KasirJet"}</span> — {child.caption}
+            </span>
+            <div className="flex items-center justify-end gap-0.5 self-stretch" data-tauri-drag-region>
+              {sessionButtons.map((b, i) => renderToolBtn(b, i > 0))}
+            </div>
+          </header>
+        )}
         <nav className="mdi-toolbar no-print @container/nav flex h-11 items-center gap-0.5 overflow-x-auto border-b border-border bg-muted px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Menu utama" ref={toolbarRef}>
           {mainButtons.map((b, i) => renderToolBtn(b, i > 0 && !!b.sepBefore))}
-          <span className="flex-1" />
-          <IkonStatusPusat onBuka={() => { void muatStatusPusat(); setBukaPusat(true); }} />
-          {versiBaru && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              data-slot="tombol-versi-baru"
-              aria-label={`Versi baru ${versiBaru.versi} tersedia. Klik untuk memperbarui.`}
-              title={`Versi baru ${versiBaru.versi} tersedia`}
-              className="relative h-8 gap-1.5 px-2 text-[13px] font-medium text-primary hover:bg-foreground/6 hover:text-primary"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={bukaPembaruan}
-            >
-              <CircleArrowDownIcon className="size-4" />
-              <span className="hidden @min-[1480px]/nav:inline">Versi Baru</span>
-              <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-muted" />
-            </Button>
+          {!bilahMac && (
+            <>
+              <span className="flex-1" />
+              {alatStatus}
+              {sessionButtons.map((b, i) => renderToolBtn(b, i === 0))}
+            </>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={resolvedTheme === "dark" ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
-            title={resolvedTheme === "dark" ? "Mode Terang (ramah mata di ruangan terang)" : "Mode Gelap (redup)"}
-            className="h-8 gap-1.5 px-2 text-[13px] font-medium text-foreground/80 hover:bg-foreground/6 hover:text-foreground"
-            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          >
-            {resolvedTheme === "dark" ? <SunIcon className="size-4 text-warning" /> : <MoonIcon className="size-4" />}
-            <span className="hidden @min-[1480px]/nav:inline">{resolvedTheme === "dark" ? "Terang" : "Gelap"}</span>
-          </Button>
-          {sessionButtons.map((b, i) => renderToolBtn(b, i === 0))}
         </nav>
         {popup && popNode && (
           <div className="no-print fixed z-40 mt-1" style={{ left: popup.left, top: popup.top }} ref={popupRef}>
@@ -605,4 +636,10 @@ function Jam() {
 function EscTutup(props: { onClose: () => void }) {
   useTopEscape(props.onClose);
   return null;
+}
+
+/** Pegangan geser jendela di layar sebelum masuk (tanpa header menu), hanya saat bar judul gabungan macOS aktif. */
+function BilahGeser() {
+  if (document.documentElement.dataset.bilah !== "mac") return null;
+  return <div aria-hidden className="no-print fixed inset-x-0 top-0 z-[60] h-10" data-tauri-drag-region />;
 }

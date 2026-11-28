@@ -9,6 +9,12 @@ h1, h2, h3 { margin: 0; }
  * Toolbar, menu, dan status bar digambar di App.tsx dengan kelas Tailwind dan token tema.
  * Di sini hanya tata letak dasarnya. Nama kelas mdi-* tetap dipakai aturan cetak di bawah.
  */
+/* macOS: bar judul gabungan di atas navigasi (lihat src/lib/bilahJendela.ts dan trafficLightPosition di tauri.conf.json).
+ * Tinggi dan ruang tombol jendela dibagi zoom tampilan supaya tetap 40pt dan ±78pt di layar pada 100/115/125%.
+ * Saat layar penuh macOS menyembunyikan tombol jendela, jadi ruangnya dilepas. */
+.mdi-bilah-judul { height: calc(40px / var(--zoom-tampilan, 1)); }
+html:not([data-layar-penuh]) .mdi-bilah-kiri { padding-left: calc(68px / var(--zoom-tampilan, 1)); }
+.mdi-app:has(> .mdi-bilah-judul) { grid-template-rows: auto auto 1fr auto; }
 .mdi-app { display: grid; grid-template-rows: auto 1fr auto; height: 100%; position: relative; font-family: var(--font-app); color: var(--foreground); background: var(--background); }
 .mdi-child-body { flex: 1; min-height: 0; overflow: auto; background: var(--background); font: 14px var(--font-app); }
 
