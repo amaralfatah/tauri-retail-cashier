@@ -54,7 +54,7 @@ pub const DATA: &[&str] = &[
     "poin_member", "poin_histori", "poin_tukar", "poin_koreksi", "db_info", "alat_item_hapus",
     "alat_hitung_stok", "alat_hitung_kas", "alat_sinkron_harga_beli", "alat_sinkron_jual",
     "alat_daftar_transaksi", "alat_hapus_transaksi", "alat_hapus_data", "impor_jenis", "nt_list", "nt_jenis_save", "nt_jenis_delete", "nt_item_save", "nt_item_delete",
-    "save_stok_awal", "barang_label", "save_opname_stok", "label_barang_find", "katalog_barang", "promo_list",
+    "save_stok_awal", "barang_label", "save_opname_stok", "label_barang_find", "katalog_barang", "riwayat_stok", "promo_list",
     "promo_save", "promo_delete", "promo_barang",
 ];
 

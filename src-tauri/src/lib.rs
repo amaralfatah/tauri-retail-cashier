@@ -223,6 +223,7 @@ daftar_perintah![
     inventori::save_opname_stok,
     inventori::label_barang_find,
     inventori::katalog_barang,
+    inventori::riwayat_stok,
     promo::promo_list,
     promo::promo_save,
     promo::promo_delete,

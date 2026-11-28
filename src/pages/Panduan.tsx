@@ -154,6 +154,7 @@ const BAGIAN: Bagian[] = [
         "Filter menyaring daftar. Muat Ulang menghapus saringan.",
         "Ekspor menyimpan daftar ke file. Cetak mencetak daftarnya.",
       ] },
+      { p: "Untuk melihat asal angka stok, pilih barang di Data Barang lalu klik Riwayat Stok. Di sana tampil penjualan, pembelian, retur, stok opname, dan stok awal barang itu. Kolom Sisa dihitung dari stok awal, jadi baris terakhirnya sama dengan Stok Akhir. Baris Tanpa nota berasal dari data Toko Pro lama yang notanya sudah tidak ada, dan tetap ikut dihitung. Kalau KasirJet memberi tahu angkanya tidak cocok, Manager bisa membetulkannya di Alat Bantu, Perbaiki Data, Hitung Ulang Stok Akhir Barang." },
       { p: "Barang bisa memakai beberapa satuan dengan harga masing-masing (Harga Multi Satuan) dan harga khusus tiap level pelanggan (Harga Level). Fitur ini aktif kalau dinyalakan di Pengaturan Program, tab Penjualan." },
       { p: "Data yang sudah dipakai di transaksi tidak bisa dihapus. Program memberi tahu Anda, dan Anda bisa menonaktifkan datanya saja." },
       { p: "Akun Kasir tidak bisa membuka daftar ini." },
