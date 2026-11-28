@@ -1,5 +1,6 @@
 import { sekarang } from "@/format";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { jenisById, rincianTerakhir } from "./pages/laporan/defs";
 import { ChevronDownIcon, ChevronRight, CircleArrowDownIcon, MoonIcon, SunIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ import { Modal } from "./components/Modal";
 import { formSize, useTinggiJudul } from "./vb/VbForm";
 import { ModalFrame, useTopEscape } from "./vb/VbGrid";
 import {
-  allowedFor, DEFAULT_CAPTION, DIALOG_FORM, isDialog, MENU, MenuNode, Page, SEP_BEFORE, TARGETS, TOOLBAR, ToolBtn,
+  allowedFor, DEFAULT_CAPTION, DIALOG_FORM, isDialog, MENU_HEADER, MenuNode, Page, SEP_BEFORE, TARGETS, TOOLBAR, ToolBtn,
 } from "./vb/shell";
 import { CobaLagiDialog } from "./components/CobaLagiDialog";
 import { IkonStatusPusat, PeringatanPusat, ringkasStatus } from "./components/StatusPusat";
@@ -275,6 +276,8 @@ export default function App() {
     open(p, undefined, undefined, kontak);
   };
 
+  const setJudul = useCallback((caption: string) => setChild((c) => (c.caption === caption ? c : { ...c, caption })), []);
+
   // Judul pendek: nama toko lalu layar yang sedang dibuka.
   const windowTitle = `${setting.namausaha || "KasirJet"} — ${child.caption}`;
   useEffect(() => {
@@ -320,6 +323,16 @@ export default function App() {
 
   const pick = (n: MenuNode) => {
     setPopup(null);
+    if (n.menus) {
+      // Pilihan Laporan: buka di rincian terakhir yang dipakai komputer ini, kalau masih boleh dibuka.
+      const jenis = jenisById(n.nama.slice(4));
+      const boleh = (m: string) => allowedFor(isKasir, { id: m, nama: m, caption: "", children: [] }, ditolak);
+      const akhir = jenis ? rincianTerakhir(jenis.id) : undefined;
+      const menu = akhir && n.menus.includes(akhir) && boleh(akhir) ? akhir : n.menus.find(boleh);
+      if (!menu) { setInfo("Anda tidak punya hak akses ke laporan ini."); return; }
+      open("laporan", n.caption, menu);
+      return;
+    }
     const t = TARGETS[n.nama];
     if (ditolak.has(n.nama)) { setInfo("Anda tidak punya hak akses ke menu ini."); return; }
     if (!t) { setInfo(n.nama.startsWith("mnLap") ? "Laporan ini belum tersedia di versi ini." : "Menu ini belum tersedia di versi ini."); return; }
@@ -331,7 +344,7 @@ export default function App() {
     if (b.key === "home") return open("home");
     if (b.key === "logoff") return mintaLogoff();
     if (b.key === "keluar") return mintaKeluar();
-    const node = MENU.find((m) => m.nama === b.menu);
+    const node = MENU_HEADER.find((m) => m.nama === b.menu);
     if (!node) return;
     if (!node.children.length) return pick(node);
     const r = el.getBoundingClientRect();
@@ -341,13 +354,13 @@ export default function App() {
 
   const buttons = TOOLBAR.filter((b) => {
     if (!b.menu) return true;
-    const node = MENU.find((m) => m.nama === b.menu);
+    const node = MENU_HEADER.find((m) => m.nama === b.menu);
     return node ? allowedFor(isKasir, node, ditolak) : !isKasir;
   });
   const SESSION_KEYS = new Set(["logoff", "keluar"]);
   const mainButtons = buttons.filter((b) => !SESSION_KEYS.has(b.key));
   const sessionButtons = buttons.filter((b) => SESSION_KEYS.has(b.key));
-  const popNode = popup ? MENU.find((m) => m.nama === TOOLBAR.find((b) => b.key === popup.key)?.menu) : undefined;
+  const popNode = popup ? MENU_HEADER.find((m) => m.nama === TOOLBAR.find((b) => b.key === popup.key)?.menu) : undefined;
 
   const page = child.page;
   const activeKey: string =
@@ -367,7 +380,7 @@ export default function App() {
     const isKeluar = b.key === "keluar";
     const sesi = b.key === "logoff" || isKeluar;
     // Tombol yang membuka daftar menu diberi tanda panah, supaya beda dengan tombol yang langsung berpindah layar.
-    const bukaMenu = !!MENU.find((m) => m.nama === b.menu)?.children.length;
+    const bukaMenu = !!MENU_HEADER.find((m) => m.nama === b.menu)?.children.length;
     const Ikon = b.icon;
     return (
       <span key={b.key} className="flex items-center">
@@ -416,7 +429,7 @@ export default function App() {
     );
   };
   return (
-    <AppCtx.Provider value={{ user, setting, reloadSetting, go }}>
+    <AppCtx.Provider value={{ user, setting, reloadSetting, go, ditolak, setJudul }}>
       <div className="mdi-app">
         <nav className="mdi-toolbar no-print @container/nav flex h-11 items-center gap-0.5 overflow-x-auto border-b border-border bg-muted px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Menu utama" ref={toolbarRef}>
           {mainButtons.map((b, i) => renderToolBtn(b, i > 0 && !!b.sepBefore))}

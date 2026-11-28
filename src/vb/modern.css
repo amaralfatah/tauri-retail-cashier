@@ -310,3 +310,21 @@
 .tj-grid input.r {
   text-align: right;
 }
+
+/* ---- Laporan di layar (TabelLayar): baris sama dengan kertas cetak, gaya sama dengan VbGrid ---- */
+.vb-modern .lap-layar-wrap { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.vb-modern .lap-layar { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; color: var(--foreground); font-variant-numeric: tabular-nums; }
+.vb-modern .lap-layar td { padding: 4px 8px; border-bottom: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent); vertical-align: top; overflow-wrap: anywhere; }
+.vb-modern .lap-layar td.r { text-align: right; }
+.vb-modern .lap-layar td.c { text-align: center; }
+.vb-modern .lap-layar tr.head td { background: var(--muted); font-weight: 600; letter-spacing: -0.01em; border-bottom-color: color-mix(in oklab, var(--foreground) 25%, transparent); }
+.vb-modern .lap-layar tr.grp td { font-weight: 700; padding-top: 12px; border-bottom: none; }
+.vb-modern .lap-layar tr.info td { border-bottom: none; padding-top: 1px; padding-bottom: 1px; }
+.vb-modern .lap-layar tr.sub td, .vb-modern .lap-layar tr.sub2 td { font-weight: 600; background: color-mix(in oklab, var(--muted) 45%, var(--card)); }
+.vb-modern .lap-layar tr.tot td { font-weight: 700; background: var(--muted); border-top: 2px solid var(--foreground); border-bottom: none; }
+.vb-modern .lap-layar tr.spasi td { height: 10px; padding: 0; border-bottom: none; }
+.vb-modern .lap-layar tr[data-buka] { cursor: default; }
+.vb-modern .lap-layar tr[data-buka]:hover td { background: color-mix(in oklab, var(--muted) 60%, var(--card)); }
+.vb-modern .lap-layar tr[data-buka][aria-selected="true"] td { background: color-mix(in oklab, var(--primary) 16%, var(--card)); }
+.vb-modern .lap-layar tr[data-buka]:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.vb-modern .lap-layar-kosong { padding: 48px 16px; text-align: center; font-size: 14px; color: var(--muted-foreground); }

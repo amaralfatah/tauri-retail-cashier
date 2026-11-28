@@ -5,10 +5,12 @@ import {
 import menuData from "./menu.json";
 import type { MasterTable } from "../api";
 import type { Tab } from "../pages/Laporan";
+import { SUSUNAN } from "../pages/laporan/defs";
 
 export type Page = "panduan" | "keuangan" | "database" | "alat" | "poin" | "nontunai" | "stokawal" | "barcode" | "pricetag" | "katalog" | "promodiskon" | "promobonus" | "promopdp" | "home" | "jual" | "beli" | "orderjual" | "orderbeli" | "opname" | "master" | "satuan" | "kelompok" | "kategori" | "laporan" | "pengaturan" | "pengguna" | "returjual" | "returbeli" | "returbelibrg" | "piutang" | "hutang";
 
-export interface MenuNode { id: string; nama: string; caption: string; children: MenuNode[] }
+/** `menus`: hanya pada pilihan Laporan di menu header; namamenu laporan asli yang dicakup pilihan itu. */
+export interface MenuNode { id: string; nama: string; caption: string; children: MenuNode[]; menus?: string[] }
 
 /** Menu aplikasi lama yang sengaja dihilangkan (registrasi/aktivasi lisensi). */
 export const MENU_SEMBUNYI: ReadonlySet<string> = new Set(["mnBantuanRegistrasi"]);
@@ -26,7 +28,44 @@ function saringMenu(nodes: MenuNode[]): MenuNode[] {
   return [...hasil.filter((n) => MENU_DULUAN.has(n.nama)), ...hasil.filter((n) => !MENU_DULUAN.has(n.nama))];
 }
 
+/** Pohon menu asli (namamenu dan idmenu sama dengan tabel MDMENU). Dasar hak akses. */
 export const MENU = saringMenu(menuData as MenuNode[]);
+
+/** Daun di bawah satu node, per namamenu. */
+function daunMenu(n: MenuNode, m = new Map<string, MenuNode>()): Map<string, MenuNode> {
+  if (!n.children.length) m.set(n.nama, n);
+  n.children.forEach((c) => daunMenu(c, m));
+  return m;
+}
+
+/**
+ * Menu Laporan disusun seperti layar Laporan (`SUSUNAN`): kelompok lama, lalu satu pilihan per laporan.
+ * - "header": pilihan laporan membawa `menus`; Rincian (Harian, Bulanan, ...) dipilih di layarnya.
+ * Kelompok yang isinya satu laporan (Laba Rugi) tidak dibuat bertingkat dua.
+ * - "akses": daun tetap menu asli (idmenu yang disimpan di hak akses), dikelompokkan per laporan dengan nama rinciannya.
+ */
+function susunLaporan(menu: MenuNode[], mode: "header" | "akses"): MenuNode[] {
+  return menu.map((root) => {
+    if (root.nama !== "mnLaporan") return root;
+    const daun = daunMenu(root);
+    const children = SUSUNAN.map((k): MenuNode => {
+      const isi = k.laporan.map((j): MenuNode => {
+        const asli = j.rincian.map((r) => daun.get(r.menu)).filter((x): x is MenuNode => !!x);
+        if (mode === "header") return { id: `lap:${j.id}`, nama: `lap:${j.id}`, caption: j.judul, children: [], menus: j.rincian.map((r) => r.menu) };
+        if (asli.length === 1) return { ...asli[0], caption: j.judul };
+        return { id: `lap:${j.id}`, nama: `lap:${j.id}`, caption: j.judul, children: asli.map((n) => ({ ...n, caption: j.rincian.find((r) => r.menu === n.nama)?.label ?? n.caption })) };
+      });
+      if (isi.length === 1) return { ...isi[0], caption: k.judul };
+      return { id: `lap:g:${k.judul}`, nama: `lap:g:${k.judul}`, caption: k.judul, children: isi };
+    });
+    return { ...root, children };
+  });
+}
+
+/** Menu di header: sama dengan MENU, tetapi Laporan ringkas (satu pilihan per laporan). */
+export const MENU_HEADER = susunLaporan(MENU, "header");
+/** Pohon di layar Hak Akses: daunnya MENU asli, cabang Laporan disusun seperti layar Laporan. */
+export const MENU_AKSES = susunLaporan(MENU, "akses");
 
 export interface Target { page: Page; tab?: MasterTable | Tab }
 
@@ -116,6 +155,7 @@ export const KASIR_LAPORAN: string[] = ["penjualan", "stok"];
  */
 export function allowedFor(kasir: boolean, node: MenuNode, ditolak?: ReadonlySet<string>): boolean {
   if (MENU_SEMBUNYI.has(node.nama)) return false;
+  if (node.menus) return node.menus.some((m) => allowedFor(kasir, { id: m, nama: m, caption: "", children: [] }, ditolak));
   if (node.children.length) return node.children.some((c) => allowedFor(kasir, c, ditolak));
   if (ditolak?.has(node.nama)) return false;
   const t = TARGETS[node.nama];

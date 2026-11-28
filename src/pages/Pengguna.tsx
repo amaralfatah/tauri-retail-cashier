@@ -10,7 +10,7 @@ import { useApp } from "../appContext";
 import { Modal } from "../components/Modal";
 import { berkasApi } from "../api/berkas";
 import { formCaption } from "../vb/VbForm";
-import { allowedFor, MENU, MenuNode } from "../vb/shell";
+import { allowedFor, MENU, MENU_AKSES, MenuNode } from "../vb/shell";
 import { GridCol, ToolItem, useMsgBox, useTopEscape, VbGrid, VbToolbar } from "../vb/VbGrid";
 import { useDaftarFile } from "./daftarFile";
 
@@ -118,7 +118,7 @@ export function Pengguna() {
   };
   const ubahAkses = (ids: string[], on: boolean) => setAkses((o) => { const n = new Set(o); ids.forEach((i) => (on ? n.add(i) : n.delete(i))); return n; });
   const lipat = (id: string) => setBuka((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; });
-  const semuaInduk = () => new Set(MENU.flatMap(function induk(n: MenuNode): string[] { return n.children.length ? [n.id, ...n.children.flatMap(induk)] : []; }));
+  const semuaInduk = () => new Set(MENU_AKSES.flatMap(function induk(n: MenuNode): string[] { return n.children.length ? [n.id, ...n.children.flatMap(induk)] : []; }));
 
   const pilih = (key: string | null) => {
     setSel(key);
@@ -275,7 +275,7 @@ export function Pengguna() {
           <div className="min-h-0 flex-1" data-vb="xMenu">
             <div className="hk-pohon tp-scroll-always size-full rounded-md border border-border bg-background p-2 font-sans text-xs text-foreground">
               <ul className="m-0 list-none p-0">
-                {MENU.map((m) => <Cabang key={m.id} node={m} akses={akses} buka={buka} disabled={f.level === "Manager"} ubah={ubahAkses} lipat={lipat} />)}
+                {MENU_AKSES.map((m) => <Cabang key={m.id} node={m} akses={akses} buka={buka} disabled={f.level === "Manager"} ubah={ubahAkses} lipat={lipat} />)}
               </ul>
             </div>
           </div>

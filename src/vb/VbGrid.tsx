@@ -1,8 +1,9 @@
 import { isValidElement, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
 import { formSize, useTinggiJudul, useVbForm, VbWindow, Bind } from "./VbForm";
 
@@ -515,7 +516,14 @@ export function VbGrid<T>(props: {
 }
 
 /* ---- Bilah alat (Toolbar): tombol tegas dengan pemisah ---- */
-export interface ToolItem { caption: string; onClick: () => void; sepBefore?: boolean }
+/**
+ * `primary`: tombol biru (bawaannya hanya "Baru"). `kbd`: chip tombol pintas. `menu`: tombol membuka daftar pilihan
+ * (mis. format Ekspor), dan `onClick` tidak dipakai.
+ */
+export interface ToolItem {
+  caption: string; onClick: () => void; sepBefore?: boolean; primary?: boolean; kbd?: string;
+  menu?: { label: string; onClick: () => void }[];
+}
 
 /** Nama aksi tetap seperti di aplikasi lama (dipakai sebagai kunci); yang tampil di tombol memakai kata sehari-hari. */
 const LABEL_AKSI: Record<string, string> = { Edit: "Ubah", Refresh: "Muat Ulang", Export: "Ekspor", "Import Foto": "Impor Foto" };
@@ -524,26 +532,44 @@ export function VbToolbar({ items }: { items: ToolItem[] }) {
   return (
     <div data-slot="vb-toolbar" className="flex w-full flex-wrap items-center gap-1 border-b border-border bg-muted px-2.5 py-1.5">
       {items.map((b) => {
-        const isPrimary = b.caption === "Baru";
+        const isPrimary = b.primary ?? b.caption === "Baru";
         const isDanger = b.caption === "Hapus";
         const isClose = b.caption === "Tutup";
         return (
           <span key={b.caption} className={cn("flex items-center", isClose && "ml-auto")}>
             {b.sepBefore && !isClose && <span className="ml-0.5 mr-1.5 h-5 w-px bg-foreground/20" />}
-            <Button
-              type="button"
-              variant={isPrimary ? "default" : "outline"}
-              size="sm"
-              onClick={b.onClick}
-              className={cn(
-                "h-8 px-2.5 text-xs font-medium",
-                !isPrimary && "border-foreground/20 bg-background text-foreground hover:bg-accent hover:text-foreground",
-                isDanger && "hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive",
-              )}
-            >
-              {LABEL_AKSI[b.caption] ?? b.caption}
-              {isClose && <Kbd className="h-4 min-w-0 border border-border bg-muted px-0.5 text-[0.5625rem] text-foreground">Esc</Kbd>}
-            </Button>
+            {(() => {
+              const tombol = (
+                <Button
+                  type="button"
+                  variant={isPrimary ? "default" : "outline"}
+                  size="sm"
+                  onClick={b.menu ? undefined : b.onClick}
+                  className={cn(
+                    "h-8 px-2.5 text-xs font-medium",
+                    !isPrimary && "border-foreground/20 bg-background text-foreground hover:bg-accent hover:text-foreground",
+                    isDanger && "hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive",
+                  )}
+                >
+                  {LABEL_AKSI[b.caption] ?? b.caption}
+                  {b.menu && <ChevronDownIcon className="size-3.5" />}
+                  {(isClose || b.kbd) && (
+                    <Kbd className={cn("h-4 min-w-0 border px-0.5 text-[0.5625rem]", isPrimary ? "border-primary-foreground/40 bg-transparent text-primary-foreground" : "border-border bg-muted text-foreground")}>
+                      {b.kbd ?? "Esc"}
+                    </Kbd>
+                  )}
+                </Button>
+              );
+              if (!b.menu) return tombol;
+              return (
+                <DropdownMenu>
+                  <DropdownMenuTrigger render={tombol} />
+                  <DropdownMenuContent align="start" className="w-48">
+                    {b.menu.map((m) => <DropdownMenuItem key={m.label} onClick={m.onClick}>{m.label}</DropdownMenuItem>)}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              );
+            })()}
           </span>
         );
       })}

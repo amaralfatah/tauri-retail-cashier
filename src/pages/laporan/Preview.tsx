@@ -9,7 +9,9 @@ import { Kind, kertasLaporan } from "./defs";
 type Al = "l" | "r" | "c";
 interface C { __c: 1; v: ReactNode; span?: number; a?: Al }
 type Cell = ReactNode | C;
-interface Def { cls: string; cells: Cell[] }
+/** Laporan yang dibuka saat baris diklik dua kali: namamenu tujuan dan filter yang ditimpa. */
+export interface Buka { menu: string; filter: Record<string, string> }
+interface Def { cls: string; cells: Cell[]; buka?: Buka }
 interface Col { w: number; a?: Al }
 export interface Built { cols: Col[]; rows: Def[]; wide?: boolean }
 
@@ -20,6 +22,15 @@ const sum = (rows: Row[], f: (r: Row) => number) => rows.reduce((s, r) => s + f(
 
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const bulanTahun = (iso: string) => `${BULAN[Number(iso.slice(5, 7)) - 1] ?? iso.slice(5, 7)} ${iso.slice(0, 4)}`;
+const hari = (x: unknown) => String(x ?? "").slice(0, 10);
+/** Satu nota pada tanggalnya. */
+const bukaNota = (menu: string, r: Row): Buka => ({ menu, filter: { notrans: String(r.notrans ?? ""), dari: hari(r.tgltrans), sampai: hari(r.tgltrans) } });
+/** Satu tanggal ("yyyy-mm-dd") atau satu bulan ("yyyy-mm"). */
+const bukaTanggal = (menu: string, k: string): Buka => {
+  if (k.length === 10) return { menu, filter: { dari: k, sampai: k } };
+  const akhir = new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 0).getDate();
+  return { menu, filter: { dari: `${k}-01`, sampai: `${k}-${String(akhir).padStart(2, "0")}` } };
+};
 
 function groupBy<T>(rows: T[], key: (r: T) => string): [string, T[]][] {
   const m = new Map<string, T[]>();
@@ -94,7 +105,7 @@ function harian(rows: Row[], jual: boolean): Built {
   for (const [tgl, ls] of groupBy(rows, (r) => String(r.tgltrans))) {
     out.push({ cls: "grp", cells: [c(`Tanggal : ${tglID(tgl)}`, N)] });
     out.push({ cls: "head", cells: jual ? ["No", "No. Transaksi", "Pelanggan", "Sales", "Kasir", "Jml. Transaksi"] : ["No", "No. Transaksi", "Supplier", "Kasir", "Jml. Transaksi"] });
-    ls.forEach((r, i) => out.push({ cls: "row", cells: jual
+    ls.forEach((r, i) => out.push({ cls: "row", buka: bukaNota(jual ? "mnLapPenjualanDetil" : "mnLapPembelianDetil", r), cells: jual
       ? [i + 1, r.notrans as string, r.namapelanggan as string, r.namasales as string, r.namakasir as string, rp(r.totaltrans)]
       : [i + 1, r.notrans as string, r.namapemasok as string, r.namakasir as string, rp(r.totaltrans)] }));
     out.push(tail(N, "Total per Hari :", [rp(sum(ls, (r) => n(r.totaltrans)))]));
@@ -111,7 +122,7 @@ function perSupplier(rows: Row[]): Built {
   for (const [nama, ls] of groupBy(rows, (r) => String(r.namapemasok))) {
     out.push({ cls: "grp", cells: [c(`Supplier : ${nama}`, N)] });
     out.push({ cls: "head", cells: ["No", "No. Transaksi", "Tanggal", "Kasir", "Jml. Transaksi"] });
-    ls.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.notrans as string, tglID(r.tgltrans), r.namakasir as string, rp(r.totaltrans)] }));
+    ls.forEach((r, i) => out.push({ cls: "row", buka: bukaNota("mnLapPembelianDetil", r), cells: [i + 1, r.notrans as string, tglID(r.tgltrans), r.namakasir as string, rp(r.totaltrans)] }));
     out.push(tail(N, "Total per Supplier :", [rp(sum(ls, (r) => n(r.totaltrans)))]));
   }
   out.push({ cls: "spasi", cells: [c("", N)] });
@@ -120,7 +131,7 @@ function perSupplier(rows: Row[]): Built {
 }
 
 /* ---- Bulanan (jumlah per tanggal) dan laba rugi harian/bulanan ---- */
-function bulanan(rows: Row[], field: string, lr: "harian" | "bulanan" | null, totalLabel: string, subLabel: string): Built {
+function bulanan(rows: Row[], field: string, lr: "harian" | "bulanan" | null, totalLabel: string, subLabel: string, tujuan?: string): Built {
   const cols: Col[] = [{ w: 6, a: "r" }, { w: 44 }, { w: 50, a: "r" }];
   const N = 3;
   const out: Def[] = [];
@@ -130,7 +141,7 @@ function bulanan(rows: Row[], field: string, lr: "harian" | "bulanan" | null, to
     out.push({ cls: "grp", cells: [c(bulanan ? `Tahun : ${g}` : `${lr ? "Bulan" : "Bulan"} : ${bulanTahun(g + "-01")}`, N)] });
     out.push({ cls: "head", cells: ["No", "Tanggal", lr ? "Laba/Rugi" : "Jml. Transaksi"] });
     const per = groupBy(ls, (r) => String(r.tgltrans).slice(0, bulanan ? 7 : 10));
-    per.forEach(([k, xs], i) => out.push({ cls: "row", cells: [i + 1, bulanan ? bulanTahun(k) : tglID(k), rp(sum(xs, (r) => n(r[field])))] }));
+    per.forEach(([k, xs], i) => out.push({ cls: "row", buka: tujuan ? bukaTanggal(tujuan, k) : undefined, cells: [i + 1, bulanan ? bulanTahun(k) : tglID(k), rp(sum(xs, (r) => n(r[field])))] }));
     out.push(tail(N, `${subLabel} :`, [rp(sum(ls, (r) => n(r[field])))]));
   }
   out.push({ cls: "spasi", cells: [c("", N)] });
@@ -261,7 +272,7 @@ function perSales(rows: Row[]): Built {
   for (const [nama, ls] of groupBy(rows, (r) => String(r.namasales ?? ""))) {
     out.push({ cls: "grp", cells: [c(`Sales : ${nama}`, N)] });
     out.push({ cls: "head", cells: ["No", "No. Transaksi", "Pelanggan", "Tanggal", "Kasir", "Jml. Transaksi"] });
-    ls.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, r.notrans as string, r.namapelanggan as string, tglID(r.tgltrans), r.namakasir as string, rp(r.totaltrans)] }));
+    ls.forEach((r, i) => out.push({ cls: "row", buka: bukaNota("mnLapPenjualanDetil", r), cells: [i + 1, r.notrans as string, r.namapelanggan as string, tglID(r.tgltrans), r.namakasir as string, rp(r.totaltrans)] }));
     out.push(tail(N, "Total per Sales :", [rp(sum(ls, (r) => n(r.totaltrans)))]));
   }
   out.push({ cls: "spasi", cells: [c("", N)] });
@@ -363,9 +374,10 @@ export function build(kind: Kind, rows: Row[], ctx: StokCtx): Built {
     case "jual_harian": return harian(rows, true);
     case "beli_harian": return harian(rows, false);
     case "beli_supplier": return perSupplier(rows);
-    case "jual_bulanan": case "beli_bulanan": return bulanan(rows, "totaltrans", null, "Total Transaksi", "Total per Bulan");
-    case "lr_harian": return bulanan(rows, "laba", "harian", "Total Laba/Rugi", "Laba/Rugi per Bulan");
-    case "lr_bulanan": return bulanan(rows, "laba", "bulanan", "Total Laba/Rugi", "Laba/Rugi per Tahun");
+    case "jual_bulanan": return bulanan(rows, "totaltrans", null, "Total Transaksi", "Total per Bulan", "mnLapPenjualanHarian");
+    case "beli_bulanan": return bulanan(rows, "totaltrans", null, "Total Transaksi", "Total per Bulan", "mnLapPembelianHarian");
+    case "lr_harian": return bulanan(rows, "laba", "harian", "Total Laba/Rugi", "Laba/Rugi per Bulan", "mnLapLRPerTrans");
+    case "lr_bulanan": return bulanan(rows, "laba", "bulanan", "Total Laba/Rugi", "Laba/Rugi per Tahun", "mnLapLRHarian");
     case "jual_barang": return perBarang(rows);
     case "piutang": return utang(rows, true);
     case "hutang": return utang(rows, false);
@@ -458,6 +470,118 @@ function Tabel(props: { built: Built; baris: number[]; ulang?: number }) {
       </tbody>
     </table>
   );
+}
+
+/**
+ * Isi laporan di layar: baris dan kolom sama dengan kertas cetak, tetapi digambar sebagai tabel aplikasi.
+ * Baris yang bisa ditelusuri (`buka`) dibuka dengan klik dua kali atau Enter.
+ */
+export function TabelLayar(props: { built: Built; kosong: boolean; bolehBuka: (b: Buka) => boolean; onBuka: (b: Buka) => void }) {
+  const { built } = props;
+  const [pilih, setPilih] = useState<number | null>(null);
+  if (props.kosong) {
+    return <div className="lap-layar-kosong">Tidak ada data untuk pilihan ini. Coba ubah tanggal atau filter.</div>;
+  }
+  return (
+    <table className="lap-layar" data-slot="lap-layar">
+      <colgroup>{built.cols.map((k, i) => <col key={i} style={{ width: `${k.w}%` }} />)}</colgroup>
+      <tbody>
+        {built.rows.map((r, idx) => {
+          const bisa = r.buka && props.bolehBuka(r.buka) ? r.buka : undefined;
+          let at = 0;
+          return (
+            <tr
+              key={idx}
+              className={r.cls}
+              data-buka={bisa ? "1" : undefined}
+              aria-selected={bisa ? pilih === idx : undefined}
+              tabIndex={bisa ? 0 : undefined}
+              title={bisa ? "Klik dua kali untuk melihat rinciannya" : undefined}
+              onClick={bisa ? () => setPilih(idx) : undefined}
+              onFocus={bisa ? () => setPilih(idx) : undefined}
+              onDoubleClick={bisa ? () => props.onBuka(bisa) : undefined}
+              onKeyDown={bisa ? (e) => {
+                if (e.key === "Enter") { e.preventDefault(); props.onBuka(bisa); }
+                else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  const semua = Array.from((e.currentTarget.closest("tbody") as HTMLElement).querySelectorAll<HTMLElement>("tr[data-buka]"));
+                  const i = semua.indexOf(e.currentTarget);
+                  semua[i + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+                }
+              } : undefined}
+            >
+              {r.cells.map((cell, j) => {
+                const span = isC(cell) ? cell.span ?? 1 : 1;
+                const al = isC(cell) ? cell.a : built.cols[at]?.a;
+                const v = isC(cell) ? cell.v : cell;
+                at += span;
+                return <td key={j} colSpan={span} className={al === "r" ? "r" : al === "c" ? "c" : ""}>{v}</td>;
+              })}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+/* ---- Ringkasan angka di atas tabel (rumus sama dengan baris total laporan) ---- */
+export interface Angka { label: string; nilai: string }
+export interface Ringkasan { lain: Angka[]; utama: Angka }
+
+const jmlBeda = (rows: Row[], k: string) => new Set(rows.map((r) => String(r[k] ?? ""))).size;
+const uang = (x: number) => `Rp ${rp(x)}`;
+/** Jumlah totaltrans tiap nota sekali saja (baris detil berisi satu baris per barang). */
+const totalNota = (rows: Row[]) => sum(groupBy(rows, (r) => String(r.notrans)).map(([, ls]) => ls[0]), (r) => n(r.totaltrans));
+
+export function ringkasan(kind: Kind, rows: Row[]): Ringkasan | null {
+  const nota = { label: "Jumlah Nota", nilai: rp(jmlBeda(rows, "notrans")) };
+  switch (kind) {
+    case "jual_detil": case "beli_detil":
+      return { lain: [nota], utama: { label: kind === "jual_detil" ? "Total Penjualan" : "Total Pembelian", nilai: uang(totalNota(rows)) } };
+    case "jual_harian": case "jual_bulanan": case "jual_sales": case "beli_harian": case "beli_bulanan": case "beli_supplier": {
+      const total = sum(rows, (r) => n(r.totaltrans));
+      const jml = jmlBeda(rows, "notrans");
+      return {
+        lain: [nota, { label: "Rata-rata per Nota", nilai: uang(jml ? Math.round(total / jml) : 0) }],
+        utama: { label: kind.startsWith("jual") ? "Total Penjualan" : "Total Pembelian", nilai: uang(total) },
+      };
+    }
+    case "lr_trans":
+      return { lain: [nota], utama: { label: "Total Laba/Rugi", nilai: uang(sum(rows, (r) => n(r.keuntungansubtotal))) } };
+    case "lr_harian": case "lr_bulanan":
+      return { lain: [nota], utama: { label: "Total Laba/Rugi", nilai: uang(sum(rows, (r) => n(r.laba))) } };
+    case "jual_barang":
+      return { lain: [{ label: "Jumlah Barang", nilai: rp(jmlBeda(rows, "kodebarang")) }, nota], utama: { label: "Total Penjualan", nilai: uang(sum(rows, (r) => n(r.subtotal))) } };
+    case "piutang": case "hutang": {
+      const p = kind === "piutang";
+      return {
+        lain: [{ label: p ? "Jml. Piutang" : "Jml. Hutang", nilai: uang(sum(rows, (r) => n(r.jmlpiutang))) }, { label: "Jml. Terbayar", nilai: uang(sum(rows, (r) => n(r.jmlterbayar))) }],
+        utama: { label: p ? "Sisa Piutang" : "Sisa Hutang", nilai: uang(sum(rows, (r) => n(r.kekurangan))) },
+      };
+    }
+    case "pelunasan_piutang": case "pelunasan_hutang":
+      return { lain: [{ label: "Jumlah Nota", nilai: rp(jmlBeda(rows, "nopiutang")) }], utama: { label: "Total Pembayaran", nilai: uang(sum(rows, (r) => n(r.jmlbayar))) } };
+    case "order_jual": case "order_beli": case "retur_jual": case "retur_beli":
+      return { lain: [nota], utama: { label: kind.startsWith("order") ? "Total Order" : "Total Retur", nilai: uang(sum(rows, (r) => n(r.subtotal))) } };
+    case "stok":
+      return { lain: [{ label: "Total Stok", nilai: qty(sum(rows, (r) => n(r.stokakhir))) }], utama: { label: "Jumlah Barang", nilai: rp(rows.length) } };
+    case "stok_detil":
+      return {
+        lain: [{ label: "Jumlah Barang", nilai: rp(rows.length) }, { label: "Nilai Beli", nilai: uang(sum(rows, (r) => n(r.stokakhir) * n(r.hrgbeli))) }],
+        utama: { label: "Nilai Jual", nilai: uang(sum(rows, (r) => n(r.stokakhir) * n(r.hrgjual))) },
+      };
+    case "stok_max": case "stok_min":
+      return { lain: [], utama: { label: "Jumlah Barang", nilai: rp(rows.length) } };
+    case "terlaris":
+      return { lain: [{ label: "Jumlah Terjual", nilai: qty(sum(rows, (r) => n(r.jmltotal))) }], utama: { label: "Jumlah Barang", nilai: rp(rows.length) } };
+    case "omset":
+      return { lain: [{ label: "Jumlah Barang", nilai: rp(rows.length) }], utama: { label: "Total Penjualan", nilai: uang(sum(rows, (r) => n(r.jmlomset))) } };
+    case "opname":
+      return { lain: [{ label: "Jumlah Barang", nilai: rp(rows.length) }], utama: { label: "Jumlah Nota", nilai: rp(jmlBeda(rows, "notrans")) } };
+    default:
+      return null;
+  }
 }
 
 /**
