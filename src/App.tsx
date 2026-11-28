@@ -38,7 +38,7 @@ import { Modal } from "./components/Modal";
 import { formSize, useTinggiJudul } from "./vb/VbForm";
 import { ModalFrame, useTopEscape } from "./vb/VbGrid";
 import {
-  allowedFor, DEFAULT_CAPTION, DIALOG_FORM, isDialog, MENU_HEADER, MenuNode, Page, SEP_BEFORE, TARGETS, TOOLBAR, ToolBtn,
+  allowedFor, DEFAULT_CAPTION, DIALOG_FORM, isDialog, MENU_HEADER, MenuNode, Page, SEP_BEFORE, TARGETS, tombolAktif, TOOLBAR, ToolBtn,
 } from "./vb/shell";
 import { CobaLagiDialog } from "./components/CobaLagiDialog";
 import { IkonStatusPusat, PeringatanPusat, ringkasStatus } from "./components/StatusPusat";
@@ -363,17 +363,7 @@ export default function App() {
   const popNode = popup ? MENU_HEADER.find((m) => m.nama === TOOLBAR.find((b) => b.key === popup.key)?.menu) : undefined;
 
   const page = child.page;
-  const activeKey: string =
-    page === "home" ? "home"
-    : page === "master" || page === "satuan" || page === "kelompok" || page === "kategori" || page === "nontunai" ? "master"
-    : page === "jual" || page === "orderjual" || page === "returjual" || page === "piutang" ? "jual"
-    : page === "beli" || page === "orderbeli" || page === "returbeli" || page === "returbelibrg" || page === "hutang" ? "beli"
-    : page === "opname" || page === "stokawal" || page === "barcode" || page === "pricetag" || page === "katalog" || page === "promodiskon" || page === "promobonus" || page === "promopdp" ? "inv"
-    : page === "laporan" ? "lap"
-    : page === "keuangan" ? "keu"
-    : page === "pengaturan" || page === "pengguna" || page === "database" || page === "alat" || page === "poin" ? "atur"
-    : page === "panduan" ? "bantu"
-    : "";
+  const activeKey = tombolAktif(page, child.tab);
   const renderToolBtn = (b: ToolBtn, showSep: boolean) => {
     const active = activeKey === b.key;
     const openMenu = popup?.key === b.key;

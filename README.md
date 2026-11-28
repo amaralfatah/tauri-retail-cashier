@@ -6,17 +6,17 @@ Skema database, nomor transaksi, dan aturan stoknya sama dengan aplikasi lama, j
 ## Isi
 
 Semua layar dibangun dari layout form VB6 asli (`src/vb/forms.json`, diekspor oleh `tools/export_forms.py`) lewat `src/vb/VbForm.tsx`.
-Jendela utama meniru FrmMain: toolbar 11 tombol, menu popup dari tabel `MDMENU`, jendela anak, dan statusbar.
+Jendela utama meniru FrmMain: toolbar, menu popup dari tabel `MDMENU`, jendela anak, dan statusbar.
+Isi menu Master Data lama dipindah ke tombol sesuai pekerjaannya (`SUSUNAN_MENU` di `src/vb/shell.ts`); nama pilihan dan hak akses per menu tetap sama.
 
 | Menu | Isi |
 |---|---|
-| Master Data | Barang (multi satuan, harga level, harga tingkat, foto), kelompok, kategori, satuan, pelanggan (cek poin), supplier, karyawan. Export CSV dan cetak daftar. |
-| Penjualan | Order penjualan (SO), transaksi penjualan (kasir, ambil order, pending, promo, bonus, PDP, poin, surat jalan, SPK gudang), retur penjualan, pelunasan piutang. |
-| Pembelian | Order pembelian (PO), transaksi pembelian, retur per transaksi dan per barang, pelunasan hutang. |
-| Inventori | Stok awal, stok opname, cetak barcode, cetak price tag, katalog, promo diskon, promo bonus, diskon PDP. |
+| Penjualan | Order penjualan (SO), transaksi penjualan (kasir, ambil order, pending, promo, bonus, PDP, poin, surat jalan, SPK gudang), retur penjualan, pelunasan piutang, data pelanggan (cek poin). |
+| Pembelian | Order pembelian (PO), transaksi pembelian, retur per transaksi dan per barang, pelunasan hutang, data supplier. |
+| Barang | Data barang (multi satuan, harga level, harga tingkat, foto), kelompok, kategori, satuan, stok awal, stok opname, promo diskon, promo bonus, diskon PDP, cetak barcode, cetak price tag, katalog. Export CSV dan cetak daftar. |
 | Laporan | Filter asli lalu preview cetak: penjualan, pembelian, order, retur, pelunasan, piutang, hutang, stok, terlaris, omset, opname, laba rugi, kas. |
 | Keuangan | Transaksi kas masuk/keluar dengan saldo berjalan. |
-| Pengaturan | Pengaturan program (termasuk cetak struk langsung RAW/ESC-POS & pembuka laci kasir), database, alat bantu (backup, restore, cek, perbaikan, hapus data), impor Excel/CSV, jenis non tunai, pengguna dengan hak akses per menu, Verifikasi Admin, panduan, dashboard, notifikasi jatuh tempo. |
+| Pengaturan | Pengaturan program (termasuk cetak struk langsung RAW/ESC-POS & pembuka laci kasir), database, alat bantu (backup, restore, cek, perbaikan, hapus data), impor Excel/CSV, jenis non tunai, karyawan, pengguna dengan hak akses per menu, Verifikasi Admin, panduan, dashboard, notifikasi jatuh tempo. |
 
 Belum ada: registrasi/aktivasi (sengaja tidak ditiru) dan tukar poin sebagai pembayaran di layar kasir (tidak ditemukan di aplikasi lama; penukaran dan koreksi poin tersedia di layar Poin Member). Dialog pilih file/folder bawaan sistem sudah dipakai di semua pengaturan file (impor Excel, foto barang, folder foto, logo/latar, folder backup, pilih file backup, dan ekspor laporan).
 

@@ -1,6 +1,6 @@
 import {
   ChartColumnIcon, CircleHelpIcon, HouseIcon, LogOutIcon, type LucideIcon, PackageIcon, PowerIcon,
-  SettingsIcon, ShoppingCartIcon, TruckIcon, WalletIcon, WarehouseIcon,
+  SettingsIcon, ShoppingCartIcon, TruckIcon, WalletIcon,
 } from "lucide-react";
 import menuData from "./menu.json";
 import type { MasterTable } from "../api";
@@ -30,6 +30,34 @@ function saringMenu(nodes: MenuNode[]): MenuNode[] {
 
 /** Pohon menu asli (namamenu dan idmenu sama dengan tabel MDMENU). Dasar hak akses. */
 export const MENU = saringMenu(menuData as MenuNode[]);
+
+/**
+ * Isi tombol header disusun menurut pekerjaan, bukan jenis data (docs/rancangan-susunan-menu.md, Tahap 2).
+ * Kunci = induk di menu.json; isi = kelompok pilihan (namamenu), tiap kelompok diawali garis pemisah.
+ * Pilihan boleh berasal dari induk lain: objeknya tetap menu asli (idmenu sama), jadi hak akses yang tersimpan tetap berlaku.
+ * Induk yang semua pilihannya pindah (mnMasterData) tidak tampil, tetapi tetap ada di mdmenu dan menu.json.
+ * Memindah satu pilihan (mis. Data Karyawan ke Penjualan) cukup memindah namanya di sini; tombol aktif di header ikut sendiri.
+ */
+const SUSUNAN_MENU: Record<string, string[][]> = {
+  mnTRPenjualan: [
+    ["mnTRTrPenjualan", "mnTROrderJual", "mnTRReturJual", "mnTRPelunasanPiutang"],
+    ["mnMDDataPelanggan"],
+  ],
+  mnTRPembelian: [
+    ["mnTRTransPembelian", "mnTROrderPembelian", "mnTRReturBeliPerTrans", "mnTRReturBeliperBarang", "mnTRPelunasanHutang"],
+    ["mnMDDataSupplier"],
+  ],
+  mnInventori: [
+    ["mnMDDataBarang", "mnMDDataKelompok", "mnMDDataKategori", "mnMDDataSatuan"],
+    ["mnInvStokAwal", "mnInvStokOpname"],
+    ["mnInvPromoJual", "mnInvPromoBonus"],
+    ["mnInvCetakBarcode", "mnInvCetakPriceTag", "mnInvKatalogBrg"],
+  ],
+  mnPengaturan: [
+    ["mnPengaturanProgram", "mnMDDataJenisNonTunai", "mnMDDataKaryawan", "mnPengaturanPengguna"],
+    ["mnPengaturanDatabase", "mnPengaturanAlat"],
+  ],
+};
 
 /** Daun di bawah satu node, per namamenu. */
 function daunMenu(n: MenuNode, m = new Map<string, MenuNode>()): Map<string, MenuNode> {
@@ -62,17 +90,27 @@ function susunLaporan(menu: MenuNode[], mode: "header" | "akses"): MenuNode[] {
   });
 }
 
-/** Menu di header: sama dengan MENU, tetapi Laporan ringkas (satu pilihan per laporan). */
-export const MENU_HEADER = susunLaporan(MENU, "header");
-/** Pohon di layar Hak Akses: daunnya MENU asli, cabang Laporan disusun seperti layar Laporan. */
-export const MENU_AKSES = susunLaporan(MENU, "akses");
+/**
+ * Pindahkan pilihan menu ke induk barunya sesuai `SUSUNAN_MENU`. Pilihan yang tidak disebut tetap di tempatnya, di akhir.
+ * Induk diberi nama tombol header-nya, supaya layar Hak Akses memakai nama yang sama dengan header.
+ */
+function susunMenu(menu: MenuNode[]): MenuNode[] {
+  const daun = new Map<string, MenuNode>();
+  menu.forEach((r) => daunMenu(r, daun));
+  const disebut = new Set(Object.values(SUSUNAN_MENU).flat(2));
+  return menu.flatMap((root) => {
+    if (!root.children.length) return [root];
+    const sisa = root.children.filter((c) => !disebut.has(c.nama));
+    const susun = SUSUNAN_MENU[root.nama];
+    const children = susun ? [...susun.flat().flatMap((m) => daun.get(m) ?? []), ...sisa] : sisa;
+    return children.length ? [{ ...root, children }] : [];
+  }).map((root) => ({ ...root, caption: TOOLBAR.find((b) => b.menu === root.nama)?.caption ?? root.caption }));
+}
 
 export interface Target { page: Page; tab?: MasterTable | Tab }
 
-/** Menu yang diawali garis pemisah, seperti di menu aplikasi lama. */
-export const SEP_BEFORE: ReadonlySet<string> = new Set([
-  "mnMDDataSupplier", "mnTRReturJual", "mnTRReturBeliPerTrans", "mnTRPelunasanHutang", "mnInvCetakBarcode", "mnInvPromoJual",
-]);
+/** Menu yang diawali garis pemisah: pilihan pertama setiap kelompok di `SUSUNAN_MENU`, kecuali kelompok pertama. */
+export const SEP_BEFORE: ReadonlySet<string> = new Set(Object.values(SUSUNAN_MENU).flatMap((g) => g.slice(1).map((k) => k[0])));
 
 /** Menu asli (kolom namamenu) ke halaman yang sudah ada. */
 export const TARGETS: Record<string, Target> = {
@@ -172,16 +210,43 @@ export interface ToolBtn { key: string; caption: string; icon: LucideIcon; menu?
 export const TOOLBAR: ToolBtn[] = [
   { key: "home", caption: "Home", icon: HouseIcon },
   { key: "logoff", caption: "Ganti Pengguna", icon: LogOutIcon },
-  { key: "master", caption: "Master Data", icon: PackageIcon, menu: "mnMasterData", sepBefore: true },
-  { key: "jual", caption: "Penjualan", icon: ShoppingCartIcon, menu: "mnTRPenjualan" },
+  { key: "jual", caption: "Penjualan", icon: ShoppingCartIcon, menu: "mnTRPenjualan", sepBefore: true },
   { key: "beli", caption: "Pembelian", icon: TruckIcon, menu: "mnTRPembelian" },
-  { key: "inv", caption: "Inventori", icon: WarehouseIcon, menu: "mnInventori" },
+  // Dulu "Inventori" (menu.json tetap). Isinya Data Barang sampai Katalog, lihat SUSUNAN_MENU.
+  { key: "inv", caption: "Barang", icon: PackageIcon, menu: "mnInventori" },
   { key: "lap", caption: "Laporan", icon: ChartColumnIcon, menu: "mnLaporan" },
   { key: "keu", caption: "Keuangan", icon: WalletIcon, menu: "mnKeuangan" },
   { key: "atur", caption: "Pengaturan", icon: SettingsIcon, menu: "mnPengaturan", sepBefore: true },
   { key: "bantu", caption: "Bantuan", icon: CircleHelpIcon, menu: "mnBantuan" },
   { key: "keluar", caption: "Keluar", icon: PowerIcon, sepBefore: true },
 ];
+
+const MENU_SUSUN = susunMenu(MENU);
+/** Menu di header: disusun menurut pekerjaan, dan Laporan ringkas (satu pilihan per laporan). */
+export const MENU_HEADER = susunLaporan(MENU_SUSUN, "header");
+/** Pohon di layar Hak Akses: daunnya MENU asli, disusun sama dengan header; cabang Laporan disusun seperti layar Laporan. */
+export const MENU_AKSES = susunLaporan(MENU_SUSUN, "akses");
+
+/** Nama tombol header, supaya judul di tempat lain (mis. kelompok di Home) ikut kalau namanya diganti. */
+export const captionTombol = (key: string) => TOOLBAR.find((b) => b.key === key)?.caption ?? "";
+
+/** Halaman yang tidak dibuka lewat pilihan menu, ke tombol header yang aktif saat halaman itu tampil. */
+const TOMBOL_LAIN: Partial<Record<Page, string>> = { home: "home", poin: "atur", promopdp: "inv" };
+
+/** Induk teratas setiap pilihan menu (namamenu), menurut susunan header. */
+const INDUK = new Map<string, string>(MENU_SUSUN.flatMap((r) => [...daunMenu(r).keys()].map((m): [string, string] => [m, r.nama])));
+
+/**
+ * Tombol header yang aktif untuk halaman yang sedang tampil: tombol yang menunya berisi pilihan halaman itu.
+ * Halaman "master" dipakai beberapa pilihan (barang, pelanggan, supplier, karyawan), jadi dicocokkan juga dengan tab-nya.
+ */
+export function tombolAktif(page: Page, tab?: string): string {
+  if (TOMBOL_LAIN[page]) return TOMBOL_LAIN[page];
+  const cocok = Object.keys(TARGETS).filter((m) => TARGETS[m].page === page);
+  const menu = cocok.find((m) => TARGETS[m].tab === tab) ?? cocok[0];
+  const induk = menu && INDUK.get(menu);
+  return TOOLBAR.find((b) => b.menu === induk)?.key ?? "";
+}
 
 /** Caption jendela anak untuk halaman tanpa pilihan menu (sama dengan caption form aslinya). */
 export const DEFAULT_CAPTION: Record<Page, string> = {

@@ -34,7 +34,7 @@ const BAGIAN: Bagian[] = [
   {
     id: "layar", judul: "Layar utama dan pemberitahuan",
     isi: [
-      { p: "Menu ada di bilah atas, masing-masing dengan ikon: Home, Ganti Pengguna, Master Data, Penjualan, Pembelian, Inventori, Laporan, Keuangan, Pengaturan, Bantuan, dan Keluar. Klik Home untuk kembali ke layar utama." },
+      { p: "Menu ada di bilah atas, masing-masing dengan ikon: Home, Ganti Pengguna, Penjualan, Pembelian, Barang, Laporan, Keuangan, Pengaturan, Bantuan, dan Keluar. Klik Home untuk kembali ke layar utama." },
       { p: "Setiap layar punya tombol Tutup di kanan bawah, dengan petunjuk Esc di sebelahnya. Klik Tutup atau tekan Esc untuk menutup layar. Di layar kasir, kalau masih ada barang di tabel, program bertanya dulu karena transaksinya ikut dibatalkan." },
       { p: "Nama layar yang sedang terbuka tampil di kiri bilah status di bagian bawah, disusul nama pengguna, level, dan jam." },
       { p: "Tombol dan kolom yang punya tombol pintas menuliskannya langsung di tombol atau labelnya, misalnya F4 atau Alt+1. Anda tidak perlu menghafal daftarnya." },
@@ -137,16 +137,16 @@ const BAGIAN: Bagian[] = [
   {
     id: "stok", judul: "Stok awal, stok opname, dan cetak label",
     isi: [
-      { p: "Stok Awal dipakai sekali saat toko mulai memakai program. Buka Inventori, lalu Stok Awal. Tekan F10 untuk mencari barang, isi jumlahnya, lalu tekan F4." },
-      { p: "Stok Opname dipakai untuk mencocokkan stok di program dengan hitungan di rak. Buka Inventori, lalu Stok Opname. Tekan F10, pilih barang, lalu isi stok yang Anda hitung. Klik Filter untuk memilih barang berdasarkan kelompok atau kategori. Tekan F4 untuk menyimpan, dan stok barang di program berubah sesuai hitungan Anda. Tekan F1 untuk membatalkan." },
+      { p: "Stok Awal dipakai sekali saat toko mulai memakai program. Buka Barang, lalu Stok Awal. Tekan F10 untuk mencari barang, isi jumlahnya, lalu tekan F4." },
+      { p: "Stok Opname dipakai untuk mencocokkan stok di program dengan hitungan di rak. Buka Barang, lalu Stok Opname. Tekan F10, pilih barang, lalu isi stok yang Anda hitung. Klik Filter untuk memilih barang berdasarkan kelompok atau kategori. Tekan F4 untuk menyimpan, dan stok barang di program berubah sesuai hitungan Anda. Tekan F1 untuk membatalkan." },
       { p: "Cetak Barcode dan Cetak Price Tag dipakai untuk mencetak label barang. Tambahkan barang, isi jumlah label yang dicetak, lalu klik Cetak." },
       { p: "Katalog Barang dipakai untuk melihat data, harga, dan stok barang. Ketik di kolom Cari, lalu pilih barangnya." },
     ],
   },
   {
-    id: "master", judul: "Master data",
+    id: "master", judul: "Data barang, pelanggan, dan supplier",
     isi: [
-      { p: "Menu Master Data berisi daftar barang, kelompok, kategori, satuan, supplier, pelanggan, dan karyawan." },
+      { p: "Data Barang, Data Kelompok, Data Kategori, dan Data Satuan ada di menu Barang. Data Pelanggan ada di menu Penjualan, Data Supplier di menu Pembelian, lalu Data Karyawan dan Data Jenis Non Tunai di menu Pengaturan." },
       { p: "Di setiap daftar, bilah tombolnya sama: Baru, Ubah, Hapus, Filter, Muat Ulang, Ekspor, Cetak, dan Tutup. Di Data Barang ada tambahan Impor Foto." },
       { ul: [
         "Baru membuka isian kosong. Isi, lalu klik Simpan.",
@@ -156,13 +156,13 @@ const BAGIAN: Bagian[] = [
       ] },
       { p: "Barang bisa memakai beberapa satuan dengan harga masing-masing (Harga Multi Satuan) dan harga khusus tiap level pelanggan (Harga Level). Fitur ini aktif kalau dinyalakan di Pengaturan Program." },
       { p: "Data yang sudah dipakai di transaksi tidak bisa dihapus. Program memberi tahu Anda, dan Anda bisa menonaktifkan datanya saja." },
-      { p: "Akun Kasir tidak bisa membuka Master Data." },
+      { p: "Akun Kasir tidak bisa membuka daftar ini." },
     ],
   },
   {
     id: "promo", judul: "Promo dan poin pelanggan",
     isi: [
-      { p: "Menu Inventori punya dua jenis promo: Promo Penjualan (harga diskon) dan Promo Bonus Produk. Keduanya baru berlaku kalau Aktifkan Promo Penjualan menyala di Pengaturan Program." },
+      { p: "Menu Barang punya dua jenis promo: Promo Penjualan (harga diskon) dan Promo Bonus Produk. Keduanya baru berlaku kalau Aktifkan Promo Penjualan menyala di Pengaturan Program." },
       { ul: [
         "F4 menyimpan, F5 memuat ulang daftar, F6 menghapus baris yang dipilih, Esc menutup.",
         "Tanggal berlaku ditulis dengan format DD/MM/YYYY. Tanggal berakhir tidak boleh sebelum tanggal mulai.",
@@ -188,7 +188,7 @@ const BAGIAN: Bagian[] = [
       { p: "Buka Keuangan untuk melihat Transaksi Kas. Di sini Anda mencatat uang masuk dan uang keluar di luar penjualan dan pembelian, misalnya biaya listrik." },
       { ul: [
         "Klik Baru, lalu isi tanggal, jenis (Masuk atau Keluar), kategori, jumlah, dan keterangan. Klik Simpan.",
-        "Pilih data kas lalu klik Hapus. Program bertanya dulu sebelum menghapus. Filter, Muat Ulang, Ekspor, dan Cetak bekerja seperti di daftar Master Data.",
+        "Pilih data kas lalu klik Hapus. Program bertanya dulu sebelum menghapus. Filter, Muat Ulang, Ekspor, dan Cetak bekerja seperti di Data Barang.",
       ] },
       { p: "Kalau Hubungkan Semua Transaksi dengan Transaksi Kas menyala di Pengaturan Program, penjualan dan pembelian juga masuk ke kas. Laporan Laba Rugi Kas membaca data ini." },
     ],

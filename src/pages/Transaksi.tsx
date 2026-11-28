@@ -2087,7 +2087,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
     }
     const cocok = jenisNama.find((j) => (m === "qris" ? /qris/i.test(j) : /debit|kartu/i.test(j)));
     const j = cocok ?? jenisNama[0];
-    if (!j) { setErr("Belum ada jenis pembayaran non tunai. Tambahkan dulu di Master Data, lalu Data Jenis Non Tunai."); return; }
+    if (!j) { setErr("Belum ada jenis pembayaran non tunai. Tambahkan dulu di Pengaturan, lalu Data Jenis Non Tunai."); return; }
     setJenis(j);
     const item = itemNt.filter((x) => x.namajenis === j && x.namaitem);
     setKartu(item.length === 1 ? String(item[0].namaitem) : "");

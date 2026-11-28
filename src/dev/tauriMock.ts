@@ -4,15 +4,23 @@
  */
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import menuData from "../vb/menu.json";
 
 type Row = Record<string, any>;
 
-const user = { iduser: "admin", kodekaryawan: "K001", namakaryawan: "Administrator", level: "Manager", must_change: false };
+/** `?simulasiLevel=Kasir` (atau Supervisor) masuk dengan level itu. `?tolak=mnMDDataPelanggan,...` mematikan menu itu di Hak Akses pengguna yang masuk. */
+const param = new URLSearchParams(window.location.search);
+const user = { iduser: "admin", kodekaryawan: "K001", namakaryawan: "Administrator", level: param.get("simulasiLevel") ?? "Manager", must_change: false };
 const users: Row[] = [
   { iduser: "admin", kodekaryawan: "K001", namakaryawan: "Administrator", level: "Manager", aktif: 1, belum_ada_password: 0 },
   { iduser: "rina", kodekaryawan: "K002", namakaryawan: "Rina Kasir", level: "Kasir", aktif: 1, belum_ada_password: 0 },
 ];
-const userMenus = new Map<string, string[]>();
+const userMenus = new Map<string, string[]>([["admin", (param.get("tolak") ?? "").split(",").filter(Boolean)]]);
+type Menu = { id: string; nama: string; children: Menu[] };
+const daunMenu = (n: Menu): Menu[] => (n.children.length ? n.children.flatMap(daunMenu) : [n]);
+const SEMUA_MENU = (menuData as Menu[]).flatMap(daunMenu);
+/** Hak akses yang disimpan di layar Pengguna: iduser ke idmenu yang boleh. Menu yang tidak dicentang ikut ditolak di `my_menus`. */
+const userAkses = new Map<string, Set<string>>();
 
 const settings: Row = {
   namausaha: "Toko Contoh", bidangusaha: "Minimarket & Sembako", pemilik: "Budi Santoso",
@@ -323,8 +331,18 @@ mockIPC((cmdAsli, argsAsli) => {
       if (idx >= 0) users.splice(idx, 1);
       return null;
     }
-    case "user_akses": return [];
-    case "save_user_akses": return null;
+    case "user_akses": {
+      const boleh = userAkses.get(String(a.iduser).toLowerCase());
+      return SEMUA_MENU.map((m) => ({ idmenu: m.id, namamenu: m.nama, akses: !boleh || boleh.has(m.id) ? 1 : 0 }));
+    }
+    case "save_user_akses": {
+      const id = String(a.iduser).toLowerCase();
+      const boleh = new Set((a.diizinkan ?? []) as string[]);
+      userAkses.set(id, boleh);
+      userMenus.set(id, SEMUA_MENU.filter((m) => !boleh.has(m.id)).map((m) => m.nama));
+      console.info("[tauriMock] save_user_akses", id, userMenus.get(id));
+      return null;
+    }
     case "db_path": return "/Users/tokopro/Data/tokopro.db";
 
     /* ---- Master Data ---- */

@@ -8,6 +8,7 @@ import { orderApi } from "../api/order";
 import { addDays, rp, today } from "../format";
 import { useApp } from "../appContext";
 import { getLocal } from "./localSettings";
+import { captionTombol } from "../vb/shell";
 import { Dashboard } from "./Dashboard";
 import { PindahLama, pindahLamaDitutup, tutupPindahLama } from "./PindahLama";
 import { lamaApi } from "../api/keuangan";
@@ -80,7 +81,7 @@ export function Home() {
       ] as QuickItem[]).filter((x) => x.show),
     },
     {
-      title: "Inventori & Pembelian",
+      title: `${captionTombol("inv")} & Pembelian`,
       items: ([
         { title: "Katalog & Cek Harga", meta: "Cek harga jual, rak, dan stok barang", page: "katalog", show: true },
         { title: "Data Barang", meta: "Nama, harga, barcode, dan satuan barang", page: "master", show: !isKasir },
