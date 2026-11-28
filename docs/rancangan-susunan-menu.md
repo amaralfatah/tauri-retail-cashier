@@ -102,11 +102,13 @@ Sudah dikerjakan. Yang berbeda dari usulan di atas, setelah dicek ke kode:
   Jenis Port menjadi "Sambungan printer"; Nama / Port Printer menjadi "Nama printer"; Port Drawer menjadi "Sambungan laci";
   "Tampilkan konfirmasi sebelum mencetak struk" menjadi "Tanya dulu sebelum mencetak struk"; "Aktifkan Cash Drawer (Laci Kasir)"
   menjadi "Buka laci kasir setiap penjualan disimpan". Kotak Contoh/Hasil format angka dihapus karena pilihannya sudah berupa contoh.
-  Label yang disebut bab lain di Panduan (Aktifkan Promo Penjualan, Aktifkan Poin Member, Izinkan Kasir ..., Update Harga ...) tetap.
+- Semua label di layar memakai huruf kapital hanya di awal (kecuali nama menu dan tombol seperti Transaksi Kas, Data Barang,
+  Profil Pengguna). "Izinkan Kasir mengubah Harga Jual/mengisi Diskon" menjadi "Kasir boleh mengubah harga jual" dan
+  "Kasir boleh mengisi diskon", sejajar dengan "Boleh menjual barang yang stoknya sudah habis". "Min. Transaksi Poin" dan
+  "Jml. Poin Didapat" menjadi "Minimal transaksi poin" dan "Jumlah poin didapat".
 - Untuk Kasir, tab yang disimpan di database menampilkan "Hanya Manager yang bisa mengubah pengaturan di tab ini."
-- Bab Panduan di luar "Pengaturan program" masih menyebut nama lama, karena sesi Tahap 2 dan 3 juga mengubah Panduan:
-  Tema di "tab Info Usaha", Dashboard di "tab Transaksi, kolom Pilihan Home Screen", Update Harga di "tab Transaksi",
-  "Hubungkan Semua Transaksi dengan Transaksi Kas", dan "Aktifkan User Login saat masuk" (bab Komputer Pusat). Betulkan setelah digabung.
+- Panduan, pesan error (`auth.rs`, `peralatan.rs`), dan komentar kode sudah memakai nama tab dan label baru. Satu kalimat di bab Promo
+  masih menulis "Aktifkan Promo Penjualan" dengan huruf kapital, karena kalimat itu juga diubah Tahap 2 (menu Barang).
 
 ## Tahap 2: Menu header
 

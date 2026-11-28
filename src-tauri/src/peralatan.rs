@@ -147,7 +147,7 @@ fn kirim_ke_port(alamat: &str, nama_dokumen: &str, data: &[u8]) -> Result<(), St
         }
         let _ = nama_dokumen;
         return Err(format!(
-            "Tidak bisa mengirim ke port \"{target}\": {err}. Pastikan perangkat terpasang dan pengaturan port di Pengaturan sudah benar."
+            "Tidak bisa mengirim ke port \"{target}\": {err}. Pastikan perangkat terpasang dan sambungan printer di Pengaturan Program, tab Komputer Ini, sudah benar."
         ));
     }
     Ok(())

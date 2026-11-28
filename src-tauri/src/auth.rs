@@ -130,7 +130,7 @@ pub fn login(db: &Db, session: &Session, iduser: String, password: String) -> Re
     Ok(user)
 }
 
-/// Pengaturan "Aktifkan Login" (aktiflogin) mati: program langsung masuk sebagai "Administrator", seperti aslinya.
+/// Pengaturan "Minta nama pengguna dan kata sandi setiap KasirJet dibuka" (aktiflogin) mati: program langsung masuk sebagai "Administrator", seperti aslinya.
 /// Mengembalikan `None` kalau login masih aktif (atau pengaturannya belum ada), jadi layar masuk tetap tampil.
 pub fn masuk_bawaan(conn: &rusqlite::Connection, session: &Session) -> Res<Option<User>> {
     let aktif: i64 = conn.query_row("SELECT COALESCE(aktiflogin,1) FROM tseting LIMIT 1", [], |r| r.get(0)).unwrap_or(1);
@@ -310,7 +310,7 @@ pub fn simpan_user(conn: &rusqlite::Connection, actor: &User, data: &Map<String,
             return Err("Level akun yang sedang Anda pakai tidak bisa diubah.".into());
         }
         if !pswd.is_empty() {
-            return Err("Untuk mengganti kata sandi Anda sendiri, klik Profil Pengguna di Pengaturan Program.".into());
+            return Err("Untuk mengganti kata sandi Anda sendiri, klik Profil Pengguna di Pengaturan Program, tab Keamanan.".into());
         }
     }
     satu_akun_per_karyawan(conn, actor, &id, &kar)?;

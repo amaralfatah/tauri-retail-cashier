@@ -5,7 +5,7 @@
 //! Aturan dari query aplikasi lama:
 //! - diskon: `select hrgdiskon from MDBARANGDISKON where kodebarang=? and tglawal<=hariini and tglakhir>=hariini`
 //! - bonus: `select kodebonus,minbeli,jmlbonus,... from mdbarangbonus bn left join mdbarang b on b.kodebarang=bn.kodebonus where bn.kodebarang=?`
-//! - semua promo hanya berlaku kalau pengaturan "Aktifkan Promo Penjualan" (tseting.aktifpromo) menyala.
+//! - semua promo hanya berlaku kalau pengaturan "Aktifkan promo penjualan" (tseting.aktifpromo) menyala.
 
 use crate::auth::{Session, User};
 use crate::db::{e, round2, rows, Db, Res};

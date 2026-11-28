@@ -227,20 +227,20 @@ export function Pengaturan() {
               {penandaToko}
               <Bagian judul="Info usaha">
                 <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
-                  <Isian vb="tNamaUsaha" label="Nama Usaha" className="sm:col-span-2">{teks("namausaha")}</Isian>
-                  <Isian vb="tBidangUsaha" label="Bidang Usaha">{teks("bidangusaha")}</Isian>
-                  <Isian vb="tPemilik" label="Nama Pemilik">{teks("pemilik")}</Isian>
+                  <Isian vb="tNamaUsaha" label="Nama usaha" className="sm:col-span-2">{teks("namausaha")}</Isian>
+                  <Isian vb="tBidangUsaha" label="Bidang usaha">{teks("bidangusaha")}</Isian>
+                  <Isian vb="tPemilik" label="Nama pemilik">{teks("pemilik")}</Isian>
                   <Isian vb="tAlamat" label="Alamat" className="sm:col-span-2">{teks("alamat")}</Isian>
                   <Isian vb="tKota" label="Kota">{teks("kota")}</Isian>
                   <div className="grid grid-cols-2 gap-2">
                     <Isian vb="tProvinsi" label="Provinsi">{teks("provinsi")}</Isian>
-                    <Isian vb="tKodePos" label="Kode Pos">{teks("kodepos")}</Isian>
+                    <Isian vb="tKodePos" label="Kode pos">{teks("kodepos")}</Isian>
                   </div>
-                  <Isian vb="tNoTlp" label="No. Telepon">{teks("tlp")}</Isian>
+                  <Isian vb="tNoTlp" label="No. telepon">{teks("tlp")}</Isian>
                   <Isian vb="tFax" label="Fax">{teks("fax")}</Isian>
                   <Isian vb="tEmail" label="Email">{teks("email")}</Isian>
                   <Isian vb="tWeb" label="Website">{teks("website")}</Isian>
-                  <Isian vb="tLogo" label="File Logo" className="sm:col-span-2" ket="Logo hanya berlaku untuk komputer ini.">
+                  <Isian vb="tLogo" label="File logo" className="sm:col-span-2" ket="Logo hanya berlaku untuk komputer ini.">
                     <div className="flex gap-1">
                       <Input value={l.logo} onChange={(e) => setLocalVal("logo", e.target.value)} className="h-8 flex-1 text-xs" />
                       <Button type="button" variant="outline" size="sm" data-vb="cOpenLogo" title="Pilih file logo" aria-label="Pilih file logo" className="h-8 px-2" onClick={() => void pilihLogo()}>...</Button>
@@ -264,25 +264,25 @@ export function Pengaturan() {
               {penandaToko}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 <Bagian judul="Kasir">
-                  <CheckRow vb="chkIzinHrg" label="Izinkan Kasir mengubah Harga Jual" checked={chkChecked("izinharga")} onChange={(on) => setChk("izinharga", on)} disabled={!bisaUbah} />
-                  <CheckRow vb="chkIzinDiskon" label="Izinkan Kasir mengisi Diskon" checked={chkChecked("izindiskon")} onChange={(on) => setChk("izindiskon", on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkIzinHrg" label="Kasir boleh mengubah harga jual" checked={chkChecked("izinharga")} onChange={(on) => setChk("izinharga", on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkIzinDiskon" label="Kasir boleh mengisi diskon" checked={chkChecked("izindiskon")} onChange={(on) => setChk("izindiskon", on)} disabled={!bisaUbah} />
                   <CheckRow vb="chkIzinStokMinus" label="Boleh menjual barang yang stoknya sudah habis" checked={chkChecked("izinstokmin")} onChange={(on) => setChk("izinstokmin", on)} disabled={!bisaUbah} />
                 </Bagian>
                 <Bagian judul="Harga dan promo">
-                  <CheckRow vb="chkAktifPromo" label="Aktifkan Promo Penjualan" checked={chkChecked("aktifpromo")} onChange={(on) => setChk("aktifpromo", on)} disabled={!bisaUbah} />
-                  <CheckRow vb="chkAktifLevel" label="Aktifkan Harga Level Pelanggan" checked={chkChecked("aktiflevel")} onChange={(on) => setChk("aktiflevel", on)} disabled={!bisaUbah} />
-                  <CheckRow vb="chkAktifSatuan" label="Aktifkan Multi Satuan Barang" checked={chkChecked("aktifsatuan")} onChange={(on) => setChk("aktifsatuan", on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkAktifPromo" label="Aktifkan promo penjualan" checked={chkChecked("aktifpromo")} onChange={(on) => setChk("aktifpromo", on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkAktifLevel" label="Aktifkan harga level pelanggan" checked={chkChecked("aktiflevel")} onChange={(on) => setChk("aktiflevel", on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkAktifSatuan" label="Aktifkan multi satuan barang" checked={chkChecked("aktifsatuan")} onChange={(on) => setChk("aktifsatuan", on)} disabled={!bisaUbah} />
                 </Bagian>
                 <Bagian judul="Piutang pelanggan">
                   <CheckRow vb="chkKonfirmasiKredit" label="Tanya dulu kalau piutang pelanggan melewati batas kredit" checked={chkChecked("konfirmasikredit")} onChange={(on) => setChk("konfirmasikredit", on)} disabled={!bisaUbah} />
-                  <Isian vb="tJthTempo" label="Tempo Piutang (Hari)" className="w-40">{angka("tempopiutang", true)}</Isian>
+                  <Isian vb="tJthTempo" label="Tempo piutang (hari)" className="w-40">{angka("tempopiutang", true)}</Isian>
                 </Bagian>
                 <Bagian judul="Poin member">
-                  <CheckRow vb="chkAktifPoin" label="Aktifkan Poin Member" checked={chkChecked("aktifpoin")} onChange={(on) => setChk("aktifpoin", on)} disabled={!bisaUbah} />
-                  <CheckRow vb="chkAktifPoinTrans" label="Hitung Poin dari Total Transaksi" checked={chkChecked("aktiftranspoin")} onChange={(on) => setChk("aktiftranspoin", on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkAktifPoin" label="Aktifkan poin member" checked={chkChecked("aktifpoin")} onChange={(on) => setChk("aktifpoin", on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkAktifPoinTrans" label="Hitung poin dari total transaksi" checked={chkChecked("aktiftranspoin")} onChange={(on) => setChk("aktiftranspoin", on)} disabled={!bisaUbah} />
                   <div className="grid grid-cols-2 gap-2">
-                    <Isian vb="tMinTransPoin" label="Min. Transaksi Poin">{angka("mintranspoin")}</Isian>
-                    <Isian vb="tJmlPoin" label="Jml. Poin Didapat">{angka("jmlpointrans")}</Isian>
+                    <Isian vb="tMinTransPoin" label="Minimal transaksi poin">{angka("mintranspoin")}</Isian>
+                    <Isian vb="tJmlPoin" label="Jumlah poin didapat">{angka("jmlpointrans")}</Isian>
                   </div>
                   <CheckRow vb="chkBerlakuKelipatan" label="Berlaku kelipatan total belanja" checked={chkChecked("berlakukelipatanpoin")} onChange={(on) => setChk("berlakukelipatanpoin", on)} disabled={!bisaUbah} />
                 </Bagian>
@@ -295,8 +295,8 @@ export function Pengaturan() {
               {penandaToko}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 <Bagian judul="Pembelian">
-                  <CheckRow vb="chkUpdateharga" label="Update Harga Beli saat Pembelian" checked={bitChecked("updateharga", 1)} onChange={(on) => setBit("updateharga", 1, on)} disabled={!bisaUbah} />
-                  <CheckRow vb="chkUpdatehargaJual" label="Update Harga Jual dari margin saat Pembelian" checked={bitChecked("updateharga", 2)} onChange={(on) => setBit("updateharga", 2, on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkUpdateharga" label="Update harga beli saat pembelian" checked={bitChecked("updateharga", 1)} onChange={(on) => setBit("updateharga", 1, on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkUpdatehargaJual" label="Update harga jual dari margin saat pembelian" checked={bitChecked("updateharga", 2)} onChange={(on) => setBit("updateharga", 2, on)} disabled={!bisaUbah} />
                 </Bagian>
                 <Bagian judul="Kas">
                   <CheckRow vb="chkHubungkanKas" label="Catat penjualan, pembelian, retur, dan pelunasan ke Transaksi Kas" checked={chkChecked("aktiftranskas")} onChange={(on) => setChk("aktiftranskas", on)} disabled={!bisaUbah} />
