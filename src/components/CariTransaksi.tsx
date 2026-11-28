@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputTanggal } from "@/components/InputTanggal";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
 import { api, Row } from "../api";
@@ -71,11 +72,11 @@ export function CariTransaksi(props: { kode: "TJ" | "TB"; onPick: (notrans: stri
           </div>
           <div className="flex flex-col gap-1" data-vb="dtTgl1">
             <Label className="text-xs font-medium text-foreground">Dari</Label>
-            <Input type="date" value={tgl1} onChange={(e) => e.target.value && setTgl1(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
+            <InputTanggal value={tgl1} onChange={(e) => e.target.value && setTgl1(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
           </div>
           <div className="flex flex-col gap-1" data-vb="dtTgl2">
             <Label className="text-xs font-medium text-foreground">Sampai</Label>
-            <Input type="date" value={tgl2} onChange={(e) => e.target.value && setTgl2(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
+            <InputTanggal value={tgl2} onChange={(e) => e.target.value && setTgl2(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
           </div>
           <Button type="button" variant="outline" size="default" data-vb="cOK" className="h-8 px-3 text-xs font-medium" onClick={() => setMuat((n) => n + 1)}>
             Cari

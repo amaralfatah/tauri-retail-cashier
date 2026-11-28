@@ -1,8 +1,10 @@
+import { pesanKodeTidakAda } from "@/lib/pesanBarang";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SearchIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputTanggal } from "@/components/InputTanggal";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
@@ -83,11 +85,11 @@ export function Retur({ mode }: { mode: ReturMode }) {
   const onScan = async () => {
     const kode = scan.trim();
     if (!kode) return;
-    // Retur per barang boleh memilih barang nonaktif; tidak ketemu: pesan "Data tidak ditemukan."
+    // Retur per barang boleh memilih barang nonaktif, jadi pesannya tidak menyebut barang tidak aktif.
     const hasil = await api.masterList("mdbarang", { search: kode, limit: 20 }).catch(() => ({ rows: [] as Row[] }));
     const up = kode.toUpperCase();
     const b = hasil.rows.find((x) => [x.kodebarang, x.barcode, x.barcode2].some((v) => String(v ?? "").toUpperCase() === up));
-    if (b) tambah(b); else msg.alert("Data tidak ditemukan.");
+    if (b) tambah(b); else msg.alert(pesanKodeTidakAda(kode, { nonaktif: false }));
     setScan("");
   };
 
@@ -309,7 +311,7 @@ export function Retur({ mode }: { mode: ReturMode }) {
             <span>Tanggal</span>
             <span className="text-[11px] font-normal text-muted-foreground">Alt+1</span>
           </Label>
-          <Input type="date" value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} className="border-foreground/20 bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0" />
+          <InputTanggal value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} className="border-foreground/20 bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0" />
         </div>
         <div className="flex flex-col gap-1" data-vb="tKasirNama">
           <Label className="flex items-center justify-between text-xs font-medium text-foreground">

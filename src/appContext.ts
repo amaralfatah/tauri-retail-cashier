@@ -12,6 +12,10 @@ export interface AppCtxValue {
   setting: Row;
   reloadSetting: () => Promise<void>;
   go: (p: Page, kontak?: KontakAwal) => void;
+  /** Menu (namamenu) yang dimatikan di Hak Akses pengguna yang sedang masuk. */
+  ditolak?: ReadonlySet<string>;
+  /** Ganti nama layar di status bar, mis. saat Laporan berpindah rincian. */
+  setJudul?: (caption: string) => void;
 }
 export const AppCtx = createContext<AppCtxValue | null>(null);
 export const useApp = () => useContext(AppCtx)!;

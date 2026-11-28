@@ -18,7 +18,7 @@ const BAGIAN: Bagian[] = [
       { p: "Ketik nama user dan kata sandi Anda di layar User Login. Tekan Enter atau klik Login." },
       { p: "Kalau akun Anda masih memakai kata sandi sementara, program meminta Anda membuat kata sandi baru dulu. Tanyakan kata sandi sementaranya ke pemilik toko." },
       { p: "Untuk mengganti kata sandi kapan saja, buka Pengaturan, Pengaturan Program, buka tab Keamanan, lalu klik Profil Pengguna." },
-      { p: "Klik Log Off di bilah atas kalau ingin ganti pengguna tanpa menutup program. Klik Keluar kalau sudah selesai bekerja." },
+      { p: "Klik Ganti Pengguna di bilah atas kalau orang lain ingin masuk tanpa menutup KasirJet. Klik Keluar untuk menutup KasirJet saat sudah selesai bekerja." },
       { p: "Level pengguna menentukan menu yang bisa Anda buka." },
       {
         kepala: ["Level", "Yang bisa dibuka"],
@@ -34,14 +34,14 @@ const BAGIAN: Bagian[] = [
   {
     id: "layar", judul: "Layar utama dan pemberitahuan",
     isi: [
-      { p: "Menu ada di bilah atas, masing-masing dengan ikon: Home, Log Off, Master Data, Penjualan, Pembelian, Inventori, Laporan, Keuangan, Pengaturan, Bantuan, dan Keluar. Klik Home untuk kembali ke layar utama." },
+      { p: "Menu ada di bilah atas, masing-masing dengan ikon: Home, Ganti Pengguna, Penjualan, Pembelian, Barang, Laporan, Keuangan, Pengaturan, Bantuan, dan Keluar. Klik Home untuk kembali ke layar utama." },
       { p: "Setiap layar punya tombol Tutup di kanan bawah, dengan petunjuk Esc di sebelahnya. Klik Tutup atau tekan Esc untuk menutup layar. Di layar kasir, kalau masih ada barang di tabel, program bertanya dulu karena transaksinya ikut dibatalkan." },
       { p: "Nama layar yang sedang terbuka tampil di kiri bilah status di bagian bawah, disusul nama pengguna, level, dan jam." },
       { p: "Tombol dan kolom yang punya tombol pintas menuliskannya langsung di tombol atau labelnya, misalnya F4 atau Alt+1. Anda tidak perlu menghafal daftarnya." },
       { p: "Tombol bulan atau matahari di bilah atas (tertulis Gelap atau Terang kalau jendela cukup lebar) mengganti tampilan program antara mode terang dan mode gelap. Pilihan Tema di Pengaturan Program, tab Komputer Ini, juga bisa Ikut Sistem." },
       { p: "Pertanyaan yang menghapus atau membatalkan sesuatu memilih Tidak lebih dulu, jadi Enter yang tidak sengaja tidak menghapus apa pun. Anda bisa menjawab dengan huruf Y untuk Ya atau T untuk Tidak." },
       { p: "Pemilik toko bisa memilih layar utama berupa Dashboard. Pilihannya ada di Pengaturan Program, tab Komputer Ini, kolom Layar pertama setelah masuk. Pilihan ini hanya berlaku di komputer yang Anda pakai." },
-      { p: "Dashboard menampilkan penjualan dan laba hari ini, rata-rata 30 hari terakhir, grafik penjualan dan laba, lima pelanggan dengan transaksi terbanyak, serta daftar piutang pelanggan. Klik Refresh untuk memuat data terbaru." },
+      { p: "Dashboard menampilkan penjualan dan laba hari ini, rata-rata 30 hari terakhir, grafik penjualan dan laba, lima pelanggan dengan transaksi terbanyak, serta daftar piutang pelanggan. Klik Muat Ulang untuk memuat data terbaru." },
       { p: "Setelah Anda masuk, program memeriksa piutang yang sudah jatuh tempo. Kalau ada, jendela kecil Notifikasi muncul dari kanan bawah. Klik jendela itu untuk membuka Pelunasan Piutang, atau klik tanda × di pojoknya untuk menutupnya. Program memeriksa satu kali setelah Anda masuk, dan lagi setiap Anda mengklik Notifikasi di Ringkasan Toko. Jendela ini hanya muncul untuk pengguna yang boleh membuka Pelunasan Piutang." },
     ],
   },
@@ -62,8 +62,8 @@ const BAGIAN: Bagian[] = [
           ["F3", "Ambil Order: memakai order penjualan yang sudah dibuat"],
           ["F4", "Bayar"],
           ["F6", "Batal: mengosongkan semua barang di tabel"],
-          ["F7", "Pending: simpan transaksi dulu, bayar nanti"],
-          ["F8", "Data Pending: panggil transaksi yang tertunda"],
+          ["F7", "Tunda: simpan transaksi dulu, bayar nanti"],
+          ["F8", "Buka Tundaan: lanjutkan transaksi yang ditunda"],
           ["F9", "Cek Poin pelanggan (kalau poin member aktif)"],
           ["F10", "Cari barang di daftar"],
           ["Delete", "Hapus barang yang dipilih di tabel"],
@@ -90,10 +90,10 @@ const BAGIAN: Bagian[] = [
     ],
   },
   {
-    id: "pending", judul: "Pending dan order penjualan",
+    id: "pending", judul: "Transaksi ditunda dan order penjualan",
     isi: [
-      { p: "Kalau pembeli belum jadi membayar, klik Pending. Barang di tabel disimpan dulu, dan layar kasir kosong untuk pembeli berikutnya." },
-      { p: "Klik Data Pending untuk memanggil transaksi yang tertunda, lalu pilih salah satunya. Barang kembali ke tabel dan Anda bisa melanjutkan dengan Bayar." },
+      { p: "Kalau pembeli belum jadi membayar, klik Tunda (F7). Barang di tabel disimpan dulu, dan layar kasir kosong untuk pembeli berikutnya." },
+      { p: "Klik Buka Tundaan (F8) untuk memanggil transaksi yang ditunda, lalu pilih salah satunya. Barang kembali ke tabel dan Anda bisa melanjutkan dengan Bayar." },
       { p: "Order Penjualan dipakai untuk pesanan yang diambil nanti. Buka Penjualan, lalu Order Penjualan. Isi barangnya seperti di kasir, lalu tekan F4. Uang muka (DP) bisa diisi. Stok barang belum berkurang pada saat order disimpan." },
       { p: "Saat pembeli datang mengambil pesanannya, buka Transaksi Penjualan dan tekan F3 (Ambil Order). Pilih ordernya, lalu bayar seperti biasa. Order yang sudah diambil tidak bisa diambil dua kali." },
     ],
@@ -137,32 +137,32 @@ const BAGIAN: Bagian[] = [
   {
     id: "stok", judul: "Stok awal, stok opname, dan cetak label",
     isi: [
-      { p: "Stok Awal dipakai sekali saat toko mulai memakai program. Buka Inventori, lalu Stok Awal. Tekan F10 untuk mencari barang, isi jumlahnya, lalu tekan F4." },
-      { p: "Stok Opname dipakai untuk mencocokkan stok di program dengan hitungan di rak. Buka Inventori, lalu Stok Opname. Tekan F10, pilih barang, lalu isi stok yang Anda hitung. Klik Filter untuk memilih barang berdasarkan kelompok atau kategori. Tekan F4 untuk menyimpan, dan stok barang di program berubah sesuai hitungan Anda. Tekan F1 untuk membatalkan." },
+      { p: "Stok Awal dipakai sekali saat toko mulai memakai program. Buka Barang, lalu Stok Awal. Tekan F10 untuk mencari barang, isi jumlahnya, lalu tekan F4." },
+      { p: "Stok Opname dipakai untuk mencocokkan stok di program dengan hitungan di rak. Buka Barang, lalu Stok Opname. Tekan F10, pilih barang, lalu isi stok yang Anda hitung. Klik Filter untuk memilih barang berdasarkan kelompok atau kategori. Tekan F4 untuk menyimpan, dan stok barang di program berubah sesuai hitungan Anda. Tekan F1 untuk membatalkan." },
       { p: "Cetak Barcode dan Cetak Price Tag dipakai untuk mencetak label barang. Tambahkan barang, isi jumlah label yang dicetak, lalu klik Cetak." },
       { p: "Katalog Barang dipakai untuk melihat data, harga, dan stok barang. Ketik di kolom Cari, lalu pilih barangnya." },
     ],
   },
   {
-    id: "master", judul: "Master data",
+    id: "master", judul: "Data barang, pelanggan, dan supplier",
     isi: [
-      { p: "Menu Master Data berisi daftar barang, kelompok, kategori, satuan, supplier, pelanggan, dan karyawan." },
-      { p: "Di setiap daftar, bilah tombolnya sama: Baru, Edit, Hapus, Filter, Refresh, Export, Cetak, dan Tutup. Di Data Barang ada tambahan Import Foto." },
+      { p: "Data Barang, Data Kelompok, Data Kategori, dan Data Satuan ada di menu Barang. Data Pelanggan ada di menu Penjualan, Data Supplier di menu Pembelian, lalu Data Karyawan dan Data Jenis Non Tunai di menu Pengaturan." },
+      { p: "Di setiap daftar, bilah tombolnya sama: Baru, Ubah, Hapus, Filter, Muat Ulang, Ekspor, Cetak, dan Tutup. Di Data Barang ada tambahan Impor Foto." },
       { ul: [
         "Baru membuka isian kosong. Isi, lalu klik Simpan.",
-        "Edit membuka data yang Anda pilih di daftar.",
-        "Filter menyaring daftar. Refresh menghapus saringan.",
-        "Export menyimpan daftar ke file. Cetak mencetak daftarnya.",
+        "Ubah membuka data yang Anda pilih di daftar.",
+        "Filter menyaring daftar. Muat Ulang menghapus saringan.",
+        "Ekspor menyimpan daftar ke file. Cetak mencetak daftarnya.",
       ] },
       { p: "Barang bisa memakai beberapa satuan dengan harga masing-masing (Harga Multi Satuan) dan harga khusus tiap level pelanggan (Harga Level). Fitur ini aktif kalau dinyalakan di Pengaturan Program, tab Penjualan." },
       { p: "Data yang sudah dipakai di transaksi tidak bisa dihapus. Program memberi tahu Anda, dan Anda bisa menonaktifkan datanya saja." },
-      { p: "Akun Kasir tidak bisa membuka Master Data." },
+      { p: "Akun Kasir tidak bisa membuka daftar ini." },
     ],
   },
   {
     id: "promo", judul: "Promo dan poin pelanggan",
     isi: [
-      { p: "Menu Inventori punya dua jenis promo: Promo Penjualan (harga diskon) dan Promo Bonus Produk. Keduanya baru berlaku kalau Aktifkan Promo Penjualan menyala di Pengaturan Program." },
+      { p: "Menu Barang punya dua jenis promo: Promo Penjualan (harga diskon) dan Promo Bonus Produk. Keduanya baru berlaku kalau Aktifkan promo penjualan menyala di Pengaturan Program, tab Penjualan." },
       { ul: [
         "F4 menyimpan, F5 memuat ulang daftar, F6 menghapus baris yang dipilih, Esc menutup.",
         "Tanggal berlaku ditulis dengan format DD/MM/YYYY. Tanggal berakhir tidak boleh sebelum tanggal mulai.",
@@ -175,9 +175,10 @@ const BAGIAN: Bagian[] = [
   {
     id: "laporan", judul: "Laporan",
     isi: [
-      { p: "Buka menu Laporan, pilih kelompoknya (penjualan, pembelian, inventori, atau laba rugi), lalu pilih laporan." },
-      { p: "Jendela filter terbuka. Pilih tanggal dan isian lain yang ingin Anda batasi. Klik Tampilkan untuk melihat laporannya." },
-      { p: "Klik Cetak di atas laporan untuk mencetak. Kertas yang dipakai adalah A4. Laporan stok detil dicetak mendatar. Kolom judul tabel diulang di setiap halaman, dan nomor halaman ada di bawah." },
+      { p: "Buka menu Laporan, pilih kelompoknya (Data Penjualan, Data Pembelian, atau Data Inventori), lalu pilih laporan. Laba Rugi langsung ada di menu Laporan. Laporannya langsung tampil untuk hari ini, dengan rincian yang terakhir Anda pakai." },
+      { p: "Di bawah tombol ada kotak Laporan, Rincian, Tanggal, dan Kasir. Ganti isinya, dan laporan langsung berubah tanpa perlu menutupnya. Pilih Rincian untuk mengganti cara penyajian, misalnya Detil, Harian, atau Bulanan untuk laporan Penjualan. Klik Filter untuk membatasi pelanggan, sales, cara bayar, atau barang." },
+      { p: "Klik dua kali pada baris tanggal atau nota untuk melihat rinciannya. Klik Kembali (Alt+←) untuk ke laporan sebelumnya." },
+      { p: "Klik Cetak (Ctrl+P) untuk mencetak. Layar pindah ke kertas cetak dan tetap di sana; klik Tampilan Tabel untuk kembali ke tabel. Klik Pratinjau Cetak untuk melihat hasilnya dulu. Kertas yang dipakai adalah A4. Laporan stok lengkap dicetak mendatar. Kolom judul tabel diulang di setiap halaman, dan nomor halaman ada di bawah." },
       { p: "Kasir hanya bisa membuka laporan penjualan dan stok." },
     ],
   },
@@ -187,7 +188,7 @@ const BAGIAN: Bagian[] = [
       { p: "Buka Keuangan untuk melihat Transaksi Kas. Di sini Anda mencatat uang masuk dan uang keluar di luar penjualan dan pembelian, misalnya biaya listrik." },
       { ul: [
         "Klik Baru, lalu isi tanggal, jenis (Masuk atau Keluar), kategori, jumlah, dan keterangan. Klik Simpan.",
-        "Pilih data kas lalu klik Hapus. Program bertanya dulu sebelum menghapus. Filter, Refresh, Export, dan Cetak bekerja seperti di daftar Master Data.",
+        "Pilih data kas lalu klik Hapus. Program bertanya dulu sebelum menghapus. Filter, Muat Ulang, Ekspor, dan Cetak bekerja seperti di Data Barang.",
       ] },
       { p: "Kalau Catat penjualan, pembelian, retur, dan pelunasan ke Transaksi Kas menyala di Pengaturan Program, tab Pembelian dan Kas, transaksi itu juga masuk ke kas. Laporan Laba Rugi Kas membaca data ini." },
     ],

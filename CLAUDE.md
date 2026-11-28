@@ -145,6 +145,8 @@ Ambil bentuk shadcn (sudut membulat, Inter, garis rapi), tetapi pertahankan keku
   `../analisis/dekompilasi/kode/*.c` dan form di `../analisis/ui/frm/*.frm` (TabIndex, KeyPress, Form_KeyDown), jangan menebak.
 - **Kotak isian**: yang bisa diisi berlatar putih (`bg-card`), yang hanya bisa dibaca abu (`readOnly`). Jangan beri `bg-muted` pada kotak yang bisa diisi.
 - **`VbGrid`** menyesuaikan lebar kolom dengan isinya. Yang mengalah hanya kolom teks lebar, jadi kode, nomor, tanggal, dan uang tidak terpotong.
+- **Menu header disusun menurut pekerjaan** di `SUSUNAN_MENU` (`src/vb/shell.ts`): pilihan Master Data lama tersebar ke Penjualan, Pembelian, Barang, dan Pengaturan.
+  Pindahkan pilihan di sana, jangan di `menu.json` atau `mdmenu`, karena `idmenu` dan induk aslinya dipakai hak akses yang tersimpan. Tombol aktif di header ikut sendiri (`tombolAktif`).
 - **Nama layar** tampil di kiri status bar (`child.caption`), pengganti `[Nama Layar]` di judul jendela VB.
 - Setting per komputer dari VB tetap dihormati, mis. `autoLoad` (cari sambil mengetik di Cari Barang dan Data Barang).
 

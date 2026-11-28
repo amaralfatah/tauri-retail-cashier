@@ -54,6 +54,83 @@ export const TAB_LAMA: Record<string, string> = {
   kas: "mnLapLRKas", piutang: "mnLapPenjualanPiutang", hutang: "mnLapPembelianHutang",
 };
 
+/**
+ * Susunan layar Laporan: satu laporan = satu jenis data, dan "Rincian" memilih cara penyajiannya.
+ * Tiap rincian tetap satu laporan asli (namamenu), jadi rumus, cetakan, dan hak akses per menu tidak berubah.
+ * Nama rincian dan urutannya mengikuti menu Laporan lama, supaya pengguna lama langsung mengenalinya.
+ */
+export interface Rincian { menu: string; label: string }
+export interface JenisLaporan { id: string; judul: string; rincian: Rincian[] }
+export interface KelompokLaporan { judul: string; laporan: JenisLaporan[] }
+
+export const SUSUNAN: KelompokLaporan[] = [
+  { judul: "Data Penjualan", laporan: [
+    { id: "jual", judul: "Penjualan", rincian: [
+      { menu: "mnLapPenjualanDetil", label: "Detil" },
+      { menu: "mnLapPenjualanHarian", label: "Harian" },
+      { menu: "mnLapPenjualanBulanan", label: "Bulanan" },
+      { menu: "mnLapPenjualanSales", label: "per Sales" },
+      { menu: "mnLapPenjualanBarang", label: "per Barang" },
+    ] },
+    { id: "order_jual", judul: "Order Penjualan", rincian: [{ menu: "mnLapPenjualanOrder", label: "Order Penjualan" }] },
+    { id: "retur_jual", judul: "Retur Penjualan", rincian: [{ menu: "mnLapPenjualanRetur", label: "Retur Penjualan" }] },
+    { id: "piutang", judul: "Daftar Piutang", rincian: [{ menu: "mnLapPenjualanPiutang", label: "Daftar Piutang" }] },
+    { id: "pelunasan_piutang", judul: "Daftar Pelunasan Piutang", rincian: [{ menu: "mnLapPenjualanPelunasan", label: "Daftar Pelunasan Piutang" }] },
+  ] },
+  { judul: "Data Pembelian", laporan: [
+    { id: "beli", judul: "Pembelian", rincian: [
+      { menu: "mnLapPembelianDetil", label: "Detil" },
+      { menu: "mnLapPembelianHarian", label: "Harian" },
+      { menu: "mnLapPembelianBualanan", label: "Bulanan" },
+      { menu: "mnLapPembelianSupplier", label: "per Supplier" },
+    ] },
+    { id: "order_beli", judul: "Order Pembelian", rincian: [{ menu: "mnLapPembelianOrder", label: "Order Pembelian" }] },
+    { id: "retur_beli", judul: "Retur Pembelian", rincian: [{ menu: "mnLapPembelianRetur", label: "Retur Pembelian" }] },
+    { id: "hutang", judul: "Daftar Hutang", rincian: [{ menu: "mnLapPembelianHutang", label: "Daftar Hutang" }] },
+    { id: "pelunasan_hutang", judul: "Daftar Pelunasan Hutang", rincian: [{ menu: "mnLapPembelianPelunasan", label: "Daftar Pelunasan Hutang" }] },
+  ] },
+  { judul: "Data Inventori", laporan: [
+    { id: "stok", judul: "Stok Barang", rincian: [
+      { menu: "mnLapInvStok", label: "Daftar Stok" },
+      { menu: "mnLapInvBrgDetil", label: "Daftar Barang Detil" },
+      { menu: "mnLapInvMax", label: "Stok Maksimum" },
+      { menu: "mnLapInvMin", label: "Stok Minimum" },
+    ] },
+    { id: "peringkat", judul: "Penjualan Barang", rincian: [
+      { menu: "mnLapInvTerlaris", label: "Barang Terlaris" },
+      { menu: "mnLapInvOmset", label: "Omset Tertinggi" },
+    ] },
+    { id: "opname", judul: "Stok Opname", rincian: [{ menu: "mnLapInvStokOpname", label: "Stok Opname" }] },
+  ] },
+  { judul: "Laba Rugi", laporan: [
+    { id: "lr", judul: "Laba Rugi", rincian: [
+      { menu: "mnLapLRPerTrans", label: "per Transaksi" },
+      { menu: "mnLapLRHarian", label: "Harian" },
+      { menu: "mnLapLRBulanan", label: "Bulanan" },
+      { menu: "mnLapLRKas", label: "Kas" },
+    ] },
+  ] },
+];
+
+const SEMUA_JENIS = SUSUNAN.flatMap((k) => k.laporan);
+/** Laporan (jenis data) tempat sebuah namamenu berada. */
+export const jenisDari = (menu: string): JenisLaporan | undefined => SEMUA_JENIS.find((j) => j.rincian.some((r) => r.menu === menu));
+export const jenisById = (id: string): JenisLaporan | undefined => SEMUA_JENIS.find((j) => j.id === id);
+
+/** Rincian terakhir yang dibuka per laporan, disimpan per komputer. Menu header membuka laporan di rincian ini. */
+const KUNCI_RINCIAN = "tp:laporan:rincian";
+export function rincianTerakhir(jenisId: string): string | undefined {
+  try { return (JSON.parse(localStorage.getItem(KUNCI_RINCIAN) ?? "{}") as Record<string, string>)[jenisId]; } catch { return undefined; }
+}
+export function ingatRincian(jenisId: string, menu: string) {
+  try {
+    const m = JSON.parse(localStorage.getItem(KUNCI_RINCIAN) ?? "{}") as Record<string, string>;
+    if (m[jenisId] === menu) return;
+    m[jenisId] = menu;
+    localStorage.setItem(KUNCI_RINCIAN, JSON.stringify(m));
+  } catch { /* penyimpanan browser tidak tersedia; pilihan tidak diingat */ }
+}
+
 /** Laporan yang boleh dibuka kasir: penjualan dan stok. */
 export const KASIR_BOLEH = new Set(["jual_detil", "jual_harian", "jual_bulanan", "jual_barang", "stok", "stok_detil", "stok_max", "stok_min"]);
 

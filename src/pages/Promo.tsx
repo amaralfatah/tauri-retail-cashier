@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputTanggal } from "@/components/InputTanggal";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
 import { api, errText, Row } from "../api";
@@ -274,11 +275,11 @@ export function Promo({ jenis }: { jenis: PromoJenis }) {
           <div className="flex flex-wrap items-center gap-2">
             <Label className="text-xs font-semibold text-foreground">Filter Tgl. Berakhir</Label>
             <div data-vb="dtTgl1">
-              <Input type="date" value={tgl1} onChange={(e) => setTgl1(e.target.value)} className="h-7 w-36 border-foreground/20 bg-background text-xs tabular-nums" />
+              <InputTanggal value={tgl1} onChange={(e) => setTgl1(e.target.value)} className="h-7 w-36 border-foreground/20 bg-background text-xs tabular-nums" />
             </div>
             <span className="text-muted-foreground">s/d</span>
             <div data-vb="dtTgl2">
-              <Input type="date" value={tgl2} onChange={(e) => setTgl2(e.target.value)} className="h-7 w-36 border-foreground/20 bg-background text-xs tabular-nums" />
+              <InputTanggal value={tgl2} onChange={(e) => setTgl2(e.target.value)} className="h-7 w-36 border-foreground/20 bg-background text-xs tabular-nums" />
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -309,7 +310,7 @@ export function Promo({ jenis }: { jenis: PromoJenis }) {
             <Kbd className="border border-destructive/35 bg-destructive/10 text-destructive">F6</Kbd>
           </Button>
           <Button type="button" variant="outline" size="default" data-vb="cRefresh" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={refresh}>
-            <span>Refresh</span>
+            <span>Muat Ulang</span>
             <Kbd className="border border-border bg-muted text-foreground">F5</Kbd>
           </Button>
           {jenis === "diskon" && (

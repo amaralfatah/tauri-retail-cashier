@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Kbd } from "@/components/ui/kbd";
 import { Input } from "@/components/ui/input";
+import { InputTanggal } from "@/components/InputTanggal";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -412,11 +413,11 @@ export function Alat() {
                 <div className="flex items-end gap-1.5">
                   <div className="flex flex-col gap-1" data-vb="dtTgl1">
                     <Label className="text-xs font-medium text-foreground">Dari</Label>
-                    <Input type="date" value={tgl1} onChange={(e) => e.target.value && setTgl1(e.target.value)} className="h-7 w-32 text-xs tabular-nums" />
+                    <InputTanggal value={tgl1} onChange={(e) => e.target.value && setTgl1(e.target.value)} className="h-7 w-32 text-xs tabular-nums" />
                   </div>
                   <div className="flex flex-col gap-1" data-vb="dtTgl2">
                     <Label className="text-xs font-medium text-foreground">Sampai</Label>
-                    <Input type="date" value={tgl2} onChange={(e) => e.target.value && setTgl2(e.target.value)} className="h-7 w-32 text-xs tabular-nums" />
+                    <InputTanggal value={tgl2} onChange={(e) => e.target.value && setTgl2(e.target.value)} className="h-7 w-32 text-xs tabular-nums" />
                   </div>
                   <Button type="button" variant="outline" size="sm" data-vb="cTampil" className="h-7 px-3 text-xs font-medium" onClick={() => void tampil()}>
                     Tampilkan
@@ -469,11 +470,11 @@ export function Alat() {
             <div className="grid grid-cols-2 gap-2.5">
               <div className="flex flex-col gap-1" data-vb="dtTgl1">
                 <Label className="text-xs font-medium text-foreground">Dari Tanggal</Label>
-                <Input type="date" value={periode.dari} onChange={(e) => e.target.value && setPeriode((p) => p && { ...p, dari: e.target.value })} className="h-8 text-xs tabular-nums" />
+                <InputTanggal value={periode.dari} onChange={(e) => e.target.value && setPeriode((p) => p && { ...p, dari: e.target.value })} className="h-8 text-xs tabular-nums" />
               </div>
               <div className="flex flex-col gap-1" data-vb="dtTgl2">
                 <Label className="text-xs font-medium text-foreground">Sampai Tanggal</Label>
-                <Input type="date" value={periode.sampai} onChange={(e) => e.target.value && setPeriode((p) => p && { ...p, sampai: e.target.value })} className="h-8 text-xs tabular-nums" />
+                <InputTanggal value={periode.sampai} onChange={(e) => e.target.value && setPeriode((p) => p && { ...p, sampai: e.target.value })} className="h-8 text-xs tabular-nums" />
               </div>
             </div>
             <div className="flex justify-end gap-2 border-t border-border pt-3">

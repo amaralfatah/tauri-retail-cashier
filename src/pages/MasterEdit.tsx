@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { InputTanggal } from "@/components/InputTanggal";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
@@ -757,7 +758,7 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="pty-masa" className="text-xs text-muted-foreground">Masa Aktif</Label>
-              <Input id="pty-masa" type="date" data-vb="dtMasaAktif" className="h-8 text-xs tabular-nums" value={s(v.masaaktif).slice(0, 10)} onChange={(e) => set("masaaktif", e.target.value)} />
+              <InputTanggal id="pty-masa" data-vb="dtMasaAktif" className="h-8 text-xs tabular-nums" value={s(v.masaaktif).slice(0, 10)} onChange={(e) => set("masaaktif", e.target.value)} />
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="pty-poin" className="text-xs text-muted-foreground">Poin</Label>

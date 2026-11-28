@@ -1,5 +1,6 @@
 import { sekarang } from "@/format";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { jenisById, rincianTerakhir } from "./pages/laporan/defs";
 import { ChevronDownIcon, ChevronRight, CircleArrowDownIcon, MoonIcon, SunIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -35,9 +36,9 @@ import { Splash } from "./pages/Splash";
 import { getLocal } from "./pages/localSettings";
 import { Modal } from "./components/Modal";
 import { formSize, useTinggiJudul } from "./vb/VbForm";
-import { ModalFrame } from "./vb/VbGrid";
+import { ModalFrame, useTopEscape } from "./vb/VbGrid";
 import {
-  allowedFor, DEFAULT_CAPTION, DIALOG_FORM, isDialog, MENU, MenuNode, Page, SEP_BEFORE, TARGETS, TOOLBAR, ToolBtn,
+  allowedFor, DEFAULT_CAPTION, DIALOG_FORM, isDialog, MENU_HEADER, MenuNode, Page, pisahMenu, TARGETS, tombolAktif, TOOLBAR, ToolBtn,
 } from "./vb/shell";
 import { CobaLagiDialog } from "./components/CobaLagiDialog";
 import { IkonStatusPusat, PeringatanPusat, ringkasStatus } from "./components/StatusPusat";
@@ -127,9 +128,9 @@ function PopupItems(props: { nodes: MenuNode[]; kasir: boolean; ditolak: Readonl
     <ul data-slot="menu"
       className={cn("m-0 min-w-52 list-none rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-lg",
         props.sub ? "absolute top-[-5px] left-full ml-1" : "relative")}>
-      {props.nodes.filter((n) => allowedFor(props.kasir, n, props.ditolak)).map((n, i) => (
+      {props.nodes.filter((n) => allowedFor(props.kasir, n, props.ditolak)).map((n, i, tampil) => (
         <li key={n.id} className="relative" onMouseEnter={() => setOpen(n.children.length ? n.id : null)}>
-          {i > 0 && SEP_BEFORE.has(n.nama) && <div role="separator" data-slot="menu-separator" className="-mx-1 my-1 h-px bg-border" />}
+          {pisahMenu(tampil[i - 1], n) && <div role="separator" data-slot="menu-separator" className="-mx-1 my-1 h-px bg-border" />}
           <button type="button" data-slot="menu-item"
             className={cn("flex w-full cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 text-left outline-none",
               "hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent", open === n.id && "bg-accent text-accent-foreground")}
@@ -275,6 +276,8 @@ export default function App() {
     open(p, undefined, undefined, kontak);
   };
 
+  const setJudul = useCallback((caption: string) => setChild((c) => (c.caption === caption ? c : { ...c, caption })), []);
+
   // Judul pendek: nama toko lalu layar yang sedang dibuka.
   const windowTitle = `${setting.namausaha || "KasirJet"} — ${child.caption}`;
   useEffect(() => {
@@ -291,11 +294,8 @@ export default function App() {
       if (t && (popupRef.current?.contains(t) || toolbarRef.current?.contains(t))) return;
       close();
     };
-    // Esc hanya menutup menu: ditangkap lebih dulu supaya layar di bawahnya (mis. kasir) tidak ikut tertutup.
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
     document.addEventListener("mousedown", outside);
-    window.addEventListener("keydown", key, true);
-    return () => { document.removeEventListener("mousedown", outside); window.removeEventListener("keydown", key, true); };
+    return () => document.removeEventListener("mousedown", outside);
   }, [popup]);
 
   if (splash) return <Splash namaUsaha={setting.namausaha} />;
@@ -323,6 +323,16 @@ export default function App() {
 
   const pick = (n: MenuNode) => {
     setPopup(null);
+    if (n.menus) {
+      // Pilihan Laporan: buka di rincian terakhir yang dipakai komputer ini, kalau masih boleh dibuka.
+      const jenis = jenisById(n.nama.slice(4));
+      const boleh = (m: string) => allowedFor(isKasir, { id: m, nama: m, caption: "", children: [] }, ditolak);
+      const akhir = jenis ? rincianTerakhir(jenis.id) : undefined;
+      const menu = akhir && n.menus.includes(akhir) && boleh(akhir) ? akhir : n.menus.find(boleh);
+      if (!menu) { setInfo("Anda tidak punya hak akses ke laporan ini."); return; }
+      open("laporan", n.caption, menu);
+      return;
+    }
     const t = TARGETS[n.nama];
     if (ditolak.has(n.nama)) { setInfo("Anda tidak punya hak akses ke menu ini."); return; }
     if (!t) { setInfo(n.nama.startsWith("mnLap") ? "Laporan ini belum tersedia di versi ini." : "Menu ini belum tersedia di versi ini."); return; }
@@ -334,7 +344,7 @@ export default function App() {
     if (b.key === "home") return open("home");
     if (b.key === "logoff") return mintaLogoff();
     if (b.key === "keluar") return mintaKeluar();
-    const node = MENU.find((m) => m.nama === b.menu);
+    const node = MENU_HEADER.find((m) => m.nama === b.menu);
     if (!node) return;
     if (!node.children.length) return pick(node);
     const r = el.getBoundingClientRect();
@@ -344,33 +354,23 @@ export default function App() {
 
   const buttons = TOOLBAR.filter((b) => {
     if (!b.menu) return true;
-    const node = MENU.find((m) => m.nama === b.menu);
+    const node = MENU_HEADER.find((m) => m.nama === b.menu);
     return node ? allowedFor(isKasir, node, ditolak) : !isKasir;
   });
   const SESSION_KEYS = new Set(["logoff", "keluar"]);
   const mainButtons = buttons.filter((b) => !SESSION_KEYS.has(b.key));
   const sessionButtons = buttons.filter((b) => SESSION_KEYS.has(b.key));
-  const popNode = popup ? MENU.find((m) => m.nama === TOOLBAR.find((b) => b.key === popup.key)?.menu) : undefined;
+  const popNode = popup ? MENU_HEADER.find((m) => m.nama === TOOLBAR.find((b) => b.key === popup.key)?.menu) : undefined;
 
   const page = child.page;
-  const activeKey: string =
-    page === "home" ? "home"
-    : page === "master" || page === "satuan" || page === "kelompok" || page === "kategori" || page === "nontunai" ? "master"
-    : page === "jual" || page === "orderjual" || page === "returjual" || page === "piutang" ? "jual"
-    : page === "beli" || page === "orderbeli" || page === "returbeli" || page === "returbelibrg" || page === "hutang" ? "beli"
-    : page === "opname" || page === "stokawal" || page === "barcode" || page === "pricetag" || page === "katalog" || page === "promodiskon" || page === "promobonus" || page === "promopdp" ? "inv"
-    : page === "laporan" ? "lap"
-    : page === "keuangan" ? "keu"
-    : page === "pengaturan" || page === "pengguna" || page === "database" || page === "alat" || page === "poin" ? "atur"
-    : page === "panduan" ? "bantu"
-    : "";
+  const activeKey = tombolAktif(page, child.tab);
   const renderToolBtn = (b: ToolBtn, showSep: boolean) => {
     const active = activeKey === b.key;
     const openMenu = popup?.key === b.key;
     const isKeluar = b.key === "keluar";
     const sesi = b.key === "logoff" || isKeluar;
     // Tombol yang membuka daftar menu diberi tanda panah, supaya beda dengan tombol yang langsung berpindah layar.
-    const bukaMenu = !!MENU.find((m) => m.nama === b.menu)?.children.length;
+    const bukaMenu = !!MENU_HEADER.find((m) => m.nama === b.menu)?.children.length;
     const Ikon = b.icon;
     return (
       <span key={b.key} className="flex items-center">
@@ -408,7 +408,7 @@ export default function App() {
               isKeluar && "text-foreground/70 group-hover/tb:text-destructive",
             )}
           />
-          {/* Log Off dan Keluar selalu berlabel: ikon power dan ikon keluar mudah tertukar kalau berdiri sendiri. */}
+          {/* Ganti Pengguna dan Keluar selalu berlabel: ikon power dan ikon keluar mudah tertukar kalau berdiri sendiri. */}
           <span>{b.key === "home" && getLocal("home") === "Dashboard" ? "Dashboard" : b.caption}</span>
           {bukaMenu && (
             <ChevronDownIcon aria-hidden
@@ -419,7 +419,7 @@ export default function App() {
     );
   };
   return (
-    <AppCtx.Provider value={{ user, setting, reloadSetting, go }}>
+    <AppCtx.Provider value={{ user, setting, reloadSetting, go, ditolak, setJudul }}>
       <div className="mdi-app">
         <nav className="mdi-toolbar no-print @container/nav flex h-11 items-center gap-0.5 overflow-x-auto border-b border-border bg-muted px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Menu utama" ref={toolbarRef}>
           {mainButtons.map((b, i) => renderToolBtn(b, i > 0 && !!b.sepBefore))}
@@ -459,6 +459,7 @@ export default function App() {
         {popup && popNode && (
           <div className="no-print fixed z-40 mt-1" style={{ left: popup.left, top: popup.top }} ref={popupRef}>
             <PopupItems nodes={popNode.children} kasir={isKasir} ditolak={ditolak} onPick={pick} />
+            <EscTutup onClose={() => setPopup(null)} />
           </div>
         )}
         <main className="mdi-workspace min-h-0 overflow-hidden bg-background">
@@ -505,14 +506,11 @@ export default function App() {
           {/* Nama layar yang sedang dibuka (di VB tampil sebagai [Nama Layar] di judul jendela). */}
           <span className="shrink-0 truncate font-semibold text-foreground" aria-live="polite">{child.caption}</span>
           <Separator orientation="vertical" className="h-3.5 bg-foreground/20 data-vertical:self-center" />
-          <span className="flex shrink-0 items-center gap-1">
+          {/* Satu sebutan untuk orang yang sedang masuk: nama dan levelnya. Nama login ada di tooltip. */}
+          <span className="flex shrink-0 items-center gap-1" title={`Nama login: ${user.iduser}`}>
             <span className="text-muted-foreground">Pengguna:</span>
-            <span className="font-semibold text-foreground">{user.iduser}</span>
-          </span>
-          <Separator orientation="vertical" className="h-3.5 bg-foreground/20 data-vertical:self-center" />
-          <span className="flex shrink-0 items-center gap-1">
-            <span className="text-muted-foreground">Status:</span>
-            <span className="font-semibold text-foreground">{user.level}</span>
+            <span className="font-semibold text-foreground">{user.namakaryawan || user.iduser}</span>
+            <span className="text-muted-foreground">({user.level})</span>
           </span>
           <Separator orientation="vertical" className="h-3.5 bg-foreground/20 data-vertical:self-center" />
           {(() => {
@@ -520,9 +518,9 @@ export default function App() {
             return r
               ? <span className="min-w-0 flex-1 truncate text-foreground/85" title={r.teks} data-slot="status-pusat">{r.teks}</span>
               : (
-                <span className="flex min-w-0 flex-1 items-center gap-1" title={dbPath ? `Lokasi Data: ${dbPath}` : undefined}>
-                  <span className="shrink-0 text-muted-foreground">Lokasi Data:</span>
-                  <span className="truncate text-foreground/85">{dbPath || "Data tersimpan di komputer ini"}</span>
+                // Alamat file hanya di tooltip: kasir cukup tahu datanya ada di komputer ini.
+                <span className="min-w-0 flex-1 truncate text-foreground/85" title={dbPath ? `Lokasi data: ${dbPath}` : undefined}>
+                  Data toko tersimpan di komputer ini
                 </span>
               );
           })()}
@@ -569,21 +567,21 @@ export default function App() {
       )}
       {konfirmKeluar && (
         <Modal title="Keluar" onClose={() => setKonfirmKeluar(false)}
-          footer={<><Button variant="outline" onClick={() => setKonfirmKeluar(false)}>Tidak</Button><Button autoFocus variant={kasirMasihAda > 0 ? "destructive" : "default"} onClick={keluar}>Ya, keluar</Button></>}>
+          footer={<><Button variant="outline" onClick={() => setKonfirmKeluar(false)}>Tidak</Button><Button autoFocus variant={kasirMasihAda > 0 ? "destructive" : "default"} onClick={keluar}>Ya, tutup KasirJet</Button></>}>
           {kasirMasihAda > 0 && (
             <p className="font-semibold">Masih ada {kasirMasihAda} komputer kasir yang tersambung. Kalau Anda menutup KasirJet di sini, kasir tidak bisa menyimpan transaksi. Tetap tutup?</p>
           )}
           {(kasirBelumBayar() || kasirMasihAda === 0) && (
             <p>{kasirBelumBayar()
-              ? "Masih ada transaksi yang belum dibayar di kasir. Tetap keluar dari program?"
-              : "Anda yakin ingin keluar dari program?"}</p>
+              ? "Masih ada transaksi yang belum dibayar. Kalau Anda menutup KasirJet, barang di transaksi itu hilang. Tetap tutup KasirJet?"
+              : "Tutup KasirJet sekarang?"}</p>
           )}
         </Modal>
       )}
       {konfirmLogoff && (
-        <Modal title="Log Off" onClose={() => setKonfirmLogoff(false)}
-          footer={<><Button variant="outline" onClick={() => setKonfirmLogoff(false)}>Tidak</Button><Button autoFocus onClick={() => { setKonfirmLogoff(false); void logout(); }}>Ya, log off</Button></>}>
-          <p>Masih ada transaksi yang belum dibayar di kasir. Tetap log off?</p>
+        <Modal title="Ganti Pengguna" onClose={() => setKonfirmLogoff(false)}
+          footer={<><Button variant="outline" onClick={() => setKonfirmLogoff(false)}>Tidak</Button><Button autoFocus onClick={() => { setKonfirmLogoff(false); void logout(); }}>Ya, ganti pengguna</Button></>}>
+          <p>Masih ada transaksi yang belum dibayar. Kalau Anda ganti pengguna, barang di transaksi itu hilang. Tetap ganti pengguna?</p>
         </Modal>
       )}
     </AppCtx.Provider>
@@ -602,3 +600,9 @@ function Jam() {
   return <span className="shrink-0 font-semibold text-foreground tabular-nums">{tgl} · {jam}</span>;
 }
 
+
+/** Esc hanya menutup menu header. Menu ikut tumpukan Esc yang sama dengan layar dan dialog, jadi layar di bawahnya tidak ikut tertutup. */
+function EscTutup(props: { onClose: () => void }) {
+  useTopEscape(props.onClose);
+  return null;
+}

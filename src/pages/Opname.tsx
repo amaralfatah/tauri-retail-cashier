@@ -1,8 +1,10 @@
+import { pesanKodeTidakAda } from "@/lib/pesanBarang";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SearchIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputTanggal } from "@/components/InputTanggal";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
@@ -24,7 +26,6 @@ interface Item { uid: number; b: Row; fisik: number }
 interface Bukti { notrans: string; tgl: string; catatan: string; kasir: string; baris: { b: Row; fisik: number }[] }
 
 let uidSeq = 0;
-const NOT_FOUND = "Data tidak ditemukan, atau barang tidak aktif.";
 
 /** Kolom tabel stok opname (lebar dalam persen). */
 const COLS: EntryGridCol[] = [
@@ -72,7 +73,7 @@ export function Opname() {
     if (!kode) return;
     const b = await api.barangFind(kode).catch(() => null);
     if (b) add(b);
-    else msg.alert(NOT_FOUND, "Informasi");
+    else msg.alert(pesanKodeTidakAda(kode), "Informasi");
   };
 
   const onScan = async () => {
@@ -219,7 +220,7 @@ export function Opname() {
             <span>Tanggal</span>
             <span className="text-[11px] font-normal text-muted-foreground">Alt+1</span>
           </Label>
-          <Input type="date" value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} className="border-foreground/20 bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0" />
+          <InputTanggal value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} className="border-foreground/20 bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0" />
         </div>
         <div className="flex flex-col gap-1" data-vb="tKasirNama">
           <Label className="flex items-center justify-between text-xs font-medium text-foreground">

@@ -4,15 +4,23 @@
  */
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import menuData from "../vb/menu.json";
 
 type Row = Record<string, any>;
 
-const user = { iduser: "admin", kodekaryawan: "K001", namakaryawan: "Administrator", level: "Manager", must_change: false };
+/** `?simulasiLevel=Kasir` (atau Supervisor) masuk dengan level itu. `?tolak=mnMDDataPelanggan,...` mematikan menu itu di Hak Akses pengguna yang masuk. */
+const param = new URLSearchParams(window.location.search);
+const user = { iduser: "admin", kodekaryawan: "K001", namakaryawan: "Administrator", level: param.get("simulasiLevel") ?? "Manager", must_change: false };
 const users: Row[] = [
   { iduser: "admin", kodekaryawan: "K001", namakaryawan: "Administrator", level: "Manager", aktif: 1, belum_ada_password: 0 },
   { iduser: "rina", kodekaryawan: "K002", namakaryawan: "Rina Kasir", level: "Kasir", aktif: 1, belum_ada_password: 0 },
 ];
-const userMenus = new Map<string, string[]>();
+const userMenus = new Map<string, string[]>([["admin", (param.get("tolak") ?? "").split(",").filter(Boolean)]]);
+type Menu = { id: string; nama: string; children: Menu[] };
+const daunMenu = (n: Menu): Menu[] => (n.children.length ? n.children.flatMap(daunMenu) : [n]);
+const SEMUA_MENU = (menuData as Menu[]).flatMap(daunMenu);
+/** Hak akses yang disimpan di layar Pengguna: iduser ke idmenu yang boleh. Menu yang tidak dicentang ikut ditolak di `my_menus`. */
+const userAkses = new Map<string, Set<string>>();
 
 const settings: Row = {
   namausaha: "Toko Contoh", bidangusaha: "Minimarket & Sembako", pemilik: "Budi Santoso",
@@ -323,8 +331,18 @@ mockIPC((cmdAsli, argsAsli) => {
       if (idx >= 0) users.splice(idx, 1);
       return null;
     }
-    case "user_akses": return [];
-    case "save_user_akses": return null;
+    case "user_akses": {
+      const boleh = userAkses.get(String(a.iduser).toLowerCase());
+      return SEMUA_MENU.map((m) => ({ idmenu: m.id, namamenu: m.nama, akses: !boleh || boleh.has(m.id) ? 1 : 0 }));
+    }
+    case "save_user_akses": {
+      const id = String(a.iduser).toLowerCase();
+      const boleh = new Set((a.diizinkan ?? []) as string[]);
+      userAkses.set(id, boleh);
+      userMenus.set(id, SEMUA_MENU.filter((m) => !boleh.has(m.id)).map((m) => m.nama));
+      console.info("[tauriMock] save_user_akses", id, userMenus.get(id));
+      return null;
+    }
     case "db_path": return "/Users/tokopro/Data/tokopro.db";
 
     /* ---- Master Data ---- */
@@ -672,7 +690,9 @@ mockIPC((cmdAsli, argsAsli) => {
     case "notifikasi":
       // Sama dengan backend: piutang belum lunas yang jatuh temponya sampai tanggal ini.
       return { piutang_jatuh_tempo: piutangKartu.filter((k) => k.kekurangan > 0 && String(k.jthtempo) <= String(a.tgl ?? tglGeser(0))).length };
-    case "laporan_data": case "laporan_pembelian": case "laporan_stok": case "laporan_kas": case "laporan_piutang":
+    case "laporan_data":
+      return contohLaporan(String(a.jenis ?? ""), (a.filter ?? {}) as Record<string, string>);
+    case "laporan_pembelian": case "laporan_stok": case "laporan_kas": case "laporan_piutang":
       return [];
     case "laporan_penjualan":
       return { rows: [], terlaris: [] };
@@ -717,3 +737,42 @@ mockIPC((cmdAsli, argsAsli) => {
       return null;
   }
 }, { shouldMockEvents: true });
+
+/* ---- Data contoh layar Laporan (penjualan, pembelian, laba rugi November 2026) ---- */
+const NOTA_CONTOH: Row[] = (() => {
+  const hasil: Row[] = [];
+  const pelanggan = ["Tunai", "Bu Siti", "Pak Budi", "Tunai"];
+  const barang = [["B001", "Beras Pandan Wangi 5 kg", "SAK", 78000, 70000], ["B002", "Minyak Goreng Sawit 2 L", "BTL", 36500, 33000], ["B003", "Gula Pasir Putih 1 kg", "PCS", 17500, 15500]] as const;
+  for (let d = 1; d <= 28; d++) {
+    const tgl = `2026-11-${String(d).padStart(2, "0")}`;
+    for (let k = 0; k < 2 + (d % 3); k++) {
+      const notrans = `TJ2611-${String(d * 10 + k).padStart(5, "0")}`;
+      const isi = barang.slice(0, 1 + ((d + k) % 3)).map(([kode, nama, sat, jual, beli], i) => {
+        const jml = 1 + ((d + i) % 3);
+        return { kodebarang: kode, namabarang: nama, satuanjual: sat, jmljual: jml, hrgterjual: jual, hrgbelij: beli, subtotal: jual * jml, keuntungansubtotal: (jual - beli) * jml };
+      });
+      const total = isi.reduce((s, x) => s + x.subtotal, 0);
+      const kasir = k % 2 ? ["K002", "Rina Kasir"] : ["K001", "Administrator"];
+      for (const x of isi) {
+        hasil.push({
+          notrans, tgltrans: tgl, kodekasir: kasir[0], namakasir: kasir[1], namapelanggan: pelanggan[(d + k) % 4], namasales: k % 2 ? "Andi" : "",
+          totaltrans: total, jmlbayar: total, diskonnilai: 0, biaya: 0, sisa: 0, catatan: "", laba: isi.reduce((s, y) => s + y.keuntungansubtotal, 0), ...x,
+        });
+      }
+    }
+  }
+  return hasil;
+})();
+
+function contohLaporan(jenis: string, f: Record<string, string>): Row[] {
+  const cocok = NOTA_CONTOH.filter((r) => (!f.dari || String(r.tgltrans) >= f.dari) && (!f.sampai || String(r.tgltrans) <= f.sampai)
+    && (!f.kasir || r.kodekasir === f.kasir) && (!f.notrans || String(r.notrans).includes(f.notrans)));
+  const perNota = [...new Map(cocok.map((r) => [r.notrans, r])).values()];
+  switch (jenis) {
+    case "jual_detil": case "lr_detil": case "jual_barang": return cocok;
+    case "jual_head": case "jual_sales": case "lr_head": return perNota;
+    case "beli_head": case "beli_detil":
+      return (jenis === "beli_head" ? perNota : cocok).map((r) => ({ ...r, notrans: String(r.notrans).replace("TJ", "TB"), namapemasok: "CV Sumber Rejeki" }));
+    default: return [];
+  }
+}
