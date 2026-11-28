@@ -31,6 +31,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { InputTanggal } from "@/components/InputTanggal";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
@@ -738,11 +739,11 @@ function CariDataDialog(props: { jenis: CariJenis; onAmbil: (nomor: string) => v
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="cari-data-d1" className="text-xs text-muted-foreground">Dari</Label>
-              <Input id="cari-data-d1" type="date" data-vb="dtTgl1" value={dari} onChange={(e) => e.target.value && setDari(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
+              <InputTanggal id="cari-data-d1" data-vb="dtTgl1" value={dari} onChange={(e) => e.target.value && setDari(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="cari-data-d2" className="text-xs text-muted-foreground">Sampai</Label>
-              <Input id="cari-data-d2" type="date" data-vb="dtTgl2" value={sampai} onChange={(e) => e.target.value && setSampai(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
+              <InputTanggal id="cari-data-d2" data-vb="dtTgl2" value={sampai} onChange={(e) => e.target.value && setSampai(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
             </div>
             <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cOK" onClick={() => setMuat((n) => n + 1)}>
               Tampilkan
@@ -1436,8 +1437,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
 
             <div className="flex flex-col gap-1" data-vb="dtTglTrans">
               <LabelKepala teks="Tanggal" pintas="Alt+1" />
-              <Input
-                type="date"
+              <InputTanggal
                 value={tgl}
                 onChange={(e) => e.target.value && setTgl(e.target.value)}
                 className="border-foreground/20 bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0"
@@ -2381,7 +2381,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
               {sisa > 0.005 && (props.kontak ? (
                 <div className="grid grid-cols-[1fr_12rem] items-center gap-3">
                   <Label className="text-sm font-medium text-foreground">Kekurangannya jadi {jual ? "piutang" : "hutang"}, jatuh tempo</Label>
-                  <Input type="date" data-f="dtJthTempo" value={tempo} onChange={(e) => e.target.value && setTempo(e.target.value)}
+                  <InputTanggal data-f="dtJthTempo" value={tempo} onChange={(e) => e.target.value && setTempo(e.target.value)}
                     className="h-9 border-foreground/20 text-foreground tabular-nums" />
                 </div>
               ) : jual && diterima > 0 && (

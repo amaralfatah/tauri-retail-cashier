@@ -3,6 +3,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { InputTanggal } from "@/components/InputTanggal";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -223,7 +224,7 @@ export function renderModern(c: VbCtrl, b: BindObj, g: Geom): ReactNode {
   }
   if (/DTPicker/.test(cls)) {
     return (
-      <Input type="date" disabled={b.disabled} style={extra} className={cn(ISI, "pr-1", b.className)}
+      <InputTanggal disabled={b.disabled} style={extra} className={cn(ISI, "pr-1", b.className)}
         onChange={b.onChange ? (e) => b.onChange!(e.target.value, e) : undefined}
         {...(b.value !== undefined ? { value: String(b.value) } : {})} />
     );

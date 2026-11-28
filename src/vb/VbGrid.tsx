@@ -636,6 +636,8 @@ export function useTopEscape(onClose?: () => void) {
       if (e.key !== "Escape" || stack[stack.length - 1] !== id) return;
       // Esc di menu tarik-turun atau daftar pilihan hanya menutup menu itu, bukan layarnya.
       if ((e.target as Element | null)?.closest?.('[role="menu"], [role="listbox"]')) return;
+      // Begitu juga kalender atau popover yang sedang terbuka (mis. kalender InputTanggal).
+      if (document.querySelector('[data-slot="popover-content"][data-open]')) return;
       e.stopPropagation();
       cb.current?.();
     };

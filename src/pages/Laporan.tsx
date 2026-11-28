@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { InputTanggal } from "@/components/InputTanggal";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { api, errText, Row } from "../api";
@@ -280,9 +280,9 @@ export function Laporan(props: { initial?: Tab }) {
         {!stok && !tanpaFilter && (
           <div className="flex items-center gap-1.5">
             <Label htmlFor="lap-dari" className="text-xs font-semibold text-foreground">{labelTgl}</Label>
-            <Input id="lap-dari" type="date" className="h-8 w-36 text-xs tabular-nums" value={pos.filter.dari ?? ""} onChange={(e) => setFilter("dari", e.target.value)} />
+            <InputTanggal id="lap-dari" className="h-8 w-36 text-xs tabular-nums" value={pos.filter.dari ?? ""} onChange={(e) => setFilter("dari", e.target.value)} />
             <span className="text-foreground">s/d</span>
-            <Input aria-label="Sampai tanggal" type="date" className="h-8 w-36 text-xs tabular-nums" value={pos.filter.sampai ?? ""} onChange={(e) => setFilter("sampai", e.target.value)} />
+            <InputTanggal aria-label="Sampai tanggal" className="h-8 w-36 text-xs tabular-nums" value={pos.filter.sampai ?? ""} onChange={(e) => setFilter("sampai", e.target.value)} />
           </div>
         )}
         {pakaiKasir && (

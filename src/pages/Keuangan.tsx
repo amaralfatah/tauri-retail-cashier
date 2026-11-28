@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputTanggal } from "@/components/InputTanggal";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
@@ -152,11 +153,11 @@ function FilterKas(props: { value: { dari: string; sampai: string }; onApply: (f
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="kas-tgl1" className="text-xs text-muted-foreground">Dari Tanggal</Label>
-          <Input id="kas-tgl1" type="date" data-vb="dtTgl1" className="h-8 text-xs tabular-nums" value={f.dari} onChange={(e) => e.target.value && setF((x) => ({ ...x, dari: e.target.value }))} />
+          <InputTanggal id="kas-tgl1" data-vb="dtTgl1" className="h-8 text-xs tabular-nums" value={f.dari} onChange={(e) => e.target.value && setF((x) => ({ ...x, dari: e.target.value }))} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="kas-tgl2" className="text-xs text-muted-foreground">Sampai Tanggal</Label>
-          <Input id="kas-tgl2" type="date" data-vb="dtTgl2" className="h-8 text-xs tabular-nums" value={f.sampai} onChange={(e) => e.target.value && setF((x) => ({ ...x, sampai: e.target.value }))} />
+          <InputTanggal id="kas-tgl2" data-vb="dtTgl2" className="h-8 text-xs tabular-nums" value={f.sampai} onChange={(e) => e.target.value && setF((x) => ({ ...x, sampai: e.target.value }))} />
         </div>
       </div>
     </ModalFrame>
@@ -215,7 +216,7 @@ function KasAdd(props: { onClose: () => void; onSaved: () => void }) {
       <div className="grid grid-cols-2 gap-x-4 gap-y-3">
         <div className="flex flex-col gap-1">
           <Label htmlFor="kas-tgl" className="text-xs text-muted-foreground">Tanggal</Label>
-          <Input id="kas-tgl" type="date" data-vb="dtTgl" className="h-8 text-xs tabular-nums" value={v.tgl} onChange={(e) => e.target.value && set("tgl", e.target.value)} />
+          <InputTanggal id="kas-tgl" data-vb="dtTgl" className="h-8 text-xs tabular-nums" value={v.tgl} onChange={(e) => e.target.value && set("tgl", e.target.value)} />
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="kas-noref" className="text-xs text-muted-foreground">No. Referensi</Label>

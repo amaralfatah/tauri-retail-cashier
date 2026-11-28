@@ -2,6 +2,7 @@ import { SearchIcon } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputTanggal } from "@/components/InputTanggal";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
@@ -134,11 +135,11 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
         <div className="grid grid-cols-2 gap-x-4 gap-y-3">
           <div className="flex flex-col gap-1">
             <Label htmlFor="lap-d1" className="text-xs text-muted-foreground">Dari Tanggal</Label>
-            <Input id="lap-d1" type="date" data-vb="dtTgl1" className="h-8 text-xs tabular-nums" value={f.dari ?? ""} onChange={(e) => set("dari", e.target.value)} />
+            <InputTanggal id="lap-d1" data-vb="dtTgl1" className="h-8 text-xs tabular-nums" value={f.dari ?? ""} onChange={(e) => set("dari", e.target.value)} />
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="lap-d2" className="text-xs text-muted-foreground">Sampai Tanggal</Label>
-            <Input id="lap-d2" type="date" data-vb="dtTgl2" className="h-8 text-xs tabular-nums" value={f.sampai ?? ""} onChange={(e) => set("sampai", e.target.value)} />
+            <InputTanggal id="lap-d2" data-vb="dtTgl2" className="h-8 text-xs tabular-nums" value={f.sampai ?? ""} onChange={(e) => set("sampai", e.target.value)} />
           </div>
 
           {(isJual || isBeli || isPiutang || isHutang) && (

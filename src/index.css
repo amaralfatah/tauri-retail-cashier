@@ -165,6 +165,19 @@
   input, textarea, [contenteditable="true"] {
     @apply select-text;
   }
+  /* Kotak tanggal diisi per bagian (tanggal/bulan/tahun), bukan diblok. Tanpa ini WebKit menggambar dua warna biru
+     pada bagian yang aktif: blok teks dan tanda bagian aktif. Tanda bagian aktif memakai warna tema. */
+  input[type="date"] {
+    @apply select-none;
+  }
+  input[type="date"]::-webkit-datetime-edit-day-field:focus,
+  input[type="date"]::-webkit-datetime-edit-month-field:focus,
+  input[type="date"]::-webkit-datetime-edit-year-field:focus {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    border-radius: 3px;
+    outline: none;
+  }
 }
 /* Mode gelap: panel angka besar lebih gelap dari latar dan diberi garis atas-bawah supaya tetap terbaca sebagai panel tersendiri. */
 .dark .bg-display {
