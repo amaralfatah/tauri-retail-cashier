@@ -108,7 +108,7 @@ fn simpan(k: &Kasir, id: Option<&str>) -> Result<Value, String> {
 #[test]
 fn s6_perintah_baca_diturunkan_dari_perintah_simpan() {
     // Daftar yang dulu terlewat, dan terlanjur dianggap simpan (batas waktu 30 detik, "transaksi belum tersimpan").
-    for n in ["master_list", "kas_list", "kas_kategori", "jenis_nontunai", "poin_member", "poin_histori", "user_akses", "katalog_barang", "db_info", "foto_baca", "foto_perlu_kirim", "alat_daftar_transaksi", "impor_jenis", "list_users", "get_settings", "label_barang_find", "login", "current_user"] {
+    for n in ["master_list", "kas_list", "kas_kategori", "jenis_nontunai", "poin_member", "poin_histori", "user_akses", "katalog_barang", "riwayat_stok", "db_info", "foto_baca", "foto_perlu_kirim", "alat_daftar_transaksi", "impor_jenis", "list_users", "get_settings", "label_barang_find", "login", "current_user"] {
         assert!(perintah_baca(n), "{n} hanya membaca");
         assert!(!perintah_simpan(n), "{n} tidak boleh ber-ID");
     }

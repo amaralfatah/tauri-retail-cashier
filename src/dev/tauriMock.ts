@@ -115,6 +115,47 @@ const kasRows: Row[] = [
 /** Tanggal lokal YYYY-MM-DD, digeser `hari` dari hari ini. */
 const tglGeser = (hari: number) => { const d = new Date(); d.setDate(d.getDate() + hari); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
+/** Riwayat stok contoh: transaksi yang jumlahnya sama dengan kolom stok barang (B002 sengaja tidak cocok, B003 punya baris tanpa nota). */
+function riwayatStok(kode: string, dari: string, sampai: string) {
+  const b = barang.find((x) => x.kodebarang === kode);
+  if (!b) throw `Barang ${kode} tidak ditemukan. Mungkin sudah dihapus; klik Muat Ulang di Data Barang.`;
+  if (b.jenis !== "Barang") return { barang: b, jasa: true, baris: [], total: { masuk: 0, keluar: 0 }, sisa: 0, cocok: true };
+  const JENIS: Row = { TJ: "Penjualan", TB: "Pembelian", RJ: "Retur Penjualan", RB: "Retur Pembelian", OP: "Stok Opname", SA: "Stok Awal" };
+  type T = { kode: string; jml: number; notrans: string; ada: boolean; tgl: string; nama: string; ket: string };
+  const keluar = Number(b.stokkeluar) || 0, masuk = Number(b.stokmasuk) || 0;
+  const tanpaNota = kode === "B003" ? 2 : 0;
+  const list: T[] = [];
+  if (tanpaNota) list.push({ kode: "TJ", jml: tanpaNota, notrans: "TJ1907-00012", ada: false, tgl: "", nama: "", ket: "" });
+  if (kode === "B001") list.push({ kode: "SA", jml: Number(b.stokawal), notrans: "SA2608-00001", ada: true, tgl: tglGeser(-120), nama: "", ket: "Hitung ulang gudang" });
+  if (masuk) list.push({ kode: "TB", jml: masuk, notrans: "TB2609-00004", ada: true, tgl: tglGeser(-100), nama: String(b.namapemasok ?? ""), ket: "" });
+  const k1 = Math.ceil((keluar - tanpaNota) / 2), k2 = keluar - tanpaNota - k1;
+  if (k1) list.push({ kode: "TJ", jml: k1, notrans: "TJ2610-00031", ada: true, tgl: tglGeser(-40), nama: "Bu Siti", ket: "" });
+  if (kode === "B001") list.push({ kode: "RJ", jml: 1, notrans: "RJ2610-00002", ada: true, tgl: tglGeser(-38), nama: "Bu Siti", ket: "Kemasan sobek" }, { kode: "OP", jml: -1, notrans: "OP2611-00001", ada: true, tgl: tglGeser(-20), nama: "", ket: "Opname akhir bulan" });
+  if (k2) list.push({ kode: "TJ", jml: k2, notrans: "TJ2611-00088", ada: true, tgl: tglGeser(-10), nama: "Warung Pak Budi", ket: "" });
+  if (kode === "B002") list.push({ kode: "TJ", jml: 1, notrans: "TJ2611-00090", ada: true, tgl: tglGeser(-5), nama: "", ket: "" });
+  const mutasi = (t: T): [number, number] =>
+    t.kode === "TB" || t.kode === "RJ" ? [t.jml, 0] : t.kode === "TJ" || t.kode === "RB" ? [0, t.jml] : t.kode === "OP" ? (t.jml >= 0 ? [t.jml, 0] : [0, -t.jml]) : [0, 0];
+  let sisa = Number(b.stokawal) || 0;
+  const out: Row[] = [{ baris: "awal", tgl: "", notrans: "", adanota: false, kode: "", jenis: "Stok awal", nama: "", masuk: 0, keluar: 0, jml: 0, sisa, ket: list.some((t) => t.kode === "SA") ? "Angka stok awal saat ini" : "" }];
+  let sebelum: [number, number, number] | null = null;
+  const ringkas = ([m, k, s]: [number, number, number]) => ({ baris: "sebelum", tgl: dari, notrans: "", adanota: false, kode: "", jenis: "Sebelum periode", nama: "", masuk: m, keluar: k, jml: 0, sisa: s, ket: "" });
+  const total = { masuk: 0, keluar: 0 };
+  let semua = 0;
+  for (const t of list) {
+    const [m, k] = mutasi(t);
+    sisa += m - k;
+    semua += m - k;
+    if (t.ada && sampai && t.tgl > sampai) continue;
+    if (t.ada && dari && t.tgl < dari) { const p: [number, number, number] = sebelum ?? [0, 0, 0]; sebelum = [p[0] + m, p[1] + k, sisa]; continue; }
+    if (sebelum) { total.masuk += sebelum[0]; total.keluar += sebelum[1]; out.push(ringkas(sebelum)); sebelum = null; }
+    total.masuk += m; total.keluar += k;
+    out.push({ baris: t.ada ? "nota" : "tanpanota", tgl: t.tgl, notrans: t.notrans, adanota: t.ada, kode: t.kode, jenis: JENIS[t.kode], nama: t.nama, masuk: m, keluar: k, jml: t.jml, sisa, ket: t.ket });
+  }
+  if (sebelum) { total.masuk += sebelum[0]; total.keluar += sebelum[1]; out.push(ringkas(sebelum)); }
+  const cocok = Math.abs(Number(b.stokawal) + semua - Number(b.stokakhir)) < 0.005;
+  return { barang: b, jasa: false, baris: out, total, sisa: out[out.length - 1].sisa, cocok };
+}
+
 // Satu piutang sudah lewat jatuh tempo (memicu pemberitahuan) dan satu belum, supaya alur pemberitahuan bisa dicoba.
 const piutangKartu: Row[] = [
   { nopiutang: "PS2611-00002", noreftrans: "TJ2611-00095", kodepelanggan: "P001", nama: "Bu Siti", namapelanggan: "Bu Siti", jthtempo: tglGeser(-3), jmlpiutang: 180000, jmlterbayar: 0, kekurangan: 180000 },
@@ -383,6 +424,8 @@ mockIPC((cmdAsli, argsAsli) => {
       return cari(String(a.search ?? ""), !!a.stokMin);
     case "katalog_barang":
       return cari(String(a.search ?? ""));
+    case "riwayat_stok":
+      return riwayatStok(String(a.kodebarang ?? ""), String(a.tglDari ?? ""), String(a.tglSampai ?? ""));
     case "barang_label": {
       const kodes: string[] = Array.isArray(a.kodes) ? a.kodes : [];
       return barang.filter((b) => kodes.includes(b.kodebarang)).map((b) => {

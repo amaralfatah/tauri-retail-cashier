@@ -194,6 +194,159 @@ pub fn katalog_barang(db: &Db, search: Option<String>) -> Res<Vec<Value>> {
     katalog(&*db.lock()?, &search.unwrap_or_default())
 }
 
+/* ---------------- Riwayat stok ---------------- */
+
+/// Jenis transaksi yang mengubah stok, dengan aturan yang sama seperti trigger `transaksidetil_insert`
+/// dan `alat::hitung_ulang_stok`. SO dan PO (order) tidak mengubah stok, jadi tidak ikut.
+fn nama_jenis_stok(kode: &str) -> &'static str {
+    match kode {
+        "TJ" => "Penjualan",
+        "TB" => "Pembelian",
+        "RJ" => "Retur Penjualan",
+        "RB" => "Retur Pembelian",
+        "OP" => "Stok Opname",
+        "SA" => "Stok Awal",
+        _ => "",
+    }
+}
+
+/// (masuk, keluar) satu baris transaksi. OP berisi selisih: plus masuk, minus keluar. SA tidak menambah atau mengurangi.
+fn mutasi(kode: &str, jml: f64) -> (f64, f64) {
+    match kode {
+        "TB" | "RJ" => (jml, 0.0),
+        "TJ" | "RB" => (0.0, jml),
+        "OP" if jml >= 0.0 => (jml, 0.0),
+        "OP" => (0.0, -jml),
+        _ => (0.0, 0.0),
+    }
+}
+
+fn cek_tgl_filter(tgl: &str, nama: &str) -> Res<()> {
+    if tgl.is_empty() || chrono::NaiveDate::parse_from_str(tgl, "%Y-%m-%d").is_ok() {
+        Ok(())
+    } else {
+        Err(format!("Tanggal {nama} tidak valid. Silakan pilih tanggalnya lagi."))
+    }
+}
+
+/// Riwayat stok satu barang dari `transaksidetil` (tanpa tabel baru).
+///
+/// Sisa = `mdbarang.stokawal` + semua mutasi sampai baris itu, jadi baris terakhir sama dengan `stokakhir`
+/// (bila `sampai` kosong atau sampai hari ini). Urutannya: baris "Stok awal", lalu baris yang notanya tidak ada
+/// (data Toko Pro lama, selalu tampil supaya Sisa tetap cocok), lalu satu baris ringkas untuk mutasi sebelum `dari`,
+/// lalu transaksi dalam periode. Baris SA hanya keterangan: trigger mengganti `stokawal`, bukan menambahnya.
+/// Total masuk dan keluar menjumlahkan semua baris yang tampil (termasuk ringkasan), jadi stok awal + masuk - keluar
+/// = Sisa di baris terakhir. `cocok` = jumlah mutasi sama dengan kolom stok masuk, keluar, opname, dan akhir di `mdbarang`.
+pub fn riwayat(conn: &Connection, kodebarang: &str, dari: &str, sampai: &str) -> Res<Value> {
+    let (dari, sampai) = (dari.trim(), sampai.trim());
+    cek_tgl_filter(dari, "mulai")?;
+    cek_tgl_filter(sampai, "akhir")?;
+    let barang = rows(
+        conn,
+        "SELECT kodebarang, COALESCE(namabarang,'') AS namabarang, COALESCE(kodesatuan,'') AS kodesatuan, COALESCE(jenis,'') AS jenis,
+                COALESCE(stokawal,0) AS stokawal, COALESCE(stokmasuk,0) AS stokmasuk, COALESCE(stokkeluar,0) AS stokkeluar,
+                COALESCE(stokopname,0) AS stokopname, COALESCE(stokakhir,0) AS stokakhir
+         FROM mdbarang WHERE kodebarang = ?1",
+        params![kodebarang],
+    )?
+    .into_iter()
+    .next()
+    .ok_or_else(|| format!("Barang {kodebarang} tidak ditemukan. Mungkin sudah dihapus; klik Muat Ulang di Data Barang."))?;
+    let f = |k: &str| barang[k].as_f64().unwrap_or(0.0);
+    if barang["jenis"] != "Barang" {
+        return Ok(json!({ "barang": barang, "jasa": true, "baris": [], "total": { "masuk": 0.0, "keluar": 0.0 }, "sisa": 0.0, "cocok": true }));
+    }
+
+    struct Baris { kode: String, jml: f64, notrans: String, ada: bool, tgl: String, nama: String, catatan: String }
+    let semua: Vec<Baris> = {
+        let mut st = conn.prepare(
+            "SELECT d.kode, COALESCE(d.jml,0), COALESCE(d.notrans,''), t.notrans IS NOT NULL, SUBSTR(COALESCE(t.tgltrans,''),1,10) AS tgl,
+                    CASE WHEN d.kode IN ('TJ','RJ') THEN COALESCE(p.namapelanggan, t.kodepelanggan, '')
+                         WHEN d.kode IN ('TB','RB') THEN COALESCE(s.namapemasok, t.kodepemasok, '') ELSE '' END,
+                    COALESCE(t.catatan,'')
+             FROM transaksidetil d
+             LEFT JOIN transaksi t ON t.notrans = d.notrans
+             LEFT JOIN mdpelanggan p ON p.kodepelanggan = t.kodepelanggan
+             LEFT JOIN mdpemasok s ON s.kodepemasok = t.kodepemasok
+             WHERE d.kodebarang = ?1 AND d.kode IN ('TJ','RB','TB','RJ','OP','SA')
+             ORDER BY (t.notrans IS NULL OR tgl = '') DESC, tgl, d.rowid",
+        ).map_err(e)?;
+        st.query_map(params![kodebarang], |r| {
+            Ok(Baris { kode: r.get(0)?, jml: r.get(1)?, notrans: r.get(2)?, ada: r.get(3)?, tgl: r.get(4)?, nama: r.get(5)?, catatan: r.get(6)? })
+        })
+        .map_err(e)?
+        .collect::<Result<_, _>>()
+        .map_err(e)?
+    };
+
+    let ada_sa = semua.iter().any(|b| b.kode == "SA");
+    let mut sisa = round2(f("stokawal"));
+    let mut out = vec![json!({
+        "baris": "awal", "tgl": "", "notrans": "", "adanota": false, "kode": "", "jenis": "Stok awal", "nama": "",
+        "masuk": 0.0, "keluar": 0.0, "jml": 0.0, "sisa": sisa,
+        "ket": if ada_sa { "Angka stok awal saat ini" } else { "" },
+    })];
+    let (mut tot_masuk, mut tot_keluar) = (0.0, 0.0);
+    let (mut semua_masuk, mut semua_keluar, mut semua_opname) = (0.0, 0.0, 0.0);
+    // Mutasi sebelum tanggal mulai: (masuk, keluar, sisa). Baris diurutkan menurut tanggal, jadi semuanya
+    // berurutan dan ringkasannya ditulis tepat sebelum baris pertama dalam periode.
+    let mut sebelum: Option<(f64, f64, f64)> = None;
+    let ringkas = |(m, k, s): (f64, f64, f64)| json!({
+        "baris": "sebelum", "tgl": dari, "notrans": "", "adanota": false, "kode": "", "jenis": "Sebelum periode", "nama": "",
+        "masuk": round2(m), "keluar": round2(k), "jml": 0.0, "sisa": s, "ket": "",
+    });
+    for b in &semua {
+        let (masuk, keluar) = mutasi(&b.kode, b.jml);
+        match b.kode.as_str() {
+            "TB" | "RJ" => semua_masuk += b.jml,
+            "TJ" | "RB" => semua_keluar += b.jml,
+            "OP" => semua_opname += b.jml,
+            _ => {}
+        }
+        sisa = round2(sisa + masuk - keluar);
+        let bertanggal = b.ada && !b.tgl.is_empty();
+        if bertanggal && !sampai.is_empty() && b.tgl.as_str() > sampai {
+            continue; // tetap dihitung untuk `cocok`, tetapi tidak tampil
+        }
+        if bertanggal && !dari.is_empty() && b.tgl.as_str() < dari {
+            let s = sebelum.get_or_insert((0.0, 0.0, 0.0));
+            *s = (s.0 + masuk, s.1 + keluar, sisa);
+            continue;
+        }
+        if let Some(s) = sebelum.take() {
+            (tot_masuk, tot_keluar) = (tot_masuk + s.0, tot_keluar + s.1);
+            out.push(ringkas(s));
+        }
+        tot_masuk += masuk;
+        tot_keluar += keluar;
+        out.push(json!({
+            "baris": if b.ada { "nota" } else { "tanpanota" }, "tgl": if b.ada { b.tgl.as_str() } else { "" },
+            "notrans": b.notrans, "adanota": b.ada, "kode": b.kode, "jenis": nama_jenis_stok(&b.kode), "nama": b.nama,
+            "masuk": round2(masuk), "keluar": round2(keluar), "jml": round2(b.jml), "sisa": sisa, "ket": b.catatan,
+        }));
+    }
+    if let Some(s) = sebelum.take() {
+        (tot_masuk, tot_keluar) = (tot_masuk + s.0, tot_keluar + s.1);
+        out.push(ringkas(s));
+    }
+    let akhir_riwayat = round2(f("stokawal") + semua_masuk - semua_keluar + semua_opname);
+    let beda = |a: f64, b: f64| (a - b).abs() > 0.0049;
+    let cocok = !(beda(semua_masuk, f("stokmasuk")) || beda(semua_keluar, f("stokkeluar")) || beda(semua_opname, f("stokopname")) || beda(akhir_riwayat, f("stokakhir")));
+    let sisa_tampil = out.last().and_then(|b| b["sisa"].as_f64()).unwrap_or(0.0);
+    Ok(json!({
+        "barang": barang, "jasa": false, "baris": out,
+        "total": { "masuk": round2(tot_masuk), "keluar": round2(tot_keluar) }, "sisa": sisa_tampil, "cocok": cocok,
+    }))
+}
+
+#[perintah]
+pub fn riwayat_stok(db: &Db, session: &Session, kodebarang: String, tgl_dari: Option<String>, tgl_sampai: Option<String>) -> Res<Value> {
+    let user = session.user()?;
+    let conn = db.lock()?;
+    crate::auth::require_menu(&conn, &user, "mnMDDataBarang")?;
+    riwayat(&conn, &kodebarang, &tgl_dari.unwrap_or_default(), &tgl_sampai.unwrap_or_default())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -314,5 +467,106 @@ mod tests {
         // persis, bukan sebagian
         assert!(label_find(&c, "899").unwrap().is_none());
         assert!(label_find(&c, "TIDAKADA").unwrap().is_none());
+    }
+
+    fn nota(c: &Connection, no: &str, kode: &str, tgl: &str, kb: &str, jml: f64) {
+        let (pel, pem) = if matches!(kode, "TJ" | "RJ" | "SO") { ("C1", "") } else { ("", "P1") };
+        c.execute("INSERT INTO transaksi (notrans,tgltrans,kode,kodepelanggan,kodepemasok,catatan) VALUES (?1,?2,?3,?4,?5,'')", params![no, tgl, kode, pel, pem]).unwrap();
+        c.execute("INSERT INTO transaksidetil (notrans,kode,nourut,kodebarang,jml) VALUES (?1,?2,1,?3,?4)", params![no, kode, kb, jml]).unwrap();
+    }
+
+    /// Juga memeriksa bilah total: stok awal + masuk - keluar = Sisa di baris terakhir.
+    fn sisa(r: &Value) -> Vec<f64> {
+        let t = |k: &str| r["total"][k].as_f64().unwrap();
+        assert_eq!(round2(r["barang"]["stokawal"].as_f64().unwrap() + t("masuk") - t("keluar")), r["sisa"].as_f64().unwrap(), "total seimbang");
+        r["baris"].as_array().unwrap().iter().map(|b| b["sisa"].as_f64().unwrap()).collect()
+    }
+
+    #[test]
+    fn riwayat_stok_semua_jenis_sisa_akhir_sama_dengan_stok_akhir() {
+        let mut c = conn();
+        c.execute("INSERT INTO mdpelanggan (kodepelanggan,namapelanggan) VALUES ('C1','Bu Ani')", []).unwrap();
+        nota(&c, "TB1", "TB", "2026-09-05", "A1", 20.0);
+        nota(&c, "TJ1", "TJ", "2026-09-10", "A1", 5.0);
+        nota(&c, "RJ1", "RJ", "2026-09-11", "A1", 1.0);
+        nota(&c, "RB1", "RB", "2026-09-12", "A1", 2.0);
+        nota(&c, "SO1", "SO", "2026-09-13", "A1", 7.0); // order: tidak mengubah stok, tidak tampil
+        nota(&c, "TJ2", "TJ", "2026-09-14", "J1", 1.0); // barang lain
+        opname(&mut c, &user("Manager"), "2026-10-01", "hitung rak", &[ob("A1", 114.0, 110.0)]).unwrap();
+        stok_awal(&mut c, &user("Manager"), "2026-10-02", "", &[si("A1", 120.0)]).unwrap();
+        assert_eq!(angka(&c, "stokakhir"), 130.0, "120 + 21 - 7 - 4");
+
+        let r = riwayat(&c, "A1", "", "").unwrap();
+        let jenis: Vec<&str> = r["baris"].as_array().unwrap().iter().map(|b| b["jenis"].as_str().unwrap()).collect();
+        assert_eq!(jenis, ["Stok awal", "Pembelian", "Penjualan", "Retur Penjualan", "Retur Pembelian", "Stok Opname", "Stok Awal"]);
+        // Sisa dihitung dari stok awal yang tersimpan sekarang (120), seperti rumus stok akhir.
+        assert_eq!(sisa(&r), [120.0, 140.0, 135.0, 136.0, 134.0, 130.0, 130.0]);
+        assert_eq!(r["sisa"], angka(&c, "stokakhir"));
+        assert_eq!(r["cocok"], true);
+        assert_eq!((r["total"]["masuk"].as_f64(), r["total"]["keluar"].as_f64()), (Some(21.0), Some(11.0)));
+        let b = &r["baris"];
+        assert_eq!((b[1]["nama"].as_str(), b[2]["nama"].as_str()), (Some("PT Maju"), Some("Bu Ani")));
+        assert_eq!((b[5]["masuk"].as_f64(), b[5]["keluar"].as_f64(), b[5]["ket"].as_str()), (Some(0.0), Some(4.0), Some("hitung rak")));
+        // SA hanya keterangan: tidak masuk, tidak keluar, nilainya di `jml`.
+        assert_eq!((b[6]["masuk"].as_f64(), b[6]["keluar"].as_f64(), b[6]["jml"].as_f64()), (Some(0.0), Some(0.0), Some(120.0)));
+        assert_eq!(b[6]["notrans"], "SA2610-00001");
+        assert_eq!(b[0]["ket"], "Angka stok awal saat ini");
+    }
+
+    #[test]
+    fn riwayat_stok_tanpa_nota_dan_filter_tanggal() {
+        let c = conn();
+        // Baris dari Toko Pro lama yang notanya sudah tidak ada: tetap mengurangi stok.
+        c.execute_batch("PRAGMA foreign_keys = OFF; INSERT INTO transaksidetil (notrans,kode,nourut,kodebarang,jml) VALUES ('HILANG','TJ',1,'A1',3); PRAGMA foreign_keys = ON;").unwrap();
+        nota(&c, "TB1", "TB", "2026-08-01", "A1", 10.0);
+        nota(&c, "TB2", "TB", "2026-08-20", "A1", 5.0);
+        nota(&c, "TJ1", "TJ", "2026-09-15 10:30:00", "A1", 4.0);
+        nota(&c, "TB3", "TB", "2026-12-01", "A1", 1.0);
+        assert_eq!(angka(&c, "stokakhir"), 109.0);
+
+        // Tanpa filter: tanpa nota di atas, tanpa tanggal; baris terakhir = stok akhir.
+        let r = riwayat(&c, "A1", "", "").unwrap();
+        assert_eq!(sisa(&r), [100.0, 97.0, 107.0, 112.0, 108.0, 109.0]);
+        assert_eq!((r["baris"][1]["baris"].as_str(), r["baris"][1]["tgl"].as_str(), r["baris"][1]["adanota"].as_bool()), (Some("tanpanota"), Some(""), Some(false)));
+        assert_eq!(r["baris"][1]["notrans"], "HILANG");
+        assert_eq!(r["baris"][4]["tgl"], "2026-09-15");
+
+        // Dengan periode: mutasi sebelum tanggal mulai diringkas, tanpa nota tetap tampil, setelah tanggal akhir tidak tampil.
+        let r = riwayat(&c, "A1", "2026-09-01", "2026-11-30").unwrap();
+        let baris = r["baris"].as_array().unwrap();
+        let macam: Vec<&str> = baris.iter().map(|b| b["baris"].as_str().unwrap()).collect();
+        assert_eq!(macam, ["awal", "tanpanota", "sebelum", "nota"]);
+        assert_eq!(sisa(&r), [100.0, 97.0, 112.0, 108.0]);
+        assert_eq!((baris[2]["masuk"].as_f64(), baris[2]["tgl"].as_str()), (Some(15.0), Some("2026-09-01")));
+        assert_eq!((r["total"]["masuk"].as_f64(), r["total"]["keluar"].as_f64()), (Some(15.0), Some(7.0)), "ringkasan + tanpa nota + periode");
+        assert_eq!(r["cocok"], true, "baris di luar periode tetap dihitung");
+
+        // Sampai hari ini: baris terakhir sama dengan stok akhir walaupun ada yang diringkas.
+        let r = riwayat(&c, "A1", "2026-09-01", "").unwrap();
+        assert_eq!(r["sisa"], angka(&c, "stokakhir"));
+        // Semua transaksi sebelum tanggal mulai: ringkasannya menjadi baris terakhir.
+        let r = riwayat(&c, "A1", "2027-01-01", "").unwrap();
+        assert_eq!(sisa(&r), [100.0, 97.0, 109.0]);
+        assert_eq!(r["sisa"], angka(&c, "stokakhir"));
+    }
+
+    #[test]
+    fn riwayat_stok_tidak_cocok_jasa_dan_salah_isi() {
+        let c = conn();
+        nota(&c, "TJ1", "TJ", "2026-09-10", "A1", 5.0);
+        assert_eq!(riwayat(&c, "A1", "", "").unwrap()["cocok"], true);
+        // Angka di Data Barang diubah tanpa transaksi: riwayat tidak cocok sampai stok dihitung ulang.
+        c.execute("UPDATE mdbarang SET stokkeluar = 0, stokakhir = 100 WHERE kodebarang = 'A1'", []).unwrap();
+        assert_eq!(riwayat(&c, "A1", "", "").unwrap()["cocok"], false);
+        crate::alat::hitung_ulang_stok(&c).unwrap();
+        let r = riwayat(&c, "A1", "", "").unwrap();
+        assert_eq!((r["cocok"].as_bool(), r["sisa"].as_f64()), (Some(true), Some(95.0)));
+
+        nota(&c, "TJ2", "TJ", "2026-09-10", "J1", 2.0);
+        let j = riwayat(&c, "J1", "", "").unwrap();
+        assert_eq!((j["jasa"].as_bool(), j["baris"].as_array().map(Vec::len)), (Some(true), Some(0)));
+        assert!(riwayat(&c, "ZZ", "", "").unwrap_err().contains("tidak ditemukan"));
+        assert!(riwayat(&c, "A1", "kemarin", "").unwrap_err().contains("mulai"));
+        assert!(riwayat(&c, "A1", "", "2026-13-01").unwrap_err().contains("akhir"));
     }
 }

@@ -13,6 +13,7 @@ import { FilterVal, FilterWindow, matchFilter } from "./MasterFilter";
 import { useDaftarFile } from "./daftarFile";
 import { ImportFoto } from "./fotoBarang";
 import { PoinMember } from "./Poin";
+import { RiwayatStok } from "./RiwayatStok";
 import { getLocal } from "./localSettings";
 import { GridKosong, KEYS, loadAll, q2, statusText, useList } from "./masterLib";
 
@@ -37,7 +38,7 @@ interface MdCfg { form: string; title: string; cols: Col[]; actions: string[]; c
 const CFG: Record<string, MdCfg> = {
   mdbarang: {
     form: "FrmMDBarang", title: "barang", cari: ["namabarang", "kodebarang", "barcode"], placeholder: "Cari nama, kode, atau barcode…", labelCari: "Cari barang",
-    actions: ["Baru", "Edit", "Hapus", "Filter", "Refresh", "Export", "Cetak", "Import Foto", "Tutup"],
+    actions: ["Baru", "Edit", "Hapus", "Filter", "Refresh", "Export", "Cetak", "Import Foto", "Riwayat Stok", "Tutup"],
     cols: [no, t("Jenis", 60, "jenis"), t("Kode Brg.", 95, "kodebarang"), t("Barcode", 110, "barcode"), t("Nama Barang", 222, "namabarang"), t("Satuan", 65, "kodesatuan"),
       money("Hrg. Beli", 95, "hrgbeli"), money("Hrg. Jual", 95, "hrgjual"), stok("Stok Awal", "stokawal"), stok("Stok Masuk", "stokmasuk"), stok("Stok Keluar", "stokkeluar"),
       { ...stok("Stok Opname", "stokopname"), width: 100 }, stokAkhir, status],
@@ -110,6 +111,7 @@ function MdList({ table }: { table: MasterTable }) {
   const [edit, setEdit] = useState<{ row: Row; isNew: boolean } | null>(null);
   const [poinKode, setPoinKode] = useState<string | null>(null);
   const [importFoto, setImportFoto] = useState(false);
+  const [riwayat, setRiwayat] = useState<string | null>(null);
   const kelompok = useList(table === "mdbarang" || table === "mdkategori" ? "mdkelompok" : null).rows;
   const kategori = useList(table === "mdbarang" ? "mdkategori" : null).rows;
 
@@ -157,7 +159,7 @@ function MdList({ table }: { table: MasterTable }) {
     return () => window.clearTimeout(id);
   }, [cari]);
 
-  const modalOpen = !!(edit || showFilter || poinKode || importFoto);
+  const modalOpen = !!(edit || showFilter || poinKode || importFoto || riwayat);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
@@ -234,6 +236,7 @@ function MdList({ table }: { table: MasterTable }) {
     "Export": () => void file.ekspor(), "Cetak": () => void file.cetak(),
     "Import Foto": () => setImportFoto(true),
     "Cek Poin": cekPoin,
+    "Riwayat Stok": () => (current ? setRiwayat(current[key]) : msg.alert("Pilih dulu barang yang ingin Anda lihat riwayat stoknya.")),
     "Tutup": () => go("home"),
   };
   const sepBefore = new Set(cfg.actions.includes("Filter") ? ["Filter", "Export", "Tutup"] : ["Refresh", "Export", "Tutup"]);
@@ -331,6 +334,7 @@ function MdList({ table }: { table: MasterTable }) {
       {msg.node}
       {file.node}
       {poinKode && <PoinMember kode={poinKode} onClose={() => { setPoinKode(null); load(); }} />}
+      {riwayat && <RiwayatStok kodebarang={riwayat} onClose={() => setRiwayat(null)} />}
       {importFoto && <ImportFoto barang={current} onClose={() => setImportFoto(false)} />}
       {showFilter && (
         <FilterWindow table={table} rows={all} value={filter} onClose={() => setShowFilter(false)}
