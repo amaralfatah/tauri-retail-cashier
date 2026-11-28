@@ -33,18 +33,22 @@ export const MENU = saringMenu(menuData as MenuNode[]);
 
 /**
  * Isi tombol header disusun menurut pekerjaan, bukan jenis data (docs/rancangan-susunan-menu.md, Tahap 2).
- * Kunci = induk di menu.json; isi = kelompok pilihan (namamenu), tiap kelompok diawali garis pemisah.
+ * Kunci = induk di menu.json; isi = kelompok pilihan (namamenu), tiap kelompok dipisah garis.
+ * Garis dari menu aplikasi lama tetap dipakai (mis. sebelum Retur); pilihan yang pindah masuk kelompok sendiri di akhir.
  * Pilihan boleh berasal dari induk lain: objeknya tetap menu asli (idmenu sama), jadi hak akses yang tersimpan tetap berlaku.
  * Induk yang semua pilihannya pindah (mnMasterData) tidak tampil, tetapi tetap ada di mdmenu dan menu.json.
  * Memindah satu pilihan (mis. Data Karyawan ke Penjualan) cukup memindah namanya di sini; tombol aktif di header ikut sendiri.
  */
 const SUSUNAN_MENU: Record<string, string[][]> = {
   mnTRPenjualan: [
-    ["mnTRTrPenjualan", "mnTROrderJual", "mnTRReturJual", "mnTRPelunasanPiutang"],
+    ["mnTRTrPenjualan", "mnTROrderJual"],
+    ["mnTRReturJual", "mnTRPelunasanPiutang"],
     ["mnMDDataPelanggan"],
   ],
   mnTRPembelian: [
-    ["mnTRTransPembelian", "mnTROrderPembelian", "mnTRReturBeliPerTrans", "mnTRReturBeliperBarang", "mnTRPelunasanHutang"],
+    ["mnTRTransPembelian", "mnTROrderPembelian"],
+    ["mnTRReturBeliPerTrans", "mnTRReturBeliperBarang"],
+    ["mnTRPelunasanHutang"],
     ["mnMDDataSupplier"],
   ],
   mnInventori: [
@@ -109,8 +113,12 @@ function susunMenu(menu: MenuNode[]): MenuNode[] {
 
 export interface Target { page: Page; tab?: MasterTable | Tab }
 
-/** Menu yang diawali garis pemisah: pilihan pertama setiap kelompok di `SUSUNAN_MENU`, kecuali kelompok pertama. */
-export const SEP_BEFORE: ReadonlySet<string> = new Set(Object.values(SUSUNAN_MENU).flatMap((g) => g.slice(1).map((k) => k[0])));
+const KELOMPOK = new Map<string, string>(Object.entries(SUSUNAN_MENU).flatMap(([induk, g]) => g.flatMap((k, i) => k.map((m): [string, string] => [m, `${induk}:${i}`]))));
+/**
+ * Apakah garis pemisah tampil di antara dua pilihan yang tampil berurutan: ya kalau keduanya beda kelompok di `SUSUNAN_MENU`.
+ * Dihitung dari pilihan yang tampil, jadi kelompok tetap terpisah walau pilihan pertamanya dimatikan di Hak Akses.
+ */
+export const pisahMenu = (sebelum: MenuNode | undefined, n: MenuNode) => !!sebelum && KELOMPOK.get(sebelum.nama) !== KELOMPOK.get(n.nama);
 
 /** Menu asli (kolom namamenu) ke halaman yang sudah ada. */
 export const TARGETS: Record<string, Target> = {
