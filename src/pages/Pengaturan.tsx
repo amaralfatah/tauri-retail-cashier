@@ -1,6 +1,6 @@
-import { pilihFolder, pilihGambar } from "../api/dialog";
-import { CircleHelpIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { pilihGambar } from "../api/dialog";
+import { ChevronRightIcon, CircleHelpIcon, LockIcon, MonitorIcon, TriangleAlertIcon } from "lucide-react";
+import { ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,30 +8,79 @@ import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 import { api, errText, Row } from "../api";
 import { useApp } from "../appContext";
 import { Theme, useTheme } from "../lib/theme";
 import { terapkanUkuran, UKURAN_TAMPILAN } from "../lib/ukuranTampilan";
 import { ModalFrame, useMsgBox } from "../vb/VbGrid";
 import { kertasStruk } from "./kasirSettings";
-import { FORMAT_HRG, FORMAT_QTY, HOME, JENIS_PORT, JENIS_PRINTER, KODE_DRAWER_BAWAAN, LocalKey, LocalSettings, MODE_SCAN, UKURAN_KERTAS, loadLocal, rapikan, saveLocal } from "./localSettings";
+import {
+  CONTOH_HRG, CONTOH_QTY, FORMAT_HRG, FORMAT_QTY, HOME, JENIS_PORT, JENIS_PRINTER, KODE_DRAWER_BAWAAN, LABEL_JENIS_PRINTER, LABEL_MODE_SCAN,
+  LocalKey, LocalSettings, UKURAN_KERTAS, formatPola, loadLocal, rapikan, saveLocal,
+} from "./localSettings";
 
 export { Pengguna } from "./Pengguna";
 
-const TABS = ["Info Usaha", "Transaksi", "Peralatan"];
+/**
+ * Tab disusun menurut topik. `lokal` = semua isinya disimpan di komputer ini (`tokopro.*`), bukan di `tseting`.
+ * Tab Toko juga berisi logo (per komputer); keterangannya ada di kolom logo itu sendiri.
+ */
+const TABS: { judul: string; lokal?: boolean }[] = [
+  { judul: "Toko" },
+  { judul: "Penjualan" },
+  { judul: "Pembelian dan Kas" },
+  { judul: "Keamanan" },
+  { judul: "Komputer Ini", lokal: true },
+];
 /** Kolom tseting yang berisi angka; sisanya teks atau 0/1. */
 const ANGKA = ["tempopiutang", "mintranspoin", "jmlpointrans"];
 
 const TEMA: [Theme, string][] = [["light", "Terang"], ["dark", "Gelap"], ["system", "Ikut Sistem"]];
 
 const muatLokal = () => rapikan(loadLocal());
-/** Angka contoh yang diketik (koma = desimal) menjadi angka biasa. */
-const angkaContoh = (t: string) => Number(t.replace(/\./g, "").replace(",", ".")) || 0;
 
-/** Terapkan pola angka gaya VB (mis. ###,##0.00) pada sebuah angka. */
-export function formatPola(pola: string, n: number): string {
-  const des = (pola.split(".")[1] ?? "").replace(/[^0#]/g, "").length;
-  return new Intl.NumberFormat("id-ID", { minimumFractionDigits: des, maximumFractionDigits: des, useGrouping: pola.includes(",") }).format(n);
+/** Satu kelompok pengaturan dengan judul. */
+function Bagian(p: { judul: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={cn("flex flex-col gap-2.5 rounded-md border border-border p-3", p.className)}>
+      <h3 className="text-xs font-semibold text-foreground">{p.judul}</h3>
+      {p.children}
+    </section>
+  );
+}
+
+/** Label di atas kotak isian, dengan keterangan kecil di bawahnya bila perlu. */
+function Isian(p: { vb?: string; label: string; htmlFor?: string; ket?: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex flex-col gap-1", p.className)} data-vb={p.vb}>
+      <Label htmlFor={p.htmlFor} className="text-xs font-medium text-foreground">{p.label}</Label>
+      {p.children}
+      {p.ket && <p className="text-[11px] text-muted-foreground">{p.ket}</p>}
+    </div>
+  );
+}
+
+function CheckRow(p: { vb: string; label: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; ket?: string }) {
+  return (
+    <div data-vb={p.vb} className="flex flex-col gap-0.5">
+      <Label className="flex cursor-pointer items-center gap-2 text-xs font-normal text-foreground">
+        <Checkbox checked={p.checked} disabled={p.disabled} onCheckedChange={(val) => p.onChange(!!val)} />
+        <span>{p.label}</span>
+      </Label>
+      {p.ket && <p className="pl-6 text-[11px] text-muted-foreground">{p.ket}</p>}
+    </div>
+  );
+}
+
+/** Penanda di atas isi tab: pengaturan komputer ini, atau pengaturan toko yang hanya bisa diubah Manager. */
+function Penanda(p: { ikon: ReactNode; children: ReactNode }) {
+  return (
+    <p className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
+      {p.ikon}
+      <span>{p.children}</span>
+    </p>
+  );
 }
 
 export function Pengaturan() {
@@ -44,13 +93,13 @@ export function Pengaturan() {
   const [tema, setTema] = useState<Theme>(theme);
   const [profil, setProfil] = useState(false);
   const [mulaiUlang, setMulaiUlang] = useState(false);
-  const [exQty, setExQty] = useState("1234567,891");
-  const [exHrg, setExHrg] = useState("1234567");
   const [printers, setPrinters] = useState<string[]>([]);
   const [sibukUji, setSibukUji] = useState<"cetak" | "laci" | null>(null);
   const bisaUbah = user.level !== "Kasir";
 
   useEffect(() => setV(setting), [setting]);
+  // Tombol tema di header bisa dipakai saat layar ini terbuka; pilihan Tema ikut, supaya Simpan tidak mengembalikannya.
+  useEffect(() => setTema(theme), [theme]);
   useEffect(() => {
     void api.daftarPrinter().then(setPrinters).catch(() => undefined);
   }, []);
@@ -64,6 +113,7 @@ export function Pengaturan() {
 
   const set = (k: string, val: unknown) => setV((x) => ({ ...x, [k]: val }));
   const setLocalVal = (k: LocalKey, val: string) => setL((x) => ({ ...x, [k]: val }));
+  const setLocalChk = (k: LocalKey) => (on: boolean) => setLocalVal(k, on ? "1" : "0");
 
   const simpan = async () => {
     try {
@@ -82,14 +132,13 @@ export function Pengaturan() {
     }
   };
   const batal = () => { setV(setting); setL(muatLokal()); setTema(theme); };
-  const pilihGbr = (k: LocalKey) => async () => { const p = await pilihGambar(); if (p) setLocalVal(k, p); };
-  const pilihFolderFoto = async () => { const p = await pilihFolder(); if (p) setLocalVal("lokasiFoto", p); };
+  const pilihLogo = async () => { const p = await pilihGambar(); if (p) setLocalVal("logo", p); };
 
   const tesCetak = async () => {
     if (sibukUji) return;
     const tujuan = l.portPrinter.trim();
     if (!tujuan) {
-      msg.alert("Nama atau port printer belum diisi. Pilih nama printer Windows atau ketik nama port (mis. LPT1) dulu.");
+      msg.alert("Nama printer belum diisi. Pilih printer Windows dari daftar, atau ketik nama port (mis. LPT1).");
       return;
     }
     setSibukUji("cetak");
@@ -127,297 +176,273 @@ export function Pengaturan() {
     set(col, on ? Number(v[col]) | mask : Number(v[col]) & ~mask);
   const chkChecked = (col: string) => Number(v[col]) === 1;
   const setChk = (col: string, on: boolean) => set(col, on ? 1 : 0);
-
-  const CheckRow = (p: { vb: string; label: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) => (
-    <div data-vb={p.vb}>
-      <Label className="flex cursor-pointer items-center gap-2 text-xs font-normal text-foreground">
-        <Checkbox checked={p.checked} disabled={p.disabled} onCheckedChange={(val) => p.onChange(!!val)} />
-        <span>{p.label}</span>
-      </Label>
-    </div>
+  /** Isian teks yang disimpan di tseting. */
+  const teks = (col: string, cls = "") => (
+    <Input value={String(v[col] ?? "")} disabled={!bisaUbah} onChange={(e) => set(col, e.target.value)} className={cn("h-8 text-xs", cls)} />
   );
+  const angka = (col: string, saring = false) => (
+    <Input value={String(v[col] ?? "")} disabled={!bisaUbah} onChange={(e) => set(col, saring ? e.target.value.replace(/\D/g, "") : e.target.value)}
+      className="h-8 text-right text-xs tabular-nums" />
+  );
+
+  /** Mematikan login berbahaya: tanya dulu, karena siapa pun lalu masuk sebagai Manager tanpa kata sandi (`masuk_bawaan`). */
+  const ubahLogin = (on: boolean) => {
+    if (on) return setChk("aktiflogin", true);
+    msg.confirm(
+      "Kalau pilihan ini dimatikan, siapa pun yang membuka KasirJet akan masuk sebagai Manager tanpa kata sandi. Tetap matikan?",
+      () => setChk("aktiflogin", false), "Matikan login", undefined, "Ya, matikan",
+    );
+  };
+  const loginMati = !chkChecked("aktiflogin");
+
+  const penandaToko = !bisaUbah && <Penanda ikon={<LockIcon />}>Hanya Manager yang bisa mengubah pengaturan di tab ini.</Penanda>;
 
   return (
     <div className="vb-modern flex h-full min-h-0 flex-col justify-between bg-background p-3 font-sans text-xs text-foreground" data-form="FrmZPengaturan">
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex gap-1 border-b border-border" data-vb="xTab">
+        <div className="flex gap-1 border-b border-border" data-vb="xTab" role="tablist">
           {TABS.map((t, i) => (
             <button
-              key={t}
+              key={t.judul}
               type="button"
+              role="tab"
+              aria-selected={i === tab}
               data-slot="tab-trigger"
               onClick={() => setTab(i)}
-              className={`-mb-px rounded-t-md border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`-mb-px flex items-center gap-1.5 rounded-t-md border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                 i === tab
                   ? "border-border border-b-card bg-card text-primary"
                   : "border-transparent bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
-              {t}
+              {t.lokal && <MonitorIcon className="size-3.5" aria-hidden />}
+              {t.judul}
             </button>
           ))}
         </div>
 
         <div className="tp-scroll-always min-h-0 flex-1 rounded-b-md rounded-tr-md border border-t-0 border-border bg-card p-4">
           {tab === 0 && (
-            <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2" data-vb="picTab(0)">
-              <div className="flex flex-col gap-1 sm:col-span-2" data-vb="tNamaUsaha">
-                <Label className="text-xs font-medium text-foreground">Nama Usaha</Label>
-                <Input value={String(v.namausaha ?? "")} disabled={!bisaUbah} onChange={(e) => set("namausaha", e.target.value)} className="h-8 text-xs" />
-              </div>
-              <div className="flex flex-col gap-1" data-vb="tBidangUsaha">
-                <Label className="text-xs font-medium text-foreground">Bidang Usaha</Label>
-                <Input value={String(v.bidangusaha ?? "")} disabled={!bisaUbah} onChange={(e) => set("bidangusaha", e.target.value)} className="h-8 text-xs" />
-              </div>
-              <div className="flex flex-col gap-1" data-vb="tPemilik">
-                <Label className="text-xs font-medium text-foreground">Nama Pemilik</Label>
-                <Input value={String(v.pemilik ?? "")} disabled={!bisaUbah} onChange={(e) => set("pemilik", e.target.value)} className="h-8 text-xs" />
-              </div>
-              <div className="flex flex-col gap-1 sm:col-span-2" data-vb="tAlamat">
-                <Label className="text-xs font-medium text-foreground">Alamat</Label>
-                <Input value={String(v.alamat ?? "")} disabled={!bisaUbah} onChange={(e) => set("alamat", e.target.value)} className="h-8 text-xs" />
-              </div>
-              <div className="flex flex-col gap-1" data-vb="tKota">
-                <Label className="text-xs font-medium text-foreground">Kota</Label>
-                <Input value={String(v.kota ?? "")} disabled={!bisaUbah} onChange={(e) => set("kota", e.target.value)} className="h-8 text-xs" />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="flex flex-col gap-1" data-vb="tProvinsi">
-                  <Label className="text-xs font-medium text-foreground">Provinsi</Label>
-                  <Input value={String(v.provinsi ?? "")} disabled={!bisaUbah} onChange={(e) => set("provinsi", e.target.value)} className="h-8 text-xs" />
+            <div className="flex flex-col gap-3" data-vb="picTab(0)">
+              {penandaToko}
+              <Bagian judul="Info usaha">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
+                  <Isian vb="tNamaUsaha" label="Nama Usaha" className="sm:col-span-2">{teks("namausaha")}</Isian>
+                  <Isian vb="tBidangUsaha" label="Bidang Usaha">{teks("bidangusaha")}</Isian>
+                  <Isian vb="tPemilik" label="Nama Pemilik">{teks("pemilik")}</Isian>
+                  <Isian vb="tAlamat" label="Alamat" className="sm:col-span-2">{teks("alamat")}</Isian>
+                  <Isian vb="tKota" label="Kota">{teks("kota")}</Isian>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Isian vb="tProvinsi" label="Provinsi">{teks("provinsi")}</Isian>
+                    <Isian vb="tKodePos" label="Kode Pos">{teks("kodepos")}</Isian>
+                  </div>
+                  <Isian vb="tNoTlp" label="No. Telepon">{teks("tlp")}</Isian>
+                  <Isian vb="tFax" label="Fax">{teks("fax")}</Isian>
+                  <Isian vb="tEmail" label="Email">{teks("email")}</Isian>
+                  <Isian vb="tWeb" label="Website">{teks("website")}</Isian>
+                  <Isian vb="tLogo" label="File Logo" className="sm:col-span-2" ket="Logo hanya berlaku untuk komputer ini.">
+                    <div className="flex gap-1">
+                      <Input value={l.logo} onChange={(e) => setLocalVal("logo", e.target.value)} className="h-8 flex-1 text-xs" />
+                      <Button type="button" variant="outline" size="sm" data-vb="cOpenLogo" title="Pilih file logo" aria-label="Pilih file logo" className="h-8 px-2" onClick={() => void pilihLogo()}>...</Button>
+                    </div>
+                  </Isian>
                 </div>
-                <div className="flex flex-col gap-1" data-vb="tKodePos">
-                  <Label className="text-xs font-medium text-foreground">Kode Pos</Label>
-                  <Input value={String(v.kodepos ?? "")} disabled={!bisaUbah} onChange={(e) => set("kodepos", e.target.value)} className="h-8 text-xs" />
+              </Bagian>
+              <Bagian judul="Tulisan di struk">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
+                  <Isian vb="tHeader1" label="Atas struk, baris 1">{teks("header1")}</Isian>
+                  <Isian vb="tFooter1" label="Bawah struk, baris 1">{teks("footer1")}</Isian>
+                  <Isian vb="tHeader2" label="Atas struk, baris 2">{teks("header2")}</Isian>
+                  <Isian vb="tFooter2" label="Bawah struk, baris 2">{teks("footer2")}</Isian>
                 </div>
-              </div>
-              <div className="flex flex-col gap-1" data-vb="tNoTlp">
-                <Label className="text-xs font-medium text-foreground">No. Telepon</Label>
-                <Input value={String(v.tlp ?? "")} disabled={!bisaUbah} onChange={(e) => set("tlp", e.target.value)} className="h-8 text-xs" />
-              </div>
-              <div className="flex flex-col gap-1" data-vb="tFax">
-                <Label className="text-xs font-medium text-foreground">Fax</Label>
-                <Input value={String(v.fax ?? "")} disabled={!bisaUbah} onChange={(e) => set("fax", e.target.value)} className="h-8 text-xs" />
-              </div>
-              <div className="flex flex-col gap-1" data-vb="tEmail">
-                <Label className="text-xs font-medium text-foreground">Email</Label>
-                <Input value={String(v.email ?? "")} disabled={!bisaUbah} onChange={(e) => set("email", e.target.value)} className="h-8 text-xs" />
-              </div>
-              <div className="flex flex-col gap-1" data-vb="tWeb">
-                <Label className="text-xs font-medium text-foreground">Website</Label>
-                <Input value={String(v.website ?? "")} disabled={!bisaUbah} onChange={(e) => set("website", e.target.value)} className="h-8 text-xs" />
-              </div>
-              <div className="flex flex-col gap-1" data-vb="tLogo">
-                <Label className="text-xs font-medium text-foreground">File Logo</Label>
-                <div className="flex gap-1">
-                  <Input value={l.logo} onChange={(e) => setLocalVal("logo", e.target.value)} className="h-8 flex-1 text-xs" />
-                  <Button type="button" variant="outline" size="sm" data-vb="cOpenLogo" title="Pilih file logo" aria-label="Pilih file logo" className="h-8 px-2" onClick={() => void pilihGbr("logo")()}>...</Button>
-                </div>
-              </div>
-              <div className="flex flex-col gap-1" data-vb="tBackground">
-                <Label className="text-xs font-medium text-foreground">File Background</Label>
-                <div className="flex gap-1">
-                  <Input value={l.background} onChange={(e) => setLocalVal("background", e.target.value)} className="h-8 flex-1 text-xs" />
-                  <Button type="button" variant="outline" size="sm" data-vb="cOpenBG" title="Pilih file background" aria-label="Pilih file background" className="h-8 px-2" onClick={() => void pilihGbr("background")()}>...</Button>
-                </div>
-              </div>
-              <div className="flex items-center justify-end pt-1 sm:col-span-2">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="pengaturan-ukuran" className="text-xs font-medium text-foreground">Ukuran tampilan</Label>
-                  <NativeSelect id="pengaturan-ukuran" data-vb="cmbUkuranTampilan" value={l.ukuranTampilan} onChange={(e) => setLocalVal("ukuranTampilan", e.target.value)} className="w-44"
-                    title="Memperbesar huruf, tabel, dan tombol di semua layar komputer ini">
-                    {UKURAN_TAMPILAN.map(([val, t]) => <NativeSelectOption key={val} value={val}>{t}</NativeSelectOption>)}
-                  </NativeSelect>
-                  <Label htmlFor="pengaturan-tema" className="ml-3 text-xs font-medium text-foreground">Tema</Label>
-                  <NativeSelect id="pengaturan-tema" value={tema} onChange={(e) => setTema(e.target.value as Theme)} className="w-32">
-                    {TEMA.map(([val, label]) => <NativeSelectOption key={val} value={val}>{label}</NativeSelectOption>)}
-                  </NativeSelect>
-                </div>
-              </div>
+              </Bagian>
             </div>
           )}
 
           {tab === 1 && (
             <div className="flex flex-col gap-3" data-vb="picTab(1)">
-              <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-                <CheckRow vb="chkAktifLogin" label="Aktifkan User Login saat masuk" checked={chkChecked("aktiflogin")} onChange={(on) => setChk("aktiflogin", on)} disabled={!bisaUbah} />
-                <CheckRow vb="chkUpdateharga" label="Update Harga Beli saat Pembelian" checked={bitChecked("updateharga", 1)} onChange={(on) => setBit("updateharga", 1, on)} disabled={!bisaUbah} />
-                <CheckRow vb="chkAktifPromo" label="Aktifkan Promo Penjualan" checked={chkChecked("aktifpromo")} onChange={(on) => setChk("aktifpromo", on)} disabled={!bisaUbah} />
-                <CheckRow vb="chkUpdatehargaJual" label="Update Harga Jual dari margin saat Pembelian" checked={bitChecked("updateharga", 2)} onChange={(on) => setBit("updateharga", 2, on)} disabled={!bisaUbah} />
-                <CheckRow vb="chkAktifLevel" label="Aktifkan Harga Level Pelanggan" checked={chkChecked("aktiflevel")} onChange={(on) => setChk("aktiflevel", on)} disabled={!bisaUbah} />
-                <CheckRow vb="chkIzinHrg" label="Izinkan Kasir mengubah Harga Jual" checked={chkChecked("izinharga")} onChange={(on) => setChk("izinharga", on)} disabled={!bisaUbah} />
-                <CheckRow vb="chkAktifSatuan" label="Aktifkan Multi Satuan Barang" checked={chkChecked("aktifsatuan")} onChange={(on) => setChk("aktifsatuan", on)} disabled={!bisaUbah} />
-                <CheckRow vb="chkIzinDiskon" label="Izinkan Kasir mengisi Diskon" checked={chkChecked("izindiskon")} onChange={(on) => setChk("izindiskon", on)} disabled={!bisaUbah} />
-                <CheckRow vb="chkIzinStokMinus" label="Izinkan Stok Minus saat Penjualan" checked={chkChecked("izinstokmin")} onChange={(on) => setChk("izinstokmin", on)} disabled={!bisaUbah} />
-                <CheckRow vb="chkHubungkanKas" label="Hubungkan Semua Transaksi dengan Kas" checked={chkChecked("aktiftranskas")} onChange={(on) => setChk("aktiftranskas", on)} disabled={!bisaUbah} />
-                <CheckRow vb="chkKonfirmasiKredit" label="Konfirmasi saat Batas Kredit terlampaui" checked={chkChecked("konfirmasikredit")} onChange={(on) => setChk("konfirmasikredit", on)} disabled={!bisaUbah} />
-                <CheckRow vb="chkDefaultJmlByr" label="Isi otomatis Jml. Bayar = Total Transaksi" checked={l.defaultJmlByr === "1"} onChange={(on) => setLocalVal("defaultJmlByr", on ? "1" : "0")} />
-                <CheckRow vb="chkAutoLoad" label="Tampilkan semua data saat membuka Master Data" checked={l.autoLoad === "1"} onChange={(on) => setLocalVal("autoLoad", on ? "1" : "0")} />
-                <CheckRow vb="chkKursor" label="Arahkan kursor ke kolom Jumlah setelah scan" checked={l.kursor === "1"} onChange={(on) => setLocalVal("kursor", on ? "1" : "0")} />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 border-t border-border pt-2.5 sm:grid-cols-2">
-                <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-2.5">
+              {penandaToko}
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                <Bagian judul="Kasir">
+                  <CheckRow vb="chkIzinHrg" label="Izinkan Kasir mengubah Harga Jual" checked={chkChecked("izinharga")} onChange={(on) => setChk("izinharga", on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkIzinDiskon" label="Izinkan Kasir mengisi Diskon" checked={chkChecked("izindiskon")} onChange={(on) => setChk("izindiskon", on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkIzinStokMinus" label="Boleh menjual barang yang stoknya sudah habis" checked={chkChecked("izinstokmin")} onChange={(on) => setChk("izinstokmin", on)} disabled={!bisaUbah} />
+                </Bagian>
+                <Bagian judul="Harga dan promo">
+                  <CheckRow vb="chkAktifPromo" label="Aktifkan Promo Penjualan" checked={chkChecked("aktifpromo")} onChange={(on) => setChk("aktifpromo", on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkAktifLevel" label="Aktifkan Harga Level Pelanggan" checked={chkChecked("aktiflevel")} onChange={(on) => setChk("aktiflevel", on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkAktifSatuan" label="Aktifkan Multi Satuan Barang" checked={chkChecked("aktifsatuan")} onChange={(on) => setChk("aktifsatuan", on)} disabled={!bisaUbah} />
+                </Bagian>
+                <Bagian judul="Piutang pelanggan">
+                  <CheckRow vb="chkKonfirmasiKredit" label="Tanya dulu kalau piutang pelanggan melewati batas kredit" checked={chkChecked("konfirmasikredit")} onChange={(on) => setChk("konfirmasikredit", on)} disabled={!bisaUbah} />
+                  <Isian vb="tJthTempo" label="Tempo Piutang (Hari)" className="w-40">{angka("tempopiutang", true)}</Isian>
+                </Bagian>
+                <Bagian judul="Poin member">
                   <CheckRow vb="chkAktifPoin" label="Aktifkan Poin Member" checked={chkChecked("aktifpoin")} onChange={(on) => setChk("aktifpoin", on)} disabled={!bisaUbah} />
                   <CheckRow vb="chkAktifPoinTrans" label="Hitung Poin dari Total Transaksi" checked={chkChecked("aktiftranspoin")} onChange={(on) => setChk("aktiftranspoin", on)} disabled={!bisaUbah} />
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="flex flex-col gap-1" data-vb="tMinTransPoin">
-                      <Label className="text-[11px] text-muted-foreground">Min. Transaksi Poin</Label>
-                      <Input value={String(v.mintranspoin ?? "")} disabled={!bisaUbah} onChange={(e) => set("mintranspoin", e.target.value)} className="h-8 text-right text-xs tabular-nums" />
-                    </div>
-                    <div className="flex flex-col gap-1" data-vb="tJmlPoin">
-                      <Label className="text-[11px] text-muted-foreground">Jml. Poin Didapat</Label>
-                      <Input value={String(v.jmlpointrans ?? "")} disabled={!bisaUbah} onChange={(e) => set("jmlpointrans", e.target.value)} className="h-8 text-right text-xs tabular-nums" />
-                    </div>
+                    <Isian vb="tMinTransPoin" label="Min. Transaksi Poin">{angka("mintranspoin")}</Isian>
+                    <Isian vb="tJmlPoin" label="Jml. Poin Didapat">{angka("jmlpointrans")}</Isian>
                   </div>
                   <CheckRow vb="chkBerlakuKelipatan" label="Berlaku kelipatan total belanja" checked={chkChecked("berlakukelipatanpoin")} onChange={(on) => setChk("berlakukelipatanpoin", on)} disabled={!bisaUbah} />
-                </div>
-
-                <div className="flex flex-col justify-between gap-2 rounded-md border border-border bg-muted/30 p-2.5">
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="flex flex-col gap-1" data-vb="tJthTempo">
-                      <Label className="text-[11px] text-muted-foreground">Tempo Piutang (Hari)</Label>
-                      <Input value={String(v.tempopiutang ?? "")} disabled={!bisaUbah} onChange={(e) => set("tempopiutang", e.target.value.replace(/\D/g, ""))} className="h-8 text-right text-xs tabular-nums" />
-                    </div>
-                    <div className="flex flex-col gap-1" data-vb="cmbModeScan">
-                      <Label className="text-[11px] text-muted-foreground">Mode Scan Barcode</Label>
-                      <NativeSelect value={l.modeScan} onChange={(e) => setLocalVal("modeScan", e.target.value)} className="w-full">
-                        {MODE_SCAN.map((x, i) => <NativeSelectOption key={x} value={String(i)}>{x}</NativeSelectOption>)}
-                      </NativeSelect>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1" data-vb="cmbHome">
-                    <Label className="text-[11px] text-muted-foreground">Pilihan Home Screen</Label>
-                    <NativeSelect value={l.home} onChange={(e) => setLocalVal("home", e.target.value)} className="w-full">
-                      {HOME.map(([val, t]) => <NativeSelectOption key={val} value={val}>{t}</NativeSelectOption>)}
-                    </NativeSelect>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <CheckRow vb="chkAktifFoto" label="Tampilkan Foto Barang" checked={l.aktifFoto === "1"} onChange={(on) => setLocalVal("aktifFoto", on ? "1" : "0")} />
-                    <div className="flex gap-1" data-vb="tLokasiFoto">
-                      <Input value={l.lokasiFoto} onChange={(e) => setLocalVal("lokasiFoto", e.target.value)} placeholder="Folder foto barang" className="h-8 flex-1 text-xs" />
-                      <Button type="button" variant="outline" size="sm" data-vb="cOpenFoto" title="Pilih folder foto barang" aria-label="Pilih folder foto barang" className="h-8 px-2" onClick={() => void pilihFolderFoto()}>...</Button>
-                    </div>
-                  </div>
-                  {bisaUbah && (
-                    <div className="flex justify-end pt-1">
-                      <Button type="button" variant="outline" size="sm" className="h-8 bg-background text-xs font-medium" onClick={() => go("nontunai")}>
-                        Jenis Non Tunai
-                      </Button>
-                    </div>
-                  )}
-                </div>
+                </Bagian>
               </div>
             </div>
           )}
 
           {tab === 2 && (
             <div className="flex flex-col gap-3" data-vb="picTab(2)">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div className="flex flex-col gap-1" data-vb="tHeader1">
-                  <Label className="text-xs font-medium text-foreground">Header Struk Baris 1</Label>
-                  <Input value={String(v.header1 ?? "")} disabled={!bisaUbah} onChange={(e) => set("header1", e.target.value)} className="h-8 text-xs" />
-                </div>
-                <div className="flex flex-col gap-1" data-vb="tHeader2">
-                  <Label className="text-xs font-medium text-foreground">Header Struk Baris 2</Label>
-                  <Input value={String(v.header2 ?? "")} disabled={!bisaUbah} onChange={(e) => set("header2", e.target.value)} className="h-8 text-xs" />
-                </div>
-                <div className="flex flex-col gap-1" data-vb="tFooter1">
-                  <Label className="text-xs font-medium text-foreground">Footer Struk Baris 1</Label>
-                  <Input value={String(v.footer1 ?? "")} disabled={!bisaUbah} onChange={(e) => set("footer1", e.target.value)} className="h-8 text-xs" />
-                </div>
-                <div className="flex flex-col gap-1" data-vb="tFooter2">
-                  <Label className="text-xs font-medium text-foreground">Footer Struk Baris 2</Label>
-                  <Input value={String(v.footer2 ?? "")} disabled={!bisaUbah} onChange={(e) => set("footer2", e.target.value)} className="h-8 text-xs" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 border-t border-border pt-2.5 sm:grid-cols-4">
-                <div className="flex flex-col gap-1" data-vb="cUkuranKertas">
-                  <Label className="text-xs font-medium text-foreground">Ukuran Kertas</Label>
-                  <NativeSelect value={l.ukuranKertas} onChange={(e) => setLocalVal("ukuranKertas", e.target.value)} className="w-full">
-                    {UKURAN_KERTAS.map((x) => <NativeSelectOption key={x} value={x}>{x}</NativeSelectOption>)}
-                  </NativeSelect>
-                </div>
-                <div className="flex flex-col gap-1" data-vb="cJnsPrinter">
-                  <Label className="text-xs font-medium text-foreground">Jenis Printer</Label>
-                  <NativeSelect value={l.jnsPrinter} onChange={(e) => setLocalVal("jnsPrinter", e.target.value)} className="w-full">
-                    {JENIS_PRINTER.map((x) => <NativeSelectOption key={x} value={x}>{x}</NativeSelectOption>)}
-                  </NativeSelect>
-                </div>
-                <div className="flex flex-col gap-1" data-vb="cJnsPort">
-                  <Label className="text-xs font-medium text-foreground">Jenis Port</Label>
-                  <NativeSelect value={l.jnsPort} onChange={(e) => setLocalVal("jnsPort", e.target.value)} className="w-full">
-                    {JENIS_PORT.map((x) => <NativeSelectOption key={x} value={x}>{x}</NativeSelectOption>)}
-                  </NativeSelect>
-                </div>
-                <div className="flex flex-col gap-1" data-vb="tPortPrinter">
-                  <Label className="text-xs font-medium text-foreground">Nama / Port Printer</Label>
-                  <Input value={l.portPrinter} list="daftar-printer-sistem" placeholder="Nama printer Windows / LPT1" onChange={(e) => setLocalVal("portPrinter", e.target.value)} className="h-8 text-xs" />
-                </div>
-              </div>
-              <datalist id="daftar-printer-sistem">
-                {printers.map((p) => <option key={p} value={p} />)}
-              </datalist>
-
-              <div className="grid grid-cols-1 gap-3 border-t border-border pt-2.5 sm:grid-cols-2">
-                <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-2.5">
-                  <CheckRow vb="chkKonfirmasiCetak" label="Tampilkan konfirmasi sebelum mencetak struk" checked={l.konfirmasiCetak === "1"} onChange={(on) => setLocalVal("konfirmasiCetak", on ? "1" : "0")} />
-                  <CheckRow vb="chkDrawer" label="Aktifkan Cash Drawer (Laci Kasir)" checked={l.drawer === "1"} onChange={(on) => setLocalVal("drawer", on ? "1" : "0")} />
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="flex flex-col gap-1" data-vb="tPortDrawer">
-                      <Label className="text-[11px] text-muted-foreground">Port Drawer</Label>
-                      <Input value={l.portDrawer} list="daftar-printer-sistem" placeholder="Kosong = ikut printer struk" onChange={(e) => setLocalVal("portDrawer", e.target.value)} className="h-8 text-xs" />
+              {penandaToko}
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                <Bagian judul="Pembelian">
+                  <CheckRow vb="chkUpdateharga" label="Update Harga Beli saat Pembelian" checked={bitChecked("updateharga", 1)} onChange={(on) => setBit("updateharga", 1, on)} disabled={!bisaUbah} />
+                  <CheckRow vb="chkUpdatehargaJual" label="Update Harga Jual dari margin saat Pembelian" checked={bitChecked("updateharga", 2)} onChange={(on) => setBit("updateharga", 2, on)} disabled={!bisaUbah} />
+                </Bagian>
+                <Bagian judul="Kas">
+                  <CheckRow vb="chkHubungkanKas" label="Catat penjualan, pembelian, retur, dan pelunasan ke Transaksi Kas" checked={chkChecked("aktiftranskas")} onChange={(on) => setChk("aktiftranskas", on)} disabled={!bisaUbah} />
+                </Bagian>
+                {bisaUbah && (
+                  <Bagian judul="Pembayaran non tunai">
+                    <p className="text-xs text-foreground">Atur jenis pembayaran non tunai yang bisa dipilih kasir di jendela Pembayaran.</p>
+                    <div>
+                      <Button type="button" variant="outline" size="sm" className="h-8 text-xs font-medium" onClick={() => go("nontunai")}>
+                        Jenis Non Tunai
+                      </Button>
                     </div>
-                    <div className="flex flex-col gap-1" data-vb="tKodeDrawer">
-                      <Label className="text-[11px] text-muted-foreground">Kode Drawer</Label>
-                      <Input value={l.kodeDrawer} placeholder={KODE_DRAWER_BAWAAN} onChange={(e) => setLocalVal("kodeDrawer", e.target.value)} className="h-8 text-xs" />
-                    </div>
+                  </Bagian>
+                )}
+              </div>
+            </div>
+          )}
+
+          {tab === 3 && (
+            <div className="flex flex-col gap-3" data-vb="picTab(3)">
+              {penandaToko}
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                <Bagian judul="Login">
+                  <CheckRow vb="chkAktifLogin" label="Minta nama pengguna dan kata sandi setiap KasirJet dibuka" checked={!loginMati} onChange={ubahLogin} disabled={!bisaUbah} />
+                  {loginMati && (
+                    <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                      <TriangleAlertIcon className="mt-px size-3.5 shrink-0" aria-hidden />
+                      <span>Siapa pun yang membuka KasirJet akan masuk sebagai Manager.</span>
+                    </p>
+                  )}
+                </Bagian>
+                <Bagian judul="Kata sandi Anda">
+                  <p className="text-xs text-foreground">Ganti kata sandi akun yang sedang Anda pakai.</p>
+                  <div>
+                    <Button type="button" variant="outline" size="sm" className="h-8 text-xs font-medium" onClick={() => setProfil(true)}>
+                      Profil Pengguna
+                    </Button>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <Button type="button" variant="outline" size="sm" className="h-7 bg-background px-2.5 text-xs" disabled={sibukUji !== null} onClick={() => void tesCetak()}>
+                </Bagian>
+              </div>
+            </div>
+          )}
+
+          {tab === 4 && (
+            <div className="flex flex-col gap-3" data-vb="picTab(4)">
+              <Penanda ikon={<MonitorIcon />}>Pengaturan di tab ini hanya berlaku untuk komputer ini.</Penanda>
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                <Bagian judul="Printer struk">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <Isian vb="cUkuranKertas" label="Ukuran kertas" htmlFor="pengaturan-kertas">
+                      <NativeSelect id="pengaturan-kertas" value={l.ukuranKertas} onChange={(e) => setLocalVal("ukuranKertas", e.target.value)} className="w-full">
+                        {UKURAN_KERTAS.map((x) => <NativeSelectOption key={x} value={x}>{x}</NativeSelectOption>)}
+                      </NativeSelect>
+                    </Isian>
+                    <Isian vb="cJnsPrinter" label="Cara mencetak struk" htmlFor="pengaturan-cara-cetak">
+                      <NativeSelect id="pengaturan-cara-cetak" value={l.jnsPrinter} onChange={(e) => setLocalVal("jnsPrinter", e.target.value)} className="w-full">
+                        {JENIS_PRINTER.map((x) => <NativeSelectOption key={x} value={x}>{LABEL_JENIS_PRINTER[x]}</NativeSelectOption>)}
+                      </NativeSelect>
+                    </Isian>
+                    <Isian vb="cJnsPort" label="Sambungan printer" htmlFor="pengaturan-sambungan">
+                      <NativeSelect id="pengaturan-sambungan" value={l.jnsPort} onChange={(e) => setLocalVal("jnsPort", e.target.value)} className="w-full">
+                        {JENIS_PORT.map((x) => <NativeSelectOption key={x} value={x}>{x}</NativeSelectOption>)}
+                      </NativeSelect>
+                    </Isian>
+                    <Isian vb="tPortPrinter" label="Nama printer" htmlFor="pengaturan-printer">
+                      <Input id="pengaturan-printer" value={l.portPrinter} list="daftar-printer-sistem" placeholder="Printer Windows atau LPT1" onChange={(e) => setLocalVal("portPrinter", e.target.value)} className="h-8 text-xs" />
+                    </Isian>
+                    <Isian vb="cbFormatQty" label="Angka jumlah di struk" htmlFor="pengaturan-angka-jml">
+                      <NativeSelect id="pengaturan-angka-jml" value={l.formatQty} onChange={(e) => setLocalVal("formatQty", e.target.value)} className="w-full tabular-nums">
+                        {FORMAT_QTY.map((x) => <NativeSelectOption key={x} value={x}>{formatPola(x, CONTOH_QTY)}</NativeSelectOption>)}
+                      </NativeSelect>
+                    </Isian>
+                    <Isian vb="cbFormatHrg" label="Angka harga di struk" htmlFor="pengaturan-angka-hrg">
+                      <NativeSelect id="pengaturan-angka-hrg" value={l.formatHrg} onChange={(e) => setLocalVal("formatHrg", e.target.value)} className="w-full tabular-nums">
+                        {FORMAT_HRG.map((x) => <NativeSelectOption key={x} value={x}>{formatPola(x, CONTOH_HRG)}</NativeSelectOption>)}
+                      </NativeSelect>
+                    </Isian>
+                  </div>
+                  <datalist id="daftar-printer-sistem">
+                    {printers.map((p) => <option key={p} value={p} />)}
+                  </datalist>
+                  <CheckRow vb="chkKonfirmasiCetak" label="Tanya dulu sebelum mencetak struk" checked={l.konfirmasiCetak === "1"} onChange={setLocalChk("konfirmasiCetak")} />
+                  <div>
+                    <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={sibukUji !== null} onClick={() => void tesCetak()}>
                       {sibukUji === "cetak" ? "Mengirim..." : "Tes Cetak"}
                     </Button>
-                    <Button type="button" variant="outline" size="sm" className="h-7 bg-background px-2.5 text-xs" disabled={sibukUji !== null} onClick={() => void tesBukaLaci()}>
-                      {sibukUji === "laci" ? "Membuka..." : "Tes Buka Laci"}
-                    </Button>
                   </div>
+                </Bagian>
+
+                <div className="flex flex-col gap-3">
+                  <Bagian judul="Laci kasir">
+                    <CheckRow vb="chkDrawer" label="Buka laci kasir setiap penjualan disimpan" checked={l.drawer === "1"} onChange={setLocalChk("drawer")} />
+                    <div>
+                      <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={sibukUji !== null} onClick={() => void tesBukaLaci()}>
+                        {sibukUji === "laci" ? "Membuka..." : "Tes Buka Laci"}
+                      </Button>
+                    </div>
+                    <details className="group" data-slot="collapsible">
+                      <summary data-slot="collapsible-trigger" className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm text-xs font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                        <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
+                        Lanjutan
+                      </summary>
+                      <div className="mt-2 grid grid-cols-2 gap-2.5">
+                        <Isian vb="tPortDrawer" label="Sambungan laci" htmlFor="pengaturan-port-laci" ket="Kosongkan kalau laci tersambung ke printer struk.">
+                          <Input id="pengaturan-port-laci" value={l.portDrawer} list="daftar-printer-sistem" onChange={(e) => setLocalVal("portDrawer", e.target.value)} className="h-8 text-xs" />
+                        </Isian>
+                        <Isian vb="tKodeDrawer" label="Kode buka laci" htmlFor="pengaturan-kode-laci" ket="Ubah hanya kalau laci tidak terbuka.">
+                          <Input id="pengaturan-kode-laci" value={l.kodeDrawer} placeholder={KODE_DRAWER_BAWAAN} onChange={(e) => setLocalVal("kodeDrawer", e.target.value)} className="h-8 text-xs tabular-nums" />
+                        </Isian>
+                      </div>
+                    </details>
+                  </Bagian>
+
+                  <Bagian judul="Layar kasir">
+                    <Isian vb="cmbModeScan" label="Tempat scan barcode" htmlFor="pengaturan-scan" className="w-56">
+                      <NativeSelect id="pengaturan-scan" value={l.modeScan} onChange={(e) => setLocalVal("modeScan", e.target.value)} className="w-full">
+                        {LABEL_MODE_SCAN.map((x, i) => <NativeSelectOption key={x} value={String(i)}>{x}</NativeSelectOption>)}
+                      </NativeSelect>
+                    </Isian>
+                    <CheckRow vb="chkKursor" label="Pindah ke kolom Jml setelah barang di-scan" checked={l.kursor === "1"} onChange={setLocalChk("kursor")} />
+                    <CheckRow vb="chkDefaultJmlByr" label="Isi jumlah bayar dengan total belanja" checked={l.defaultJmlByr === "1"} onChange={setLocalChk("defaultJmlByr")} />
+                  </Bagian>
                 </div>
 
-                <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-2.5">
-                  <div className="grid grid-cols-3 items-end gap-2">
-                    <div className="flex flex-col gap-1" data-vb="cbFormatQty">
-                      <Label className="text-[11px] text-muted-foreground">Format Qty</Label>
-                      <NativeSelect value={l.formatQty} onChange={(e) => setLocalVal("formatQty", e.target.value)} className="w-full">
-                        {FORMAT_QTY.map((x) => <NativeSelectOption key={x} value={x}>{x}</NativeSelectOption>)}
+                <Bagian judul="Tampilan" className="lg:col-span-2">
+                  <div className="flex flex-wrap items-end gap-x-4 gap-y-2.5">
+                    <Isian vb="cmbHome" label="Layar pertama setelah masuk" htmlFor="pengaturan-home" className="w-44">
+                      <NativeSelect id="pengaturan-home" value={l.home} onChange={(e) => setLocalVal("home", e.target.value)} className="w-full">
+                        {HOME.map(([val]) => <NativeSelectOption key={val} value={val}>{val}</NativeSelectOption>)}
                       </NativeSelect>
-                    </div>
-                    <div className="flex flex-col gap-1" data-vb="tExQty">
-                      <Label className="text-[11px] text-muted-foreground">Contoh</Label>
-                      <Input value={exQty} onChange={(e) => setExQty(e.target.value.replace(/[^\d,.]/g, ""))} className="h-8 text-right text-xs tabular-nums" />
-                    </div>
-                    <div className="flex flex-col gap-1" data-vb="tExQty2">
-                      <Label className="text-[11px] text-muted-foreground">Hasil</Label>
-                      <Input readOnly value={formatPola(l.formatQty, angkaContoh(exQty))} className="h-8 bg-muted text-right text-xs tabular-nums" />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-3 items-end gap-2">
-                    <div className="flex flex-col gap-1" data-vb="cbFormatHrg">
-                      <Label className="text-[11px] text-muted-foreground">Format Harga</Label>
-                      <NativeSelect value={l.formatHrg} onChange={(e) => setLocalVal("formatHrg", e.target.value)} className="w-full">
-                        {FORMAT_HRG.map((x) => <NativeSelectOption key={x} value={x}>{x}</NativeSelectOption>)}
+                    </Isian>
+                    <Isian vb="cmbUkuranTampilan" label="Ukuran tampilan" htmlFor="pengaturan-ukuran" className="w-44">
+                      <NativeSelect id="pengaturan-ukuran" value={l.ukuranTampilan} onChange={(e) => setLocalVal("ukuranTampilan", e.target.value)} className="w-full"
+                        title="Memperbesar huruf, tabel, dan tombol di semua layar komputer ini">
+                        {UKURAN_TAMPILAN.map(([val, t]) => <NativeSelectOption key={val} value={val}>{t}</NativeSelectOption>)}
                       </NativeSelect>
-                    </div>
-                    <div className="flex flex-col gap-1" data-vb="tExHrg">
-                      <Label className="text-[11px] text-muted-foreground">Contoh</Label>
-                      <Input value={exHrg} onChange={(e) => setExHrg(e.target.value.replace(/[^\d,.]/g, ""))} className="h-8 text-right text-xs tabular-nums" />
-                    </div>
-                    <div className="flex flex-col gap-1" data-vb="tExHrg2">
-                      <Label className="text-[11px] text-muted-foreground">Hasil</Label>
-                      <Input readOnly value={formatPola(l.formatHrg, angkaContoh(exHrg))} className="h-8 bg-muted text-right text-xs tabular-nums" />
-                    </div>
+                    </Isian>
+                    <Isian label="Tema" htmlFor="pengaturan-tema" className="w-32">
+                      <NativeSelect id="pengaturan-tema" value={tema} onChange={(e) => setTema(e.target.value as Theme)} className="w-full">
+                        {TEMA.map(([val, label]) => <NativeSelectOption key={val} value={val}>{label}</NativeSelectOption>)}
+                      </NativeSelect>
+                    </Isian>
                   </div>
-                </div>
+                  <CheckRow vb="chkAutoLoad" label="Tampilkan semua barang begitu Data Barang atau Cari Barang dibuka" checked={l.autoLoad === "1"} onChange={setLocalChk("autoLoad")}
+                    ket="Di Cari Barang, daftarnya juga langsung tersaring sambil Anda mengetik." />
+                </Bagian>
               </div>
             </div>
           )}
@@ -428,9 +453,6 @@ export function Pengaturan() {
         <div className="flex items-center gap-1.5">
           <Button type="button" variant="outline" size="default" data-vb="cBatal" className="h-8 border-destructive/40 bg-background px-2.5 text-xs font-medium text-destructive shadow-xs hover:bg-destructive/10 hover:text-destructive" onClick={batal}>
             Batal
-          </Button>
-          <Button type="button" variant="outline" size="default" className="h-8 px-3 text-xs font-medium" onClick={() => setProfil(true)}>
-            Profil Pengguna
           </Button>
         </div>
         <div className="flex items-center gap-1.5">

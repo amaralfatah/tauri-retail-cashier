@@ -85,7 +85,7 @@ test("terapkan: rapikan pilihan yang tidak ada, simpan, dan hanya sekali", () =>
 test("pilihanDiganti: menyebut pilihan lama yang tidak ada lagi dan diganti rapikan", () => {
   simpan.clear();
   const d = m.pilihanDiganti({ jnsportprinter: "COM", ukurankertas: "Kertas A4", jnsprinter: "Mini Printer" }, "kasir");
-  assert.deepEqual(d.map((x) => [x.nama, x.dulu, x.jadi]), [["Jenis printer", "Mini Printer", "Direct"], ["Port printer", "COM", "USB"]]);
+  assert.deepEqual(d.map((x) => [x.nama, x.dulu, x.jadi]), [["Cara mencetak struk", "Mini Printer", "Langsung ke printer struk"], ["Sambungan printer", "COM", "USB"]]);
   assert.deepEqual(m.pilihanDiganti({ jnsportprinter: "LPT", ukurankertas: "Kertas A4" }, "kasir"), [], "pilihan yang masih ada tidak dilaporkan");
   assert.deepEqual(m.pilihanDiganti({}, "kasir"), []);
 });

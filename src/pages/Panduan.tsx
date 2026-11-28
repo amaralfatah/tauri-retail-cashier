@@ -195,14 +195,17 @@ const BAGIAN: Bagian[] = [
   {
     id: "atur", judul: "Pengaturan program",
     isi: [
-      { p: "Buka Pengaturan, lalu Pengaturan Program. Ada tiga tab." },
+      { p: "Buka Pengaturan, lalu Pengaturan Program. Ada lima tab." },
       { ul: [
-        "Info Usaha: nama usaha, alamat, kontak, logo, dan background. Isinya muncul di struk dan laporan.",
-        "Transaksi: aturan penjualan dan pembelian, seperti izin stok minus, izin ubah harga dan diskon, poin, promo, jatuh tempo piutang, mode scan, Pilihan Home Screen, dan Aktifkan User Login. Tombol Jenis Non Tunai mengatur jenis pembayaran non tunai.",
-        "Peralatan: header dan footer faktur, jenis printer, ukuran kertas struk, cash drawer, dan format angka.",
+        "Toko: nama usaha, alamat, kontak, logo, dan tulisan di atas serta di bawah struk. Isinya muncul di struk dan laporan.",
+        "Penjualan: izin Kasir mengubah harga dan mengisi diskon, boleh tidaknya menjual barang yang stoknya habis, promo, harga level, multi satuan, piutang pelanggan, dan poin member.",
+        "Pembelian dan Kas: update harga beli dan harga jual saat pembelian, pencatatan transaksi ke Transaksi Kas, dan tombol Jenis Non Tunai untuk mengatur jenis pembayaran non tunai.",
+        "Keamanan: pilihan meminta nama pengguna dan kata sandi setiap KasirJet dibuka, dan tombol Profil Pengguna untuk mengganti kata sandi Anda. Kalau login dimatikan, siapa pun yang membuka KasirJet masuk sebagai Manager.",
+        "Komputer Ini: printer struk, laci kasir, angka di struk, tempat scan barcode, layar pertama setelah masuk, ukuran tampilan, dan tema.",
       ] },
-      { p: "Klik Simpan setelah selesai. Sebagian pengaturan hanya berlaku di komputer yang Anda pakai, misalnya printer, ukuran kertas, cash drawer, format angka, mode scan, dan Home Screen. Pengaturan lainnya berlaku untuk semua komputer yang memakai data yang sama." },
-      { p: "Akun Kasir bisa membuka pengaturan, tetapi hanya pengaturan per komputer yang tersimpan." },
+      { p: "Klik Simpan setelah selesai. Pengaturan di tab Komputer Ini, juga logo, hanya berlaku di komputer yang Anda pakai. Pengaturan di tab lain berlaku untuk semua komputer yang memakai data yang sama." },
+      { p: "Pilihan yang jarang diubah, seperti kode buka laci, ada di bagian Lanjutan. Ubah kode itu hanya kalau laci kasir tidak terbuka saat Anda klik Tes Buka Laci." },
+      { p: "Akun Kasir bisa membuka pengaturan, tetapi hanya bisa mengubah logo dan pengaturan di tab Komputer Ini." },
     ],
   },
   {

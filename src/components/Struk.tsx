@@ -29,7 +29,7 @@ async function cetakMode(mode: "struk" | "laporan") {
 
 /**
  * Apakah struk dikirim langsung ke printer kasir (ESC/POS / RAW) tanpa dialog cetak Windows.
- * Aktif bila Jenis Printer bukan Custom, ukuran kertas Mini Printer, dan Nama / Port Printer sudah diisi.
+ * Aktif bila Cara mencetak struk bukan Custom (jendela cetak Windows), ukuran kertas Mini Printer, dan Nama printer sudah diisi.
  */
 export function pakaiCetakLangsung(): boolean {
   const jenis = getLocal("jnsPrinter");
@@ -50,7 +50,7 @@ export async function cetakStruk(teks?: string) {
   await cetakMode("struk");
 }
 
-/** Buka laci kasir (cash drawer) bila diaktifkan di Pengaturan → Peralatan. */
+/** Buka laci kasir (cash drawer) bila diaktifkan di Pengaturan → Komputer Ini. */
 export async function bukaLaciOtomatis() {
   if (getLocal("drawer") !== "1") return;
   const jenisPort = getLocal("jnsPort");

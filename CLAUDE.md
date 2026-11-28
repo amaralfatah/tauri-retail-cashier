@@ -93,7 +93,7 @@ Ambil bentuk shadcn (sudut membulat, Inter, garis rapi), tetapi pertahankan keku
 
 ### Aturan
 
-- **Ukuran tampilan hanya lewat satu pengaturan global** (Pengaturan → Info Usaha → Ukuran tampilan, per komputer:
+- **Ukuran tampilan hanya lewat satu pengaturan global** (Pengaturan → Komputer Ini → Ukuran tampilan, per komputer:
   100/115/125%), diterapkan dengan zoom webview Tauri di `src/lib/ukuranTampilan.ts`. Jangan membuat pengaturan
   ukuran huruf per layar. Karena lebar efektif bisa turun sampai ±1093px, pakai tinggi relatif (`h-full`, `max-h-full`)
   alih-alih `vh` untuk kerangka, dan header memakai container query `@min-[1300px]/nav:` untuk versi ringkasnya.

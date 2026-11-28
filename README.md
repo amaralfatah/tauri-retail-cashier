@@ -29,7 +29,7 @@ Belum ada: registrasi/aktivasi (sengaja tidak ditiru) dan tukar poin sebagai pem
 - Pelanggan/pemasok umum memakai kode `Tunai`.
 
 Yang merupakan keputusan desain baru (tidak terbukti dari aplikasi lama): kategori kas pembelian
-"Harga pokok penjualan", pembayaran non tunai dicatat sebagai kas masuk (bila pengaturan Hubungkan Kas aktif), dan `SUBTOTAL` sekarang diisi (data lama menyimpan 0,
+"Harga pokok penjualan", pembayaran non tunai dicatat sebagai kas masuk (bila pengaturan "Catat penjualan, pembelian, retur, dan pelunasan ke Transaksi Kas" aktif), dan `SUBTOTAL` sekarang diisi (data lama menyimpan 0,
 jadi laporan menghitung `JMLJUAL × HRGTERJUAL`).
 
 ## Menjalankan

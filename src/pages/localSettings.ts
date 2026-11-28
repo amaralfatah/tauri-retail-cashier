@@ -59,14 +59,44 @@ export function saveLocal(v: LocalSettings) {
 /* ---- Pilihan yang tersedia di layar Pengaturan ---- */
 
 export const UKURAN_KERTAS = ["Mini Printer 56mm-58mm", "Mini Printer 75mm-80mm", "Kertas A4", "Kertas A5"];
+/**
+ * Nilai tersimpan tetap nama lama (sama dengan Settings.ini Toko Pro lama). Artinya, dicek di FrmTransJualBayar lama:
+ * Direct mengirim teks struk langsung ke printer; Custom mencetak lewat jendela (dulu laporan struk dengan pratinjau);
+ * Direct-Custom mencetak tanpa pratinjau dan mematikan "Lihat struk dulu" di jendela Pembayaran.
+ */
 export const JENIS_PRINTER = ["Direct", "Custom", "Direct-Custom"];
+export const LABEL_JENIS_PRINTER: Record<string, string> = {
+  Direct: "Langsung ke printer struk",
+  Custom: "Lewat jendela cetak Windows",
+  "Direct-Custom": "Langsung, tanpa lihat struk dulu",
+};
 export const JENIS_PORT = ["USB", "LPT"];
+/** Pola angka gaya VB yang disimpan. Di layar, pilihan tampil sebagai contoh angka (lihat `formatPola`). */
 export const FORMAT_QTY = ["###,##0", "###,##0.0", "###,##0.00"];
 export const FORMAT_HRG = ["###,##0", "###,##0.00"];
+/** Angka contoh untuk pilihan format di layar Pengaturan. */
+export const CONTOH_QTY = 1234.5;
+export const CONTOH_HRG = 4500;
 /** Urutan sama dengan nilai tersimpan: 0 = Grid, 1 = TextBox (kotak scan di atas tabel). */
 export const MODE_SCAN = ["Grid", "TextBox"];
-/** Nilai tersimpan "Home" atau "Dashboard"; tulisan di combo mengikuti aslinya. */
+export const LABEL_MODE_SCAN = ["Di tabel", "Kotak di atas tabel"];
+/** Nilai tersimpan "Home" atau "Dashboard", lalu tulisan combo di Toko Pro lama (untuk membaca Settings.ini lama). */
 export const HOME: [string, string][] = [["Home", "Home Background"], ["Dashboard", "Dashboard Transaksi"]];
+
+/** Terapkan pola angka gaya VB (mis. ###,##0.00) pada sebuah angka. */
+export function formatPola(pola: string, n: number): string {
+  const des = (pola.split(".")[1] ?? "").replace(/[^0#]/g, "").length;
+  return new Intl.NumberFormat("id-ID", { minimumFractionDigits: des, maximumFractionDigits: des, useGrouping: pola.includes(",") }).format(n);
+}
+
+/** Tulisan pilihan seperti di layar Pengaturan untuk nilai tersimpan `nilai`. */
+export function labelPilihan(k: LocalKey, nilai: string): string {
+  if (k === "jnsPrinter") return LABEL_JENIS_PRINTER[nilai] ?? nilai;
+  if (k === "formatQty") return formatPola(nilai, CONTOH_QTY);
+  if (k === "formatHrg") return formatPola(nilai, CONTOH_HRG);
+  if (k === "modeScan") return LABEL_MODE_SCAN[Number(nilai)] ?? nilai;
+  return nilai;
+}
 
 /** Pengaturan lama bisa berisi pilihan yang tidak ada lagi di combo (mis. Mini Printer atau COM); pakai pilihan pertama. */
 export function rapikan(l: LocalSettings): LocalSettings {
@@ -137,9 +167,10 @@ export function petakanPengaturanLama(kv: Record<string, string>, peran: PeranLa
   return h;
 }
 
+/** Nama pilihan sama dengan label di layar Pengaturan, tab Komputer Ini. */
 const NAMA_PILIHAN: Partial<Record<LocalKey, string>> = {
-  jnsPrinter: "Jenis printer", jnsPort: "Port printer", formatQty: "Format jumlah di struk", formatHrg: "Format harga di struk",
-  ukuranKertas: "Ukuran kertas", home: "Layar awal",
+  jnsPrinter: "Cara mencetak struk", jnsPort: "Sambungan printer", formatQty: "Angka jumlah di struk", formatHrg: "Angka harga di struk",
+  ukuranKertas: "Ukuran kertas", home: "Layar pertama setelah masuk",
 };
 
 /**
@@ -150,7 +181,7 @@ export function pilihanDiganti(kv: Record<string, string>, peran: PeranLama): { 
   const { autoBackup: _a, folderBackup: _f, ...lokal } = petakanPengaturanLama(kv, peran);
   const gabung = { ...loadLocal(), ...lokal } as LocalSettings;
   const rapi = rapikan(gabung);
-  return (Object.keys(NAMA_PILIHAN) as LocalKey[]).filter((k) => gabung[k] !== rapi[k]).map((k) => ({ nama: NAMA_PILIHAN[k] ?? k, dulu: gabung[k], jadi: rapi[k] }));
+  return (Object.keys(NAMA_PILIHAN) as LocalKey[]).filter((k) => gabung[k] !== rapi[k]).map((k) => ({ nama: NAMA_PILIHAN[k] ?? k, dulu: gabung[k], jadi: labelPilihan(k, rapi[k]) }));
 }
 
 /**

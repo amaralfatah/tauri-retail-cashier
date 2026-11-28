@@ -19,7 +19,7 @@ export interface Kertas {
   kolom: number;
 }
 
-/** Ukuran kertas struk dari pengaturan Peralatan ("Mini Printer 56mm-58mm", "Mini Printer 75mm-80mm", "Kertas A4", "Kertas A5"). */
+/** Ukuran kertas struk dari Pengaturan, tab Komputer Ini ("Mini Printer 56mm-58mm", "Mini Printer 75mm-80mm", "Kertas A4", "Kertas A5"). */
 export function kertasStruk(ukuran = getLocal("ukuranKertas")): Kertas {
   if (/58/.test(ukuran)) return { lebar: "48mm", halaman: "58mm auto", fontPx: 10, kolom: 32 };
   if (/A4/i.test(ukuran)) return { lebar: "180mm", halaman: "A4", fontPx: 13, kolom: 42 };
