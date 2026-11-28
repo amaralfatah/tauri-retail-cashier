@@ -178,7 +178,7 @@ const BAGIAN: Bagian[] = [
       { p: "Buka menu Laporan, pilih kelompoknya (Data Penjualan, Data Pembelian, atau Data Inventori), lalu pilih laporan. Laba Rugi langsung ada di menu Laporan. Laporannya langsung tampil untuk hari ini, dengan rincian yang terakhir Anda pakai." },
       { p: "Di bawah tombol ada kotak Laporan, Rincian, Tanggal, dan Kasir. Ganti isinya, dan laporan langsung berubah tanpa perlu menutupnya. Pilih Rincian untuk mengganti cara penyajian, misalnya Detil, Harian, atau Bulanan untuk laporan Penjualan. Klik Filter untuk membatasi pelanggan, sales, cara bayar, atau barang." },
       { p: "Klik dua kali pada baris tanggal atau nota untuk melihat rinciannya. Klik Kembali (Alt+←) untuk ke laporan sebelumnya." },
-      { p: "Klik Cetak (Ctrl+P) untuk mencetak. Klik Pratinjau Cetak untuk melihat hasilnya dulu. Kertas yang dipakai adalah A4. Laporan stok lengkap dicetak mendatar. Kolom judul tabel diulang di setiap halaman, dan nomor halaman ada di bawah." },
+      { p: "Klik Cetak (Ctrl+P) untuk mencetak. Layar pindah ke kertas cetak dan tetap di sana; klik Tampilan Tabel untuk kembali ke tabel. Klik Pratinjau Cetak untuk melihat hasilnya dulu. Kertas yang dipakai adalah A4. Laporan stok lengkap dicetak mendatar. Kolom judul tabel diulang di setiap halaman, dan nomor halaman ada di bawah." },
       { p: "Kasir hanya bisa membuka laporan penjualan dan stok." },
     ],
   },

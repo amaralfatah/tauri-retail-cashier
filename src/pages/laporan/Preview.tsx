@@ -1,4 +1,4 @@
-import { CSSProperties, ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Row } from "../../api";
 import { qty, rp, tglID, today } from "../../format";
@@ -48,6 +48,17 @@ function infoRow(left: string, lv: ReactNode, right: string, rv: ReactNode, ncol
 }
 
 /* ---- Penjualan / pembelian / laba rugi per nota ---- */
+// Format kolom dari layout lama (RptTransJualDetil, RptTransBeliDetil, RptLabaRugiPerTrans):
+// tanggal nota "dd Mmm yyyy", jumlah barang "###,##0.00".
+const BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const tglNota = (iso: unknown) => {
+  const s = String(iso ?? "");
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  return m ? `${m[3]} ${BULAN_PENDEK[Number(m[2]) - 1] ?? m[2]} ${m[1]}` : s;
+};
+const jmlFmt = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const jmlNota = (v: unknown) => jmlFmt.format(Number(v) || 0);
+
 function perNota(rows: Row[], mode: "jual" | "beli" | "lr"): Built {
   const jual = mode !== "beli";
   const lr = mode === "lr";
@@ -61,15 +72,16 @@ function perNota(rows: Row[], mode: "jual" | "beli" | "lr"): Built {
     const h = ls[0];
     const split = lr ? 5 : 4;
     out.push({ cls: "spasi", cells: [c("", N)] });
-    out.push(infoRow(lr && h.kode === "RJ" ? "No. Retur" : "No. Transaksi", no, "Kasir", h.namakasir as string, N, split));
-    out.push(infoRow("Tanggal", tglID(h.tgltrans), jual ? "Pelanggan" : "Supplier", (jual ? h.namapelanggan : h.namapemasok) as string, N, split));
-    out.push(infoRow(jual ? "Sales" : "Catatan", jual ? (h.namasales as string) : (h.catatan as string), jual ? "Catatan" : "", jual ? (h.catatan as string) : "", N, split));
+    // Susunan seperti layout lama: kiri No. Transaksi, Tanggal, Kasir; kanan Sales (hanya penjualan), Pelanggan/Supplier, Catatan.
+    out.push(infoRow(lr && h.kode === "RJ" ? "No. Retur" : "No. Transaksi", no, jual ? "Sales" : "", h.namasales as string, N, split));
+    out.push(infoRow("Tanggal", tglNota(h.tgltrans), jual ? "Pelanggan" : "Supplier", (jual ? h.namapelanggan : h.namapemasok) as string, N, split));
+    out.push(infoRow("Kasir", h.namakasir as string, "Catatan", h.catatan as string, N, split));
     out.push({ cls: "head", cells: lr
       ? ["No", "Kode", "Nama Barang", "Jml", "Satuan", "Hrg.Beli", "Hrg.Jual", "Laba/Rugi"]
       : ["No", "Kode", "Nama Barang", "Jml", "Satuan", "Harga", "Subtotal"] });
     ls.forEach((r, i) => out.push({ cls: "row", cells: lr
-      ? [i + 1, r.kodebarang as string, r.namabarang as string, qty(r.jmljual), r.satuanjual as string, rp(r.hrgbelij), rp(r.hrgterjual), rp(r.keuntungansubtotal)]
-      : [i + 1, r.kodebarang as string, r.namabarang as string, qty(r.jmljual), r.satuanjual as string, rp(r.hrgterjual), rp(r.subtotal)] }));
+      ? [i + 1, r.kodebarang as string, r.namabarang as string, jmlNota(r.jmljual), r.satuanjual as string, rp(r.hrgbelij), rp(r.hrgterjual), rp(r.keuntungansubtotal)]
+      : [i + 1, r.kodebarang as string, r.namabarang as string, jmlNota(r.jmljual), r.satuanjual as string, rp(r.hrgterjual), rp(r.subtotal)] }));
     const total = sum(ls, (r) => n(r.subtotal));
     if (lr) {
       // Seperti aslinya: laba = jumlah laba tiap baris; retur bernilai negatif dan diskon nota tidak dikurangkan.
@@ -588,7 +600,12 @@ export function ringkasan(kind: Kind, rows: Row[]): Ringkasan | null {
  * Kertas laporan: kop toko, judul, periode, isi, dan nomor halaman. Isi dibagi ke halaman seukuran kertas
  * (A4, tegak atau mendatar sesuai laporan). Kop dan judul kolom diulang di tiap halaman.
  */
-export function Kertas(props: { kind: Kind; title: string; periode: string; setting: Row; built: Built; kosong: boolean; onUbahFilter?: () => void }) {
+/**
+ * `onSiap` dipanggil setelah halaman dibagi dan logo (kalau ada) sudah termuat dan ikut diukur.
+ * Cetak menunggu ini; tanpa itu, cetak langsung dari tampilan tabel bisa jalan sebelum logo muncul
+ * sehingga hasilnya berbeda dari Pratinjau Cetak.
+ */
+export function Kertas(props: { kind: Kind; title: string; periode: string; setting: Row; built: Built; kosong: boolean; onUbahFilter?: () => void; onSiap?: () => void }) {
   const { setting: s, built, kind } = props;
   const k = kertasLaporan(kind);
   const lebarIsi = k.lebar - 2 * k.margin;
@@ -613,6 +630,15 @@ export function Kertas(props: { kind: Kind; title: string; periode: string; sett
     const baru = bagiHalaman(built.rows, tinggi, Math.max(60, ruang));
     setHalaman((lama) => (JSON.stringify(lama) === JSON.stringify(baru) ? lama : baru));
   }, [built, props.kosong, props.title, props.periode, s, tinggiIsi, logoSrc, logoSiap]);
+
+  const adaLogo = getLocal("logo").trim() !== "";
+  const onSiap = useRef(props.onSiap);
+  onSiap.current = props.onSiap;
+  useEffect(() => {
+    if (!props.kosong && adaLogo && logoSiap === 0) return;
+    const r = requestAnimationFrame(() => onSiap.current?.());
+    return () => cancelAnimationFrame(r);
+  }, [halaman, logoSiap, adaLogo, props.kosong]);
 
   const kop = (ukurMode = false) => (
     <div className="lap-kop">

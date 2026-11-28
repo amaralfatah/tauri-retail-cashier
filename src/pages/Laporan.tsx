@@ -55,7 +55,8 @@ export function Laporan(props: { initial?: Tab }) {
   const [ctx, setCtx] = useState<StokCtx>({ kelompok: new Map(), kategori: new Map() });
   const [pratinjau, setPratinjau] = useState(false);
   const [cetakNanti, setCetakNanti] = useState(false);
-  const kembaliKeTabel = useRef(false);
+  const [kertasSiap, setKertasSiap] = useState(false);
+  const sedangCetak = useRef(false);
   const [dlgFilter, setDlgFilter] = useState(false);
   const [dlgText, setDlgText] = useState<string | null>(null);
   const permintaan = useRef(0);
@@ -157,23 +158,30 @@ export function Laporan(props: { initial?: Tab }) {
   const setFilter = (k: string, v: string) => setPos((p) => ({ ...p, filter: { ...p.filter, [k]: v } }));
   const muatUlang = () => setVersi((v) => v + 1);
 
-  // Cetak memakai kertas pratinjau; kalau Anda sedang di tampilan tabel, kertasnya dibuat dulu lalu dikembalikan.
+  // Cetak memakai kertas pratinjau: dari tampilan tabel, layar pindah ke Pratinjau Cetak dan tetap di sana.
+  // Jangan kembali ke tabel sesudahnya: api.cetak() selesai sebelum dialog cetak ditutup (macOS dan Windows),
+  // dan dialog mencetak apa yang tampil saat itu, jadi yang tercetak malah tabel layar.
+  // Dialog baru dibuka setelah kertasnya siap (halaman dibagi, logo termuat).
+  const gantiPratinjau = (v: boolean) => { setKertasSiap(false); setPratinjau(v); };
   const cetak = () => {
-    if (!built) return;
-    kembaliKeTabel.current = !pratinjau;
-    setPratinjau(true);
+    if (!built || sedangCetak.current) return;
+    if (!pratinjau) gantiPratinjau(true);
     setCetakNanti(true);
   };
   useEffect(() => {
+    if (!cetakNanti || !kertasSiap || sedangCetak.current) return;
+    sedangCetak.current = true;
+    cetakLaporan()
+      .catch((e) => setErr(errText(e)))
+      .finally(() => {
+        sedangCetak.current = false;
+        setCetakNanti(false);
+      });
+  }, [cetakNanti, kertasSiap]);
+  // Logo yang gagal dibaca tidak pernah memberi tanda siap; jangan menunggu selamanya.
+  useEffect(() => {
     if (!cetakNanti) return;
-    const t = window.setTimeout(() => {
-      cetakLaporan()
-        .catch((e) => setErr(errText(e)))
-        .finally(() => {
-          setCetakNanti(false);
-          if (kembaliKeTabel.current) setPratinjau(false);
-        });
-    }, 150);
+    const t = window.setTimeout(() => setKertasSiap(true), 3000);
     return () => window.clearTimeout(t);
   }, [cetakNanti]);
 
@@ -232,7 +240,7 @@ export function Laporan(props: { initial?: Tab }) {
   const items: ToolItem[] = [
     ...(riwayat.length ? [{ caption: "Kembali", kbd: "Alt+←", onClick: kembali }] : []),
     { caption: "Cetak", primary: true, kbd: "Ctrl+P", onClick: cetak, sepBefore: riwayat.length > 0 },
-    { caption: pratinjau ? "Tampilan Tabel" : "Pratinjau Cetak", onClick: () => setPratinjau((p) => !p) },
+    { caption: pratinjau ? "Tampilan Tabel" : "Pratinjau Cetak", onClick: () => gantiPratinjau(!pratinjau) },
     ...(tanpaFilter ? [] : [{ caption: "Filter", onClick: () => setDlgFilter(true), sepBefore: true }]),
     { caption: "Refresh", kbd: "F5", onClick: muatUlang, sepBefore: tanpaFilter },
     { caption: "Export", onClick: () => undefined, sepBefore: true, menu: MENU_EKSPOR.map(([k, t]) => ({ label: t, onClick: () => void ekspor(k) })) },
@@ -324,7 +332,7 @@ export function Laporan(props: { initial?: Tab }) {
           {err && <Alert>{err}</Alert>}
           {rows === null && !err && <div className="lap-layar-kosong">Memuat laporan…</div>}
           {ada && (pratinjau
-            ? <Kertas kind={def.kind} title={def.title} periode={periode} setting={setting} built={built} kosong={rows.length === 0} onUbahFilter={tanpaFilter ? undefined : () => setDlgFilter(true)} />
+            ? <Kertas kind={def.kind} title={def.title} periode={periode} setting={setting} built={built} kosong={rows.length === 0} onUbahFilter={tanpaFilter ? undefined : () => setDlgFilter(true)} onSiap={() => setKertasSiap(true)} />
             : (
               <div className="lap-layar-wrap">
                 <TabelLayar key={`${pos.menu}|${JSON.stringify(pos.filter)}|${versi}`} built={built} kosong={rows.length === 0} bolehBuka={(b) => boleh(b.menu)} onBuka={buka} />

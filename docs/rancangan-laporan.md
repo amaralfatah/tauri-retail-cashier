@@ -76,6 +76,19 @@ boleh dibuka pengguna itu.
 
 Esc menutup layar (dialog atau menu yang terbuka ditutup lebih dulu), F5 Muat Ulang, Ctrl+P Cetak, Alt+← Kembali.
 
+### Cetak
+
+Cetak selalu mencetak kertas A4 (`Kertas`), bukan tabel layar. Dari tampilan tabel, layar pindah ke Pratinjau Cetak
+dan tetap di sana. Dialog cetak baru dibuka setelah halaman dibagi dan logo termuat (`onSiap`, paling lama 3 detik).
+Layar tidak boleh kembali ke tabel sesudah `api.cetak()`: perintah itu selesai sebelum dialog cetak ditutup
+(macOS dan Windows), dan dialog mencetak apa yang tampil saat itu. Mencoba membuat kertas di luar layar juga
+menghasilkan halaman kosong di macOS (28-11-2026).
+
+Kertas laporan per nota (Penjualan/Pembelian Detil, Laba Rugi per Transaksi) mengikuti layout lama
+(`analisis/ui/laporan_cetak.json`): kepala nota kiri No. Transaksi, Tanggal, Kasir; kanan Sales, Pelanggan/Supplier,
+Catatan; tanggal nota "28 Nov 2026" dan Jml dua desimal. Laporan lain masih memakai tanggal dd/mm/yyyy dan Jml
+tanpa desimal paksa, padahal sebagian layout lamanya memakai format seperti di atas; belum diseragamkan.
+
 ### Hak akses
 
 `AppCtx` sekarang membawa `ditolak` (menu yang dimatikan di Hak Akses). Kotak Laporan dan Rincian hanya menampilkan
