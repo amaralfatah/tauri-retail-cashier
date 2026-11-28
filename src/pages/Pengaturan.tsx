@@ -22,17 +22,8 @@ import {
 
 export { Pengguna } from "./Pengguna";
 
-/**
- * Tab disusun menurut topik. `lokal` = semua isinya disimpan di komputer ini (`tokopro.*`), bukan di `tseting`.
- * Tab Toko juga berisi logo (per komputer); keterangannya ada di kolom logo itu sendiri.
- */
-const TABS: { judul: string; lokal?: boolean }[] = [
-  { judul: "Toko" },
-  { judul: "Penjualan" },
-  { judul: "Pembelian dan Kas" },
-  { judul: "Keamanan" },
-  { judul: "Komputer Ini", lokal: true },
-];
+/** Tab disusun menurut topik. Hanya isi tab Komputer Ini (dan logo) yang disimpan di komputer ini (`tokopro.*`), bukan di `tseting`. */
+const TABS = ["Toko", "Penjualan", "Pembelian dan Kas", "Keamanan", "Komputer Ini"];
 /** Kolom tseting yang berisi angka; sisanya teks atau 0/1. */
 const ANGKA = ["tempopiutang", "mintranspoin", "jmlpointrans"];
 
@@ -203,20 +194,19 @@ export function Pengaturan() {
         <div className="flex gap-1 border-b border-border" data-vb="xTab" role="tablist">
           {TABS.map((t, i) => (
             <button
-              key={t.judul}
+              key={t}
               type="button"
               role="tab"
               aria-selected={i === tab}
               data-slot="tab-trigger"
               onClick={() => setTab(i)}
-              className={`-mb-px flex items-center gap-1.5 rounded-t-md border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`-mb-px rounded-t-md border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                 i === tab
                   ? "border-border border-b-card bg-card text-primary"
                   : "border-transparent bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
-              {t.lokal && <MonitorIcon className="size-3.5" aria-hidden />}
-              {t.judul}
+              {t}
             </button>
           ))}
         </div>
