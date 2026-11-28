@@ -70,7 +70,7 @@ pub fn tentukan_jalur(jenis_port: &str, tujuan: &str, boleh_bawaan: bool) -> Res
         if boleh_bawaan && (port.is_empty() || port == "USB") {
             return Ok(Jalur::Spooler(None));
         }
-        return Err("Nama atau port printer belum diisi. Atur di menu Pengaturan, tab Peralatan.".into());
+        return Err("Nama printer belum diisi. Isi di Pengaturan Program, tab Komputer Ini.".into());
     }
 
     if adalah_port_perangkat(t) || port == "LPT" || port == "COM" {
@@ -164,7 +164,7 @@ fn kirim_ke_spooler(nama: Option<&str>, nama_dokumen: &str, data: &[u8]) -> Resu
     let target = match nama {
         Some(n) if !n.trim().is_empty() => n.trim().to_string(),
         _ => win::printer_bawaan().ok_or_else(|| {
-            "Printer bawaan Windows tidak ditemukan. Pilih nama printer di menu Pengaturan, tab Peralatan.".to_string()
+            "Printer bawaan Windows tidak ditemukan. Pilih nama printer di Pengaturan Program, tab Komputer Ini.".to_string()
         })?,
     };
     win::kirim_raw(&target, nama_dokumen, data)
@@ -394,7 +394,7 @@ mod win {
         let ok = unsafe { OpenPrinterW(w_nama.as_mut_ptr(), &mut handle, ptr::null_mut()) };
         if ok == 0 || handle.is_null() {
             return Err(format!(
-                "Printer \"{nama_printer}\" tidak ditemukan di Windows. Periksa nama printer di menu Pengaturan, tab Peralatan."
+                "Printer \"{nama_printer}\" tidak ditemukan di Windows. Periksa nama printer di Pengaturan Program, tab Komputer Ini."
             ));
         }
         let _tutup = PenutupPrinter(handle);

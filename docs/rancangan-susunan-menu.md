@@ -1,6 +1,7 @@
 # Rancangan susunan menu, pengaturan, dan riwayat stok
 
-Status: rancangan, belum dikerjakan (28-11-2026). Tiga tahap di bawah bisa dikerjakan terpisah, urut dari yang paling murah.
+Status: ketiga tahap sudah dikerjakan (29-11-2026). Catatan pengerjaan ada di akhir tiap tahap. Yang belum dikerjakan ada di
+"Di luar rancangan ini" dan "Pertanyaan untuk pemilik toko".
 
 ## Latar
 
@@ -155,6 +156,18 @@ Polanya sama dengan menu Laporan (`susunLaporan`, `src/vb/shell.ts`):
 Pengguna lama mencari Data Barang di Master Data. Nama pilihannya tetap sama, jadi cukup satu kalimat di catatan rilis
 dan di Panduan: "Data Barang sekarang ada di menu Barang, Data Pelanggan di Penjualan, Data Supplier di Pembelian."
 
+### Catatan pengerjaan Tahap 2 (28-11-2026)
+
+Sudah dikerjakan sesuai usulan, dengan tombol "Barang" dan Data Karyawan di Pengaturan (pertanyaan 1 dan 2 belum dijawab
+pemilik toko). Susunannya ada di satu tempat, `SUSUNAN_MENU` (`src/vb/shell.ts`):
+
+- Garis pemisah dihitung dari kelompok di `SUSUNAN_MENU` dan dari pilihan yang tampil (`pisahMenu`), jadi kelompok tetap terpisah
+  walau pilihan pertamanya dimatikan di Hak Akses. Garis lama (sebelum Retur, sebelum Pelunasan Hutang) tetap ada.
+- Tombol aktif di header dihitung dari susunan menu (`tombolAktif`), bukan daftar halaman yang ditulis tangan. Halaman `master`
+  dicocokkan dengan tab-nya. Memindah satu pilihan di `SUSUNAN_MENU` cukup; tombol aktif ikut sendiri.
+- Layar Hak Akses memakai susunan dan nama tombol yang sama dengan header. Yang disimpan tetap daun menu asli.
+- Judul kelompok Home memakai nama tombol (`captionTombol`).
+
 ## Tahap 3: Riwayat stok per barang
 
 ### Masalah
@@ -215,7 +228,18 @@ Hapus Transaksi di Alat Bantu sudah mengembalikan stok (`kembalikan_stok`), jadi
   dan jangan sembunyikan oleh filter tanggal, supaya Sisa tetap cocok.
 - **Filter tanggal.** Sisa di baris pertama yang tampil = stok awal + semua mutasi sebelum tanggal mulai. Jangan menghitung
   Sisa hanya dari baris yang tampil.
-- **Hapus Data di Alat Bantu** belum dicek: pastikan ia juga mengembalikan atau menghitung ulang stok.
+- **Hapus Data di Alat Bantu** menghitung ulang stok sesudah menghapus (`hitung_ulang_stok` saat `stok_berubah`), jadi tidak menimbulkan selisih.
+
+### Catatan pengerjaan Tahap 3 (28-11-2026)
+
+Sudah dikerjakan (`riwayat` di `src-tauri/src/inventori.rs`, `src/pages/RiwayatStok.tsx`). Yang berbeda dari usulan:
+
+- Mutasi sebelum tanggal mulai tampil sebagai satu baris "Sebelum (tanggal)", bukan disembunyikan, supaya bilah total tetap
+  seimbang: stok awal + masuk - keluar = Sisa di baris terakhir.
+- Baris SA memakai stok awal yang tersimpan sekarang sebagai titik mulai, seperti rumus stok akhir. Karena itu Sisa sebelum
+  baris SA terakhir bukan stok pada saat itu; baris "Stok awal" diberi keterangan "Angka stok awal saat ini".
+- Kalau tanggal akhir sebelum hari ini, bilah total menulis "Sisa per (tanggal)", bukan "Stok akhir".
+- **Belum dikerjakan:** Enter atau klik dua kali untuk membuka nota dari baris riwayat.
 
 ## Di luar rancangan ini, untuk dibicarakan
 

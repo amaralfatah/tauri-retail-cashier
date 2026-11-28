@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { InputTanggal } from "@/components/InputTanggal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
@@ -112,11 +113,11 @@ export function RiwayatStok(props: { kodebarang: string; onClose: () => void }) 
           <div className="flex flex-wrap items-end gap-2.5">
             <div className="flex flex-col gap-1">
               <Label htmlFor="rs-dari" className="text-xs font-medium text-foreground">Dari Tanggal</Label>
-              <Input id="rs-dari" type="date" value={dari} onChange={(e) => e.target.value && setDari(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
+              <InputTanggal id="rs-dari" value={dari} onChange={(e) => e.target.value && setDari(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="rs-sampai" className="text-xs font-medium text-foreground">Sampai Tanggal</Label>
-              <Input id="rs-sampai" type="date" value={sampai} onChange={(e) => e.target.value && setSampai(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
+              <InputTanggal id="rs-sampai" value={sampai} onChange={(e) => e.target.value && setSampai(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
             </div>
             <p className="pb-2 text-xs text-muted-foreground">
               Transaksi sebelum tanggal mulai digabung dalam satu baris, jadi Sisa tetap dihitung dari stok awal.
