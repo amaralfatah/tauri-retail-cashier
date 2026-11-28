@@ -107,8 +107,7 @@ Sudah dikerjakan. Yang berbeda dari usulan di atas, setelah dicek ke kode:
   "Kasir boleh mengisi diskon", sejajar dengan "Boleh menjual barang yang stoknya sudah habis". "Min. Transaksi Poin" dan
   "Jml. Poin Didapat" menjadi "Minimal transaksi poin" dan "Jumlah poin didapat".
 - Untuk Kasir, tab yang disimpan di database menampilkan "Hanya Manager yang bisa mengubah pengaturan di tab ini."
-- Panduan, pesan error (`auth.rs`, `peralatan.rs`), dan komentar kode sudah memakai nama tab dan label baru. Satu kalimat di bab Promo
-  masih menulis "Aktifkan Promo Penjualan" dengan huruf kapital, karena kalimat itu juga diubah Tahap 2 (menu Barang).
+- Panduan, pesan error (`auth.rs`, `peralatan.rs`), dan komentar kode sudah memakai nama tab dan label baru.
 
 ## Tahap 2: Menu header
 
