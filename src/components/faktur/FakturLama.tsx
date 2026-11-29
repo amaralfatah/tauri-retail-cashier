@@ -182,7 +182,7 @@ export function FakturLama({ trans, setting }: { trans: { header: Row; detail: R
   const bagian = (b: Bagian, key: string, nilai: (k: Kontrol) => unknown) =>
     b.tinggi > 0 ? (
       <tr key={key}><td style={{ padding: 0 }}>
-        <div style={{ position: "relative", width: pt(lay.lebarCetak), height: pt(b.tinggi), overflow: "hidden" }}>
+        <div style={{ position: "relative", width: pt(lay.lebarCetak), height: pt(b.tinggi) }}>
           {b.controls.map((k, i) => gambarKontrol(k, i, nilai))}
         </div>
       </td></tr>
