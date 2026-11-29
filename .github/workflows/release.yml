@@ -132,6 +132,7 @@ jobs:
             - Menu di bilah atas disusun menurut pekerjaan, dan Pengaturan Program menurut topik.
             - Laporan dalam satu layar dengan filter, ringkasan, dan rincian, lalu dicetak di kertas A4 seperti layout lama.
             - Kalender tanggal baru di semua layar.
+            - Garis putus-putus pada faktur tercetak utuh.
 
             ### Pasang manual
             Installer aplikasi desktop **KasirJet v__VERSION__** untuk Windows dan macOS.
