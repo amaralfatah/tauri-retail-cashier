@@ -718,7 +718,9 @@ pub fn get_transaksi(db: &Db, notrans: String) -> Res<Value> {
                 CASE WHEN COALESCE(t.kodepelanggan, 'Tunai') = 'Tunai' THEN 0 ELSE
                   (SELECT COALESCE(SUM(kekurangan), 0) FROM trkartupiutang WHERE status = 0 AND UPPER(kodepelanggan) = UPPER(t.kodepelanggan)) END
                   AS piutangpelanggan,
-                COALESCE(p.poin, 0) AS poinpelanggan
+                COALESCE(p.poin, 0) AS poinpelanggan,
+                -- Kolom pelanggan untuk faktur lama (Faktur.rpx): ALAMAT || ', ' || kota, provinsi, tlp1.
+                p.alamat || ', ' || p.kota AS almt, p.provinsi, p.tlp1
          FROM transaksi t
          LEFT JOIN mdpelanggan p ON p.kodepelanggan = t.kodepelanggan
          LEFT JOIN mdpemasok s ON s.kodepemasok = t.kodepemasok
@@ -731,7 +733,7 @@ pub fn get_transaksi(db: &Db, notrans: String) -> Res<Value> {
     // Data lama menyimpan SUBTOTAL = 0, jadi subtotal dihitung ulang dari jumlah x harga.
     let detail = rows(
         &conn,
-        "SELECT nourut, kodebarang, namabarang, satuanjual, jmljual, hrgterjual, disknilai, jml, stokasal,
+        "SELECT nourut, kodebarang, namabarang, satuanjual, jmljual, hrgjual, hrgterjual, disknilai, jml, stokasal,
                 (jmljual * hrgterjual - COALESCE(disknilai,0)) AS subtotal
          FROM transaksidetil WHERE notrans = ?1 ORDER BY nourut",
         params![notrans],

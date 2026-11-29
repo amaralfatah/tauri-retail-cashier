@@ -2,7 +2,7 @@
 //!
 //! Mendukung dua jalur pengiriman seperti Toko Pro lama:
 //! 1. **Windows Print Spooler (`winspool.drv`, mode RAW)** untuk printer USB maupun printer bersama (`\\PC\Printer`)
-//!    berdasarkan nama printer Windows (atau printer bawaan Windows bila nama kosong saat membuka laci).
+//!    berdasarkan nama printer Windows (atau printer bawaan Windows bila nama kosong, seperti Toko Pro lama).
 //! 2. **Port langsung (`LPT1`, `COM1`, dst.)** untuk printer paralel/serial atau laci yang terhubung ke port langsung.
 //!
 //! Semua perintah di modul ini masuk golongan `Lokal` karena perangkat terpasang di komputer yang sedang dipakai.
@@ -226,7 +226,8 @@ pub fn cetak_langsung(
     if isi.trim().is_empty() {
         return Err("Isi struk kosong, tidak ada yang dicetak.".into());
     }
-    let jalur = tentukan_jalur(&jenis_port, &tujuan, false)?;
+    // Nama kosong pada USB = printer bawaan Windows, seperti Toko Pro lama (Printer.DeviceName).
+    let jalur = tentukan_jalur(&jenis_port, &tujuan, true)?;
     let data = siapkan_struk_mentah(&isi, potong.unwrap_or(true));
     kirim_mentah(&jalur, "Struk KasirJet", &data)
 }

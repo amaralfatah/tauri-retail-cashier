@@ -3,10 +3,15 @@ import { api, Row } from "../api";
 import { localDate, sekarang, tglID } from "../format";
 import { fmtHrgStruk as rp, fmtQtyStruk as qty, kertasStruk, polaAngka } from "../pages/kasirSettings";
 import { getLocal, KODE_DRAWER_BAWAAN } from "../pages/localSettings";
+import { FakturLama, pakaiFaktur } from "./faktur/FakturLama";
 
-/** Struk 58/80 mm untuk dialog cetak sistem, isinya sama persis dengan teks struk. Hanya tampil saat dicetak (lihat CSS body[data-print="struk"]). */
+/**
+ * Struk untuk dialog cetak sistem. Hanya tampil saat dicetak (lihat CSS body[data-print="struk"]).
+ * Penjualan dicetak sebagai faktur lama bila `pakaiFaktur`; selain itu isinya sama persis dengan teks struk.
+ */
 export function Struk({ trans, setting, teks, cetakUlang }: { trans: { header: Row; detail: Row[] } | null; setting: Row | null; teks?: string; cetakUlang?: boolean }) {
   if (!trans) return null;
+  if (pakaiFaktur(trans)) return createPortal(<FakturLama trans={trans} setting={setting} />, document.body);
   const kertas = kertasStruk();
   return createPortal(
     <div className="struk" style={{ width: kertas.lebar, fontSize: kertas.fontPx }}>
@@ -29,24 +34,38 @@ async function cetakMode(mode: "struk" | "laporan") {
 
 /**
  * Apakah struk dikirim langsung ke printer kasir (ESC/POS / RAW) tanpa dialog cetak Windows.
- * Aktif bila Cara mencetak struk bukan Custom (jendela cetak Windows), ukuran kertas Mini Printer, dan Nama printer sudah diisi.
+ * Aktif bila Cara mencetak struk bukan Custom (jendela cetak Windows) dan ukuran kertas Mini Printer.
+ *
+ * Sama seperti Toko Pro lama (FrmTransJualBayar_cSimpan_Click → WritePrinter dengan dokumen "Print Software Toko"):
+ * sambungan USB mengirim teks mentah ke printer, jadi yang tercetak huruf bawaan printer. Nama printer kosong
+ * berarti printer bawaan Windows (aplikasi lama selalu memakai `Printer.DeviceName` untuk USB). Di luar Windows
+ * pengiriman mentah tidak tersedia, jadi nama kosong tetap memakai dialog cetak sistem.
  */
 export function pakaiCetakLangsung(): boolean {
   const jenis = getLocal("jnsPrinter");
   const kertas = getLocal("ukuranKertas");
   const port = getLocal("portPrinter").trim();
-  return jenis !== "Custom" && !/A4|A5/i.test(kertas) && port.length > 0;
+  if (jenis === "Custom" || /A4|A5/i.test(kertas)) return false;
+  return port.length > 0 || (getLocal("jnsPort") === "USB" && /Windows/.test(navigator.userAgent));
 }
 
-/**
- * Cetak struk. Bila printer struk Direct sudah diisi di Pengaturan dan kertasnya Mini Printer,
- * kirim langsung ke printer tanpa dialog cetak Windows; selain itu buka dialog cetak sistem.
- */
+/** Cetak struk: langsung ke printer bila `pakaiCetakLangsung()`, selain itu lewat dialog cetak sistem. */
 export async function cetakStruk(teks?: string) {
   if (teks && pakaiCetakLangsung()) {
     await api.cetakLangsung(getLocal("jnsPort"), getLocal("portPrinter").trim(), teks, true);
     return;
   }
+  await cetakMode("struk");
+}
+
+/**
+ * Cetak struk penjualan seperti Toko Pro lama: teks struk bila Cara mencetak struk "Direct" dengan kertas Mini Printer,
+ * selain itu faktur lama lewat dialog cetak. `<Struk trans=...>` untuk transaksi ini harus sudah tampil di halaman.
+ */
+export async function cetakPenjualan(trans: { header: Row; detail: Row[] }, teks: string) {
+  if (!pakaiFaktur(trans)) return cetakStruk(teks);
+  // Tunggu logo toko selesai dibaca (paling lama 2 detik) supaya ikut tercetak.
+  for (let i = 0; i < 40 && document.querySelector('.faktur-lama[data-siap="0"]'); i++) await new Promise((r) => setTimeout(r, 50));
   await cetakMode("struk");
 }
 

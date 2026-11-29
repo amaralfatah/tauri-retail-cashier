@@ -142,7 +142,9 @@ export function petakanPengaturanLama(kv: Record<string, string>, peran: PeranLa
   langsung("ukurankertas", "ukuranKertas");
   langsung("jnsprinter", "jnsPrinter");
   langsung("jnsportprinter", "jnsPort");
-  langsung("portprinter", "portPrinter");
+  // Toko Pro lama hanya memakai PortPrinter untuk LPT; sambungan USB selalu mencetak ke printer bawaan Windows.
+  // Jadi untuk USB nama printer dikosongkan, supaya struk tetap keluar di printer yang sama.
+  if (ada("portprinter")) h.portPrinter = teks("jnsportprinter").toUpperCase() === "USB" ? "" : teks("portprinter");
   centang("pakaidrawer", "drawer");
   langsung("kodedrawer", "kodeDrawer");
   langsung("portdrawer", "portDrawer");

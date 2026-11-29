@@ -1,0 +1,3098 @@
+{
+ "58": {
+  "file": "FakturMini2.rpx",
+  "lebarKertas": 5000,
+  "tinggiKertas": 6000,
+  "lebarCetak": 3735,
+  "sections": [
+   {
+    "jenis": "PageHeader",
+    "tinggi": 1710,
+    "controls": [
+     {
+      "jenis": "Label",
+      "nama": "LblNama",
+      "l": 0,
+      "t": 0,
+      "w": 2610,
+      "h": 240,
+      "teks": "Simple Mini Market",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)",
+       "text-align": "center",
+       "font-weight": "bold"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line29",
+      "x1": 0,
+      "y1": 1134,
+      "x2": 3685,
+      "y2": 1134,
+      "gaya": 2,
+      "tebal": 2
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblAlamat",
+      "l": 0,
+      "t": 240,
+      "w": 2610,
+      "h": 850,
+      "teks": "-",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Image",
+      "nama": "imgLogo",
+      "l": 2693,
+      "t": 0,
+      "w": 992,
+      "h": 992
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblHeader",
+      "l": 0,
+      "t": 1170,
+      "w": 3685,
+      "h": 425,
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line31",
+      "x1": 0,
+      "y1": 1701,
+      "x2": 3685,
+      "y2": 1701,
+      "gaya": 2,
+      "tebal": 2
+     }
+    ]
+   },
+   {
+    "jenis": "GroupHeader",
+    "tinggi": 750,
+    "controls": [
+     {
+      "jenis": "Field",
+      "nama": "Field19",
+      "l": 810,
+      "t": 0,
+      "w": 1170,
+      "h": 180,
+      "field": "notrans",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label13",
+      "l": 0,
+      "t": 0,
+      "w": 810,
+      "h": 180,
+      "teks": "No",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field20",
+      "l": 2340,
+      "t": 0,
+      "w": 990,
+      "h": 180,
+      "field": "tgltrans",
+      "format": "dd/mm/yyyy",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label33",
+      "l": 2070,
+      "t": 0,
+      "w": 270,
+      "h": 180,
+      "teks": "Tgl.",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field21",
+      "l": 810,
+      "t": 360,
+      "w": 1080,
+      "h": 180,
+      "field": "namakaryawan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label34",
+      "l": 0,
+      "t": 360,
+      "w": 810,
+      "h": 180,
+      "teks": "Kasir",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field22",
+      "l": 810,
+      "t": 180,
+      "w": 2520,
+      "h": 180,
+      "field": "namapelanggan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label35",
+      "l": 0,
+      "t": 180,
+      "w": 810,
+      "h": 180,
+      "teks": "Pelanggan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line30",
+      "x1": 0,
+      "y1": 567,
+      "x2": 3685,
+      "y2": 567,
+      "gaya": 2,
+      "tebal": 2
+     }
+    ]
+   },
+   {
+    "jenis": "GroupHeader",
+    "tinggi": 0,
+    "controls": []
+   },
+   {
+    "jenis": "Detail",
+    "tinggi": 390,
+    "controls": [
+     {
+      "jenis": "Field",
+      "nama": "Field1",
+      "l": 0,
+      "t": 0,
+      "w": 2520,
+      "h": 200,
+      "field": "namabarang",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "white-space": "nowrap"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field4",
+      "l": 0,
+      "t": 180,
+      "w": 630,
+      "h": 180,
+      "field": "jmljual",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field30",
+      "l": 630,
+      "t": 180,
+      "w": 360,
+      "h": 180,
+      "field": "satuanjual",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field31",
+      "l": 1170,
+      "t": 180,
+      "w": 990,
+      "h": 180,
+      "field": "hrgterjual",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field37",
+      "l": 2340,
+      "t": 180,
+      "w": 1170,
+      "h": 180,
+      "field": "subtotal",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label40",
+      "l": 990,
+      "t": 180,
+      "w": 180,
+      "h": 180,
+      "teks": "x",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label41",
+      "l": 2160,
+      "t": 180,
+      "w": 180,
+      "h": 180,
+      "teks": ":",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     }
+    ]
+   },
+   {
+    "jenis": "GroupFooter",
+    "tinggi": 0,
+    "controls": [
+     {
+      "jenis": "Line",
+      "nama": "Line23",
+      "x1": 11126,
+      "y1": -10,
+      "x2": 11126,
+      "y2": 354,
+      "gaya": 1,
+      "tebal": 1
+     }
+    ]
+   },
+   {
+    "jenis": "GroupFooter",
+    "tinggi": 2505,
+    "controls": [
+     {
+      "jenis": "Field",
+      "nama": "Field16",
+      "l": 2160,
+      "t": 270,
+      "w": 1350,
+      "h": 180,
+      "field": "jmltrans",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label21",
+      "l": 990,
+      "t": 270,
+      "w": 1080,
+      "h": 180,
+      "teks": "Jml. Jual",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field34",
+      "l": 2160,
+      "t": 450,
+      "w": 270,
+      "h": 180,
+      "field": "diskonpersen",
+      "format": "###,##0.0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label23",
+      "l": 990,
+      "t": 450,
+      "w": 1080,
+      "h": 180,
+      "teks": "Diskon",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field35",
+      "l": 2160,
+      "t": 630,
+      "w": 1350,
+      "h": 180,
+      "field": "biaya",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label24",
+      "l": 990,
+      "t": 630,
+      "w": 1080,
+      "h": 180,
+      "teks": "Biaya Lain",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fTotal",
+      "l": 2160,
+      "t": 870,
+      "w": 1350,
+      "h": 180,
+      "field": "totaltrans",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label26",
+      "l": 990,
+      "t": 870,
+      "w": 1080,
+      "h": 180,
+      "teks": "Total Transaksi",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field23",
+      "l": 2700,
+      "t": 450,
+      "w": 810,
+      "h": 180,
+      "field": "diskonnilai",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label27",
+      "l": 2430,
+      "t": 450,
+      "w": 270,
+      "h": 180,
+      "teks": "%",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field24",
+      "l": 2160,
+      "t": 1100,
+      "w": 1350,
+      "h": 180,
+      "field": "jmlbayar",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label30",
+      "l": 990,
+      "t": 1100,
+      "w": 1080,
+      "h": 180,
+      "teks": "Jml. Bayar",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field25",
+      "l": 2160,
+      "t": 1280,
+      "w": 1350,
+      "h": 180,
+      "field": "sisa",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label31",
+      "l": 990,
+      "t": 1280,
+      "w": 1080,
+      "h": 180,
+      "teks": "Sisa/Piutang",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line2",
+      "x1": 0,
+      "y1": 142,
+      "x2": 3685,
+      "y2": 142,
+      "gaya": 2,
+      "tebal": 2
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line9",
+      "x1": 990,
+      "y1": 830,
+      "x2": 3510,
+      "y2": 830,
+      "gaya": 2,
+      "tebal": 2
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line10",
+      "x1": 990,
+      "y1": 1050,
+      "x2": 3510,
+      "y2": 1050,
+      "gaya": 2,
+      "tebal": 2
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line11",
+      "x1": 0,
+      "y1": 1559,
+      "x2": 3685,
+      "y2": 1559,
+      "gaya": 2,
+      "tebal": 2
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblKet",
+      "l": 0,
+      "t": 1559,
+      "w": 3685,
+      "h": 709,
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line32",
+      "x1": 0,
+      "y1": 2409,
+      "x2": 3685,
+      "y2": 2409,
+      "gaya": 2,
+      "tebal": 2
+     }
+    ]
+   },
+   {
+    "jenis": "PageFooter",
+    "tinggi": 0,
+    "controls": []
+   }
+  ]
+ },
+ "80": {
+  "file": "FakturMini1.rpx",
+  "lebarKertas": 5000,
+  "tinggiKertas": 6000,
+  "lebarCetak": 3735,
+  "sections": [
+   {
+    "jenis": "PageHeader",
+    "tinggi": 1710,
+    "controls": [
+     {
+      "jenis": "Label",
+      "nama": "LblNama",
+      "l": 0,
+      "t": 0,
+      "w": 2610,
+      "h": 240,
+      "teks": "Simple Mini Market",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)",
+       "text-align": "center",
+       "font-weight": "bold"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line29",
+      "x1": 0,
+      "y1": 1134,
+      "x2": 3685,
+      "y2": 1134,
+      "gaya": 2,
+      "tebal": 2
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblAlamat",
+      "l": 0,
+      "t": 240,
+      "w": 2610,
+      "h": 850,
+      "teks": "-",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Image",
+      "nama": "imgLogo",
+      "l": 2693,
+      "t": 0,
+      "w": 992,
+      "h": 992
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblHeader",
+      "l": 0,
+      "t": 1170,
+      "w": 3685,
+      "h": 425,
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line31",
+      "x1": 0,
+      "y1": 1701,
+      "x2": 3685,
+      "y2": 1701,
+      "gaya": 2,
+      "tebal": 2
+     }
+    ]
+   },
+   {
+    "jenis": "GroupHeader",
+    "tinggi": 750,
+    "controls": [
+     {
+      "jenis": "Field",
+      "nama": "Field19",
+      "l": 810,
+      "t": 0,
+      "w": 1170,
+      "h": 180,
+      "field": "notrans",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label13",
+      "l": 0,
+      "t": 0,
+      "w": 810,
+      "h": 180,
+      "teks": "No",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field20",
+      "l": 2340,
+      "t": 0,
+      "w": 990,
+      "h": 180,
+      "field": "tgltrans",
+      "format": "dd/mm/yyyy",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label33",
+      "l": 2070,
+      "t": 0,
+      "w": 270,
+      "h": 180,
+      "teks": "Tgl.",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field21",
+      "l": 810,
+      "t": 360,
+      "w": 1080,
+      "h": 180,
+      "field": "namakaryawan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label34",
+      "l": 0,
+      "t": 360,
+      "w": 810,
+      "h": 180,
+      "teks": "Kasir",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field22",
+      "l": 810,
+      "t": 180,
+      "w": 2520,
+      "h": 180,
+      "field": "namapelanggan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label35",
+      "l": 0,
+      "t": 180,
+      "w": 810,
+      "h": 180,
+      "teks": "Pelanggan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line30",
+      "x1": 0,
+      "y1": 567,
+      "x2": 3685,
+      "y2": 567,
+      "gaya": 2,
+      "tebal": 2
+     }
+    ]
+   },
+   {
+    "jenis": "GroupHeader",
+    "tinggi": 0,
+    "controls": []
+   },
+   {
+    "jenis": "Detail",
+    "tinggi": 390,
+    "controls": [
+     {
+      "jenis": "Field",
+      "nama": "Field1",
+      "l": 0,
+      "t": 0,
+      "w": 2520,
+      "h": 200,
+      "field": "namabarang",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "white-space": "nowrap"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field4",
+      "l": 0,
+      "t": 180,
+      "w": 630,
+      "h": 180,
+      "field": "jmljual",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field30",
+      "l": 630,
+      "t": 180,
+      "w": 360,
+      "h": 180,
+      "field": "satuanjual",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field31",
+      "l": 1170,
+      "t": 180,
+      "w": 990,
+      "h": 180,
+      "field": "hrgterjual",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field37",
+      "l": 2340,
+      "t": 180,
+      "w": 1170,
+      "h": 180,
+      "field": "subtotal",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label40",
+      "l": 990,
+      "t": 180,
+      "w": 180,
+      "h": 180,
+      "teks": "x",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label41",
+      "l": 2160,
+      "t": 180,
+      "w": 180,
+      "h": 180,
+      "teks": ":",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)"
+      }
+     }
+    ]
+   },
+   {
+    "jenis": "GroupFooter",
+    "tinggi": 0,
+    "controls": [
+     {
+      "jenis": "Line",
+      "nama": "Line23",
+      "x1": 11126,
+      "y1": -10,
+      "x2": 11126,
+      "y2": 354,
+      "gaya": 1,
+      "tebal": 1
+     }
+    ]
+   },
+   {
+    "jenis": "GroupFooter",
+    "tinggi": 2505,
+    "controls": [
+     {
+      "jenis": "Field",
+      "nama": "Field16",
+      "l": 2160,
+      "t": 270,
+      "w": 1350,
+      "h": 180,
+      "field": "jmltrans",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label21",
+      "l": 990,
+      "t": 270,
+      "w": 1080,
+      "h": 180,
+      "teks": "Jml. Jual",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field34",
+      "l": 2160,
+      "t": 450,
+      "w": 270,
+      "h": 180,
+      "field": "diskonpersen",
+      "format": "###,##0.0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label23",
+      "l": 990,
+      "t": 450,
+      "w": 1080,
+      "h": 180,
+      "teks": "Diskon",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field35",
+      "l": 2160,
+      "t": 630,
+      "w": 1350,
+      "h": 180,
+      "field": "biaya",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label24",
+      "l": 990,
+      "t": 630,
+      "w": 1080,
+      "h": 180,
+      "teks": "Biaya Lain",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fTotal",
+      "l": 2160,
+      "t": 870,
+      "w": 1350,
+      "h": 180,
+      "field": "totaltrans",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label26",
+      "l": 990,
+      "t": 870,
+      "w": 1080,
+      "h": 180,
+      "teks": "Total Transaksi",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field23",
+      "l": 2700,
+      "t": 450,
+      "w": 810,
+      "h": 180,
+      "field": "diskonnilai",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label27",
+      "l": 2430,
+      "t": 450,
+      "w": 270,
+      "h": 180,
+      "teks": "%",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field24",
+      "l": 2160,
+      "t": 1100,
+      "w": 1350,
+      "h": 180,
+      "field": "jmlbayar",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label30",
+      "l": 990,
+      "t": 1100,
+      "w": 1080,
+      "h": 180,
+      "teks": "Jml. Bayar",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field25",
+      "l": 2160,
+      "t": 1280,
+      "w": 1350,
+      "h": 180,
+      "field": "sisa",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label31",
+      "l": 990,
+      "t": 1280,
+      "w": 1080,
+      "h": 180,
+      "teks": "Sisa/Piutang",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line2",
+      "x1": 0,
+      "y1": 142,
+      "x2": 3685,
+      "y2": 142,
+      "gaya": 2,
+      "tebal": 2
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line9",
+      "x1": 990,
+      "y1": 830,
+      "x2": 3510,
+      "y2": 830,
+      "gaya": 2,
+      "tebal": 2
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line10",
+      "x1": 990,
+      "y1": 1050,
+      "x2": 3510,
+      "y2": 1050,
+      "gaya": 2,
+      "tebal": 2
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line11",
+      "x1": 0,
+      "y1": 1559,
+      "x2": 3685,
+      "y2": 1559,
+      "gaya": 2,
+      "tebal": 2
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblKet",
+      "l": 0,
+      "t": 1559,
+      "w": 3685,
+      "h": 709,
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "7pt",
+       "color": "rgb(0,0,0)",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line32",
+      "x1": 0,
+      "y1": 2409,
+      "x2": 3685,
+      "y2": 2409,
+      "gaya": 2,
+      "tebal": 2
+     }
+    ]
+   },
+   {
+    "jenis": "PageFooter",
+    "tinggi": 0,
+    "controls": []
+   }
+  ]
+ },
+ "A4": {
+  "file": "Faktur.rpx",
+  "lebarKertas": 11904,
+  "tinggiKertas": 16833,
+  "lebarCetak": 10935,
+  "sections": [
+   {
+    "jenis": "PageHeader",
+    "tinggi": 1680,
+    "controls": [
+     {
+      "jenis": "Label",
+      "nama": "lblInfo",
+      "l": 8617,
+      "t": 397,
+      "w": 2211,
+      "h": 397,
+      "teks": "Faktur Penjualan",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-weight": "bold",
+       "font-size": "10pt",
+       "color": "rgb(0,0,0)",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblTgl",
+      "l": 7257,
+      "t": 794,
+      "w": 3571,
+      "h": 283,
+      "teks": "Label6",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "7pt",
+       "color": "rgb(64,64,64)",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "LblNama",
+      "l": 1890,
+      "t": 0,
+      "w": 4770,
+      "h": 450,
+      "teks": "Simple Mini Market",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "14.5pt",
+       "font-weight": "bold",
+       "color": "rgb(250,156,63)"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line29",
+      "x1": 0,
+      "y1": 1077,
+      "x2": 10942,
+      "y2": 1077,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblAlamat",
+      "l": 1890,
+      "t": 360,
+      "w": 5310,
+      "h": 720,
+      "teks": "-",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Image",
+      "nama": "imgLogo",
+      "l": 0,
+      "t": 0,
+      "w": 1800,
+      "h": 1080
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblHeader",
+      "l": 0,
+      "t": 1170,
+      "w": 10890,
+      "h": 540,
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     }
+    ]
+   },
+   {
+    "jenis": "GroupHeader",
+    "tinggi": 1755,
+    "controls": [
+     {
+      "jenis": "Shape",
+      "nama": "Shape3",
+      "l": 9241,
+      "t": 1361,
+      "w": 1644,
+      "h": 340
+     },
+     {
+      "jenis": "Shape",
+      "nama": "Shape2",
+      "l": 5102,
+      "t": 1361,
+      "w": 4139,
+      "h": 340
+     },
+     {
+      "jenis": "Shape",
+      "nama": "Shape1",
+      "l": 0,
+      "t": 1361,
+      "w": 5102,
+      "h": 340
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field19",
+      "l": 7438,
+      "t": 0,
+      "w": 3492,
+      "h": 272,
+      "field": "notrans",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "font-weight": "bold",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label1",
+      "l": 567,
+      "t": 1417,
+      "w": 1587,
+      "h": 227,
+      "teks": "Kode",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "10pt"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label8",
+      "l": 0,
+      "t": 1417,
+      "w": 397,
+      "h": 227,
+      "teks": "No.",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "10pt",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label9",
+      "l": 2154,
+      "t": 1417,
+      "w": 2778,
+      "h": 227,
+      "teks": "Nama",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "10pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label11",
+      "l": 5329,
+      "t": 1417,
+      "w": 851,
+      "h": 227,
+      "teks": "Jumlah",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label13",
+      "l": 5964,
+      "t": 0,
+      "w": 1497,
+      "h": 272,
+      "teks": "No. Transaksi",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field20",
+      "l": 7438,
+      "t": 272,
+      "w": 3492,
+      "h": 272,
+      "field": "tgltrans",
+      "format": "dd Mmm Yyyy",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "font-weight": "bold",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label33",
+      "l": 5964,
+      "t": 272,
+      "w": 1497,
+      "h": 272,
+      "teks": "Tanggal",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field21",
+      "l": 7438,
+      "t": 544,
+      "w": 3492,
+      "h": 272,
+      "field": "namakaryawan",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "font-weight": "bold",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label34",
+      "l": 5964,
+      "t": 544,
+      "w": 1497,
+      "h": 272,
+      "teks": "Kasir",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field22",
+      "l": 0,
+      "t": 272,
+      "w": 5034,
+      "h": 363,
+      "field": "namapelanggan",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "12pt",
+       "font-weight": "bold",
+       "color": "rgb(0,192,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label35",
+      "l": 0,
+      "t": 0,
+      "w": 1497,
+      "h": 272,
+      "teks": "Kepada",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label36",
+      "l": 7417,
+      "t": 1417,
+      "w": 1276,
+      "h": 237,
+      "teks": "Hrg. Jual",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label38",
+      "l": 9298,
+      "t": 1417,
+      "w": 1530,
+      "h": 227,
+      "teks": "Subtotal",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "center",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field27",
+      "l": 0,
+      "t": 675,
+      "w": 5040,
+      "h": 270,
+      "field": "almt",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line8",
+      "x1": 0,
+      "y1": 635,
+      "x2": 4989,
+      "y2": 635,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field28",
+      "l": 0,
+      "t": 907,
+      "w": 2551,
+      "h": 284,
+      "field": "provinsi",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field29",
+      "l": 2670,
+      "t": 900,
+      "w": 2370,
+      "h": 285,
+      "field": "tlp1",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line12",
+      "x1": 0,
+      "y1": 1701,
+      "x2": 10885,
+      "y2": 1701,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field38",
+      "l": 7440,
+      "t": 810,
+      "w": 3510,
+      "h": 270,
+      "field": "namasales",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "font-weight": "bold",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label39",
+      "l": 5970,
+      "t": 810,
+      "w": 1515,
+      "h": 270,
+      "teks": "Sales",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt"
+      }
+     }
+    ]
+   },
+   {
+    "jenis": "GroupHeader",
+    "tinggi": 0,
+    "controls": []
+   },
+   {
+    "jenis": "Detail",
+    "tinggi": 285,
+    "controls": [
+     {
+      "jenis": "Field",
+      "nama": "fKodeBrg",
+      "l": 567,
+      "t": 0,
+      "w": 1587,
+      "h": 283,
+      "field": "kodebarang",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "nomor",
+      "l": 0,
+      "t": 0,
+      "w": 397,
+      "h": 283,
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field1",
+      "l": 2154,
+      "t": 0,
+      "w": 2835,
+      "h": 283,
+      "field": "namabarang",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "white-space": "nowrap"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field4",
+      "l": 5102,
+      "t": 0,
+      "w": 851,
+      "h": 283,
+      "field": "jmljual",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field30",
+      "l": 6009,
+      "t": 0,
+      "w": 794,
+      "h": 283,
+      "field": "satuanjual",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field31",
+      "l": 6898,
+      "t": 0,
+      "w": 1842,
+      "h": 283,
+      "field": "hrgterjual",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fKode",
+      "l": 567,
+      "t": 0,
+      "w": 1587,
+      "h": 283,
+      "field": "barcode",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field37",
+      "l": 9354,
+      "t": 0,
+      "w": 1474,
+      "h": 283,
+      "field": "subtotal",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     }
+    ]
+   },
+   {
+    "jenis": "GroupFooter",
+    "tinggi": 0,
+    "controls": [
+     {
+      "jenis": "Line",
+      "nama": "Line23",
+      "x1": 11126,
+      "y1": -10,
+      "x2": 11126,
+      "y2": 354,
+      "gaya": 1,
+      "tebal": 1
+     }
+    ]
+   },
+   {
+    "jenis": "GroupFooter",
+    "tinggi": 3750,
+    "controls": [
+     {
+      "jenis": "Field",
+      "nama": "Field16",
+      "l": 8572,
+      "t": 181,
+      "w": 2336,
+      "h": 273,
+      "field": "jmltrans",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "right",
+       "font-weight": "bold"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label21",
+      "l": 7143,
+      "t": 170,
+      "w": 1418,
+      "h": 284,
+      "teks": "Jml. Jual",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field34",
+      "l": 8572,
+      "t": 454,
+      "w": 680,
+      "h": 272,
+      "field": "diskonpersen",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "right",
+       "font-weight": "bold"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label23",
+      "l": 7143,
+      "t": 454,
+      "w": 1418,
+      "h": 283,
+      "teks": "Diskon",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field35",
+      "l": 8565,
+      "t": 705,
+      "w": 2340,
+      "h": 285,
+      "field": "biaya",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "right",
+       "font-weight": "bold"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label24",
+      "l": 7140,
+      "t": 705,
+      "w": 1425,
+      "h": 285,
+      "teks": "Biaya Lain",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fTotal",
+      "l": 8551,
+      "t": 992,
+      "w": 2362,
+      "h": 284,
+      "field": "totaltrans",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "right",
+       "font-weight": "bold"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label26",
+      "l": 7134,
+      "t": 992,
+      "w": 1417,
+      "h": 284,
+      "teks": "Total Transaksi",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field23",
+      "l": 9638,
+      "t": 454,
+      "w": 1270,
+      "h": 272,
+      "field": "diskonnilai",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "right",
+       "font-weight": "bold"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label27",
+      "l": 9230,
+      "t": 454,
+      "w": 294,
+      "h": 272,
+      "teks": "%",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "font-weight": "bold",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label28",
+      "l": 0,
+      "t": 1383,
+      "w": 1497,
+      "h": 272,
+      "teks": "Petugas",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label29",
+      "l": 3606,
+      "t": 1383,
+      "w": 1496,
+      "h": 272,
+      "teks": "Penerima",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblNilai",
+      "l": 0,
+      "t": 283,
+      "w": 4649,
+      "h": 851,
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "font-weight": "bold",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field24",
+      "l": 8551,
+      "t": 1276,
+      "w": 2362,
+      "h": 283,
+      "field": "jmlbayar",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "right",
+       "font-weight": "bold"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label30",
+      "l": 7134,
+      "t": 1276,
+      "w": 1417,
+      "h": 283,
+      "teks": "Jml. Bayar",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fSisa",
+      "l": 8551,
+      "t": 1559,
+      "w": 2362,
+      "h": 284,
+      "field": "sisa",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "right",
+       "font-weight": "bold"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label31",
+      "l": 7134,
+      "t": 1559,
+      "w": 1417,
+      "h": 284,
+      "teks": "Sisa/Piutang",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fPetugas",
+      "l": 0,
+      "t": 2200,
+      "w": 2925,
+      "h": 272,
+      "field": "namakaryawan",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "font-weight": "bold",
+       "color": "rgb(0,0,0)",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fPenerima",
+      "l": 3606,
+      "t": 2200,
+      "w": 2948,
+      "h": 272,
+      "field": "namapelanggan",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "font-weight": "bold",
+       "color": "rgb(0,0,0)",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line2",
+      "x1": 0,
+      "y1": 113,
+      "x2": 10930,
+      "y2": 113,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line9",
+      "x1": 7134,
+      "y1": 992,
+      "x2": 10961,
+      "y2": 992,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line10",
+      "x1": 7134,
+      "y1": 1276,
+      "x2": 10961,
+      "y2": 1276,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line11",
+      "x1": 0,
+      "y1": 2948,
+      "x2": 10942,
+      "y2": 2948,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblKet",
+      "l": 0,
+      "t": 3005,
+      "w": 10885,
+      "h": 737,
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fJthTempo",
+      "l": 8550,
+      "t": 1850,
+      "w": 2340,
+      "h": 270,
+      "field": "tgljthtempo",
+      "format": "d mmmm yyyy",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "left",
+       "font-weight": "bold"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "lJthTempo",
+      "l": 7140,
+      "t": 1845,
+      "w": 1440,
+      "h": 270,
+      "teks": "Jatuh Tempo",
+      "style": {
+       "font-family": "MS Reference Sans Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     }
+    ]
+   },
+   {
+    "jenis": "PageFooter",
+    "tinggi": 270,
+    "controls": []
+   }
+  ]
+ },
+ "A5": {
+  "file": "Faktur2.rpx",
+  "lebarKertas": 11904,
+  "tinggiKertas": 8418,
+  "lebarCetak": 10890,
+  "sections": [
+   {
+    "jenis": "PageHeader",
+    "tinggi": 1140,
+    "controls": [
+     {
+      "jenis": "Label",
+      "nama": "lblInfo",
+      "l": 8730,
+      "t": 0,
+      "w": 2070,
+      "h": 270,
+      "teks": "Faktur Penjualan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-weight": "bold",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblTgl",
+      "l": 8370,
+      "t": 270,
+      "w": 2430,
+      "h": 180,
+      "teks": "Label6",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(64,64,64)",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "LblNama",
+      "l": 1890,
+      "t": 0,
+      "w": 4950,
+      "h": 360,
+      "teks": "Simple Mini Market",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "13.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line29",
+      "x1": 0,
+      "y1": 1080,
+      "x2": 10800,
+      "y2": 1080,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblAlamat",
+      "l": 1890,
+      "t": 360,
+      "w": 5310,
+      "h": 720,
+      "teks": "-",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Image",
+      "nama": "imgLogo",
+      "l": 0,
+      "t": 0,
+      "w": 1800,
+      "h": 1080
+     }
+    ]
+   },
+   {
+    "jenis": "GroupHeader",
+    "tinggi": 1395,
+    "controls": [
+     {
+      "jenis": "Field",
+      "nama": "Field19",
+      "l": 7470,
+      "t": 0,
+      "w": 3330,
+      "h": 270,
+      "field": "notrans",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label1",
+      "l": 540,
+      "t": 1140,
+      "w": 1620,
+      "h": 200,
+      "teks": "Kode",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label8",
+      "l": 0,
+      "t": 1140,
+      "w": 360,
+      "h": 200,
+      "teks": "No.",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label9",
+      "l": 2160,
+      "t": 1140,
+      "w": 2790,
+      "h": 200,
+      "teks": "Nama",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label11",
+      "l": 5310,
+      "t": 1140,
+      "w": 900,
+      "h": 200,
+      "teks": "Jumlah",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label13",
+      "l": 5964,
+      "t": 0,
+      "w": 1497,
+      "h": 272,
+      "teks": "No. Transaksi",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field20",
+      "l": 7470,
+      "t": 270,
+      "w": 3330,
+      "h": 270,
+      "field": "tgltrans",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label33",
+      "l": 5964,
+      "t": 272,
+      "w": 1497,
+      "h": 272,
+      "teks": "Tanggal",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field21",
+      "l": 7470,
+      "t": 540,
+      "w": 3330,
+      "h": 270,
+      "field": "namakaryawan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label34",
+      "l": 5964,
+      "t": 544,
+      "w": 1497,
+      "h": 272,
+      "teks": "Karyawan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field22",
+      "l": 810,
+      "t": 0,
+      "w": 5040,
+      "h": 270,
+      "field": "namapelanggan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "font-weight": "bold",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label35",
+      "l": 0,
+      "t": 0,
+      "w": 630,
+      "h": 270,
+      "teks": "Kepada",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label36",
+      "l": 7200,
+      "t": 1140,
+      "w": 990,
+      "h": 195,
+      "teks": "Hrg. Jual",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label37",
+      "l": 8370,
+      "t": 1140,
+      "w": 810,
+      "h": 200,
+      "teks": "Disk(%)",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "center"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label38",
+      "l": 9540,
+      "t": 1140,
+      "w": 1260,
+      "h": 195,
+      "teks": "Subtotal",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "center",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field27",
+      "l": 0,
+      "t": 360,
+      "w": 5040,
+      "h": 270,
+      "field": "almt",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line8",
+      "x1": 0,
+      "y1": 270,
+      "x2": 4950,
+      "y2": 270,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field28",
+      "l": 0,
+      "t": 610,
+      "w": 2520,
+      "h": 270,
+      "field": "provinsi",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field29",
+      "l": 2700,
+      "t": 610,
+      "w": 2340,
+      "h": 270,
+      "field": "telp1",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line12",
+      "x1": 0,
+      "y1": 1350,
+      "x2": 10800,
+      "y2": 1350,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line30",
+      "x1": 0,
+      "y1": 1080,
+      "x2": 10800,
+      "y2": 1080,
+      "gaya": 1,
+      "tebal": 1
+     }
+    ]
+   },
+   {
+    "jenis": "GroupHeader",
+    "tinggi": 0,
+    "controls": []
+   },
+   {
+    "jenis": "Detail",
+    "tinggi": 195,
+    "controls": [
+     {
+      "jenis": "Field",
+      "nama": "fKodeBrg",
+      "l": 567,
+      "t": 0,
+      "w": 1587,
+      "h": 220,
+      "field": "kodebarang",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "nomor",
+      "l": 0,
+      "t": 0,
+      "w": 397,
+      "h": 220,
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field1",
+      "l": 2154,
+      "t": 0,
+      "w": 2835,
+      "h": 220,
+      "field": "namabarang",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "white-space": "nowrap"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field4",
+      "l": 5102,
+      "t": 0,
+      "w": 851,
+      "h": 220,
+      "field": "jmljual",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field30",
+      "l": 6009,
+      "t": 0,
+      "w": 794,
+      "h": 220,
+      "field": "satuanjual",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field31",
+      "l": 6917,
+      "t": 0,
+      "w": 1303,
+      "h": 220,
+      "field": "hrgjual",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field33",
+      "l": 8334,
+      "t": 0,
+      "w": 794,
+      "h": 220,
+      "field": "disknilai",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fKode",
+      "l": 567,
+      "t": 0,
+      "w": 1587,
+      "h": 220,
+      "field": "barcode",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field37",
+      "l": 9360,
+      "t": 0,
+      "w": 1350,
+      "h": 180,
+      "field": "subtotal",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     }
+    ]
+   },
+   {
+    "jenis": "GroupFooter",
+    "tinggi": 0,
+    "controls": [
+     {
+      "jenis": "Line",
+      "nama": "Line23",
+      "x1": 11126,
+      "y1": -10,
+      "x2": 11126,
+      "y2": 354,
+      "gaya": 1,
+      "tebal": 1
+     }
+    ]
+   },
+   {
+    "jenis": "GroupFooter",
+    "tinggi": 2910,
+    "controls": [
+     {
+      "jenis": "Field",
+      "nama": "Field16",
+      "l": 8550,
+      "t": 90,
+      "w": 2250,
+      "h": 270,
+      "field": "jmltrans",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label21",
+      "l": 7110,
+      "t": 90,
+      "w": 1440,
+      "h": 270,
+      "teks": "Jml. Jual",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field34",
+      "l": 8550,
+      "t": 360,
+      "w": 720,
+      "h": 270,
+      "field": "diskonpersen",
+      "format": "###,##0.00",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label23",
+      "l": 7110,
+      "t": 360,
+      "w": 1440,
+      "h": 270,
+      "teks": "Diskon",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field35",
+      "l": 8550,
+      "t": 630,
+      "w": 2250,
+      "h": 270,
+      "field": "biaya",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label24",
+      "l": 7110,
+      "t": 630,
+      "w": 1440,
+      "h": 270,
+      "teks": "Biaya Lain",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fTotal",
+      "l": 8550,
+      "t": 900,
+      "w": 2250,
+      "h": 270,
+      "field": "totaltrans",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label26",
+      "l": 7110,
+      "t": 900,
+      "w": 1440,
+      "h": 270,
+      "teks": "Total Transaksi",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field23",
+      "l": 9630,
+      "t": 360,
+      "w": 1170,
+      "h": 270,
+      "field": "diskonnilai",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label27",
+      "l": 9270,
+      "t": 360,
+      "w": 270,
+      "h": 270,
+      "teks": "%",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label28",
+      "l": 0,
+      "t": 990,
+      "w": 1530,
+      "h": 270,
+      "teks": "Petugas",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label29",
+      "l": 3600,
+      "t": 990,
+      "w": 1530,
+      "h": 270,
+      "teks": "Penerima",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblNilai",
+      "l": 0,
+      "t": 450,
+      "w": 6840,
+      "h": 360,
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field24",
+      "l": 8550,
+      "t": 1170,
+      "w": 2250,
+      "h": 270,
+      "field": "jmlbayar",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label30",
+      "l": 7110,
+      "t": 1170,
+      "w": 1440,
+      "h": 270,
+      "teks": "Jml. Bayar",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fSisa",
+      "l": 8550,
+      "t": 1440,
+      "w": 2250,
+      "h": 270,
+      "field": "sisa",
+      "format": "###,##0",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "right"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "Label31",
+      "l": 7110,
+      "t": 1440,
+      "w": 1440,
+      "h": 270,
+      "teks": "Sisa/Piutang",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fPetugas",
+      "l": 0,
+      "t": 1620,
+      "w": 2610,
+      "h": 270,
+      "field": "namakaryawan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fPenerima",
+      "l": 3600,
+      "t": 1620,
+      "w": 2610,
+      "h": 270,
+      "field": "namapelanggan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line2",
+      "x1": 0,
+      "y1": 0,
+      "x2": 10800,
+      "y2": 0,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line9",
+      "x1": 7110,
+      "y1": 900,
+      "x2": 10890,
+      "y2": 900,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line10",
+      "x1": 7110,
+      "y1": 1170,
+      "x2": 10890,
+      "y2": 1170,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Line",
+      "nama": "Line11",
+      "x1": 0,
+      "y1": 1980,
+      "x2": 10890,
+      "y2": 1980,
+      "gaya": 1,
+      "tebal": 1
+     },
+     {
+      "jenis": "Label",
+      "nama": "lblKet",
+      "l": 0,
+      "t": 2070,
+      "w": 10800,
+      "h": 810,
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "fJthTempo",
+      "l": 8550,
+      "t": 1710,
+      "w": 2250,
+      "h": 270,
+      "field": "tgljthtempo",
+      "format": "d mmmm yyyy",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Label",
+      "nama": "lJthTempo",
+      "l": 7110,
+      "t": 1710,
+      "w": 1440,
+      "h": 270,
+      "teks": "Jatuh Tempo",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "text-align": "left"
+      }
+     },
+     {
+      "jenis": "Field",
+      "nama": "Field38",
+      "l": 0,
+      "t": 0,
+      "w": 6750,
+      "h": 270,
+      "field": "catatan",
+      "style": {
+       "font-family": "MS Serif",
+       "font-size": "8.5pt",
+       "color": "rgb(0,0,0)",
+       "text-align": "left"
+      }
+     }
+    ]
+   },
+   {
+    "jenis": "PageFooter",
+    "tinggi": 270,
+    "controls": []
+   }
+  ]
+ }
+}

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { errText, Row } from "../api";
 import { ModalFrame } from "../vb/VbGrid";
-import { Struk, cetakStruk, strukTeks } from "./Struk";
+import { Struk, cetakPenjualan, strukTeks } from "./Struk";
 
 /**
  * Jendela "Struk Penjualan" (FrmTransJualBayarCetak) yang muncul setelah penjualan tersimpan
@@ -14,7 +14,7 @@ export function StrukPenjualan(props: { trans: { header: Row; detail: Row[] }; s
   // Dibuat sekali supaya isi yang dicetak sama dengan yang tampil (tanggal dan jam saat struk dibuat).
   const teks = useMemo(() => strukTeks(props.trans, props.setting), [props.trans, props.setting]);
   const cetak = () => {
-    cetakStruk(teks)
+    cetakPenjualan(props.trans, teks)
       .catch((e) => toast.error(errText(e)))
       .finally(props.onSelesai);
   };

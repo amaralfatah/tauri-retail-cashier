@@ -21,12 +21,15 @@ export interface Kertas {
 
 /** Ukuran kertas struk dari Pengaturan, tab Komputer Ini ("Mini Printer 56mm-58mm", "Mini Printer 75mm-80mm", "Kertas A4", "Kertas A5"). */
 export function kertasStruk(ukuran = getLocal("ukuranKertas")): Kertas {
-  if (/58/.test(ukuran)) return { lebar: "48mm", halaman: "58mm auto", fontPx: 10, kolom: 32 };
+  // Struk lewat jendela cetak Windows memakai Consolas tebal (lebar huruf 0,55 em). Ukuran huruf dihitung supaya
+  // satu baris (kolom) tepat memenuhi lebar cetak: makin besar, makin mudah dibaca di printer dot matrix.
+  // Teks struk sudah dipotong per kolom, jadi baris tidak dibungkus lagi (white-space: pre di App.css).
+  if (/58/.test(ukuran)) return { lebar: "48mm", halaman: "58mm auto", fontPx: 10.3, kolom: 32 };
   if (/A4/i.test(ukuran)) return { lebar: "180mm", halaman: "A4", fontPx: 13, kolom: 42 };
   if (/A5/i.test(ukuran)) return { lebar: "128mm", halaman: "A5", fontPx: 12, kolom: 42 };
   // 40 kolom seperti struk aplikasi lama (garis 40 karakter). Printer dot matrix 76/80 mm hanya muat 40 karakter;
   // dengan 42, dua karakter paling kanan (angka subtotal dan total) terpotong.
-  return { lebar: "72mm", halaman: "80mm auto", fontPx: 11, kolom: 40 };
+  return { lebar: "72mm", halaman: "80mm auto", fontPx: 12.3, kolom: 40 };
 }
 
 /** Pilihan "Lihat struk dulu" di dialog Bayar, per komputer. Bawaannya mati; pilihan yang sudah tersimpan tetap dipakai. */

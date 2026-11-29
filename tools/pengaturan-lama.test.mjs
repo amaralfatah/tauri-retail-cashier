@@ -101,3 +101,8 @@ test("kasir yang dijadikan Pusat: pengaturan dipakai lagi, cadangan ikut", () =>
   assert.equal(simpan.get("tokopro.autoBackup"), "1");
   assert.equal(simpan.get("tokopro.folderBackup"), "D:\\Backup");
 });
+
+test("USB: PortPrinter lama diabaikan, struk ke printer bawaan Windows seperti Toko Pro lama", () => {
+  assert.equal(peta({ jnsportprinter: "USB", portprinter: "LPT1" }).portPrinter, "");
+  assert.equal(peta({ jnsportprinter: "LPT", portprinter: "LPT1" }).portPrinter, "LPT1");
+});

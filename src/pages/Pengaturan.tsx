@@ -128,18 +128,19 @@ export function Pengaturan() {
   const tesCetak = async () => {
     if (sibukUji) return;
     const tujuan = l.portPrinter.trim();
-    if (!tujuan) {
-      msg.alert("Nama printer belum diisi. Pilih printer Windows dari daftar, atau ketik nama port (mis. LPT1).");
+    if (!tujuan && l.jnsPort !== "USB") {
+      msg.alert("Nama port belum diisi. Ketik nama port printer Anda, misalnya LPT1.");
       return;
     }
+    const namaTujuan = tujuan || "printer bawaan Windows";
     setSibukUji("cetak");
     try {
       const w = kertasStruk(l.ukuranKertas).kolom;
       const garis = "-".repeat(w);
       const nama = String(v.namausaha || "KASIRJET");
-      const isi = [nama, garis, "TES CETAK STRUK", `Printer: ${tujuan}`, `Port: ${l.jnsPort} (${l.jnsPrinter})`, garis, "Printer struk siap dipakai."].join("\n");
+      const isi = [nama, garis, "TES CETAK STRUK", `Printer: ${namaTujuan}`, `Port: ${l.jnsPort} (${l.jnsPrinter})`, garis, "Printer struk siap dipakai."].join("\n");
       await api.cetakLangsung(l.jnsPort, tujuan, isi, true);
-      toast.success(`Tes cetak sudah dikirim ke "${tujuan}".`);
+      toast.success(`Tes cetak sudah dikirim ke ${tujuan ? `"${tujuan}"` : "printer bawaan Windows"}.`);
     } catch (e) {
       msg.alert(errText(e));
     } finally {
@@ -352,7 +353,7 @@ export function Pengaturan() {
                       </NativeSelect>
                     </Isian>
                     <Isian vb="tPortPrinter" label="Nama printer" htmlFor="pengaturan-printer">
-                      <Input id="pengaturan-printer" value={l.portPrinter} list="daftar-printer-sistem" placeholder="Printer Windows atau LPT1" onChange={(e) => setLocalVal("portPrinter", e.target.value)} className="h-8 text-xs" />
+                      <Input id="pengaturan-printer" value={l.portPrinter} list="daftar-printer-sistem" placeholder="Kosong = printer bawaan Windows" onChange={(e) => setLocalVal("portPrinter", e.target.value)} className="h-8 text-xs" />
                     </Isian>
                     <Isian vb="cbFormatQty" label="Angka jumlah di struk" htmlFor="pengaturan-angka-jml">
                       <NativeSelect id="pengaturan-angka-jml" value={l.formatQty} onChange={(e) => setLocalVal("formatQty", e.target.value)} className="w-full tabular-nums">

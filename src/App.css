@@ -24,8 +24,8 @@ html:not([data-layar-penuh]) .mdi-bilah-kiri { padding-left: calc(68px / var(--z
   @page { margin: 6mm; }
   body { background: #fff; }
   body[data-print="struk"] #root { display: none; }
-  body[data-print="struk"] .struk { display: block; width: 72mm; font: 11px/1.35 ui-monospace, Menlo, monospace; color: #000; }
-  .struk pre { margin: 0; font: inherit; white-space: pre-wrap; }
+  body[data-print="struk"] .struk { display: block; width: 72mm; font: 700 11px/1.35 Consolas, ui-monospace, Menlo, monospace; color: #000; }
+  .struk pre { margin: 0; font: inherit; white-space: pre; overflow: hidden; }
   .struk .center { text-align: center; }
   .struk .bold { font-weight: 700; }
   .struk .row { display: flex; justify-content: space-between; gap: 8px; }
