@@ -442,7 +442,7 @@ export default function App() {
         >
           <CircleArrowDownIcon className="size-4" />
           <span className="hidden @min-[1480px]/nav:inline">Versi Baru</span>
-          <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-muted" />
+          <span aria-hidden className="absolute top-1 left-[18px] size-2 rounded-full bg-primary ring-2 ring-muted" />
         </Button>
       )}
       <Button

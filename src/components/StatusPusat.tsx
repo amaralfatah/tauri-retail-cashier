@@ -68,7 +68,7 @@ export function IkonStatusPusat(props: { onBuka: () => void }) {
         onMouseDown={(e) => e.preventDefault()} onClick={props.onBuka}>
         <Ikon className={cn("size-4", WARNA_NADA[r.nada].teks)} />
         <span className="hidden @min-[1300px]/nav:inline">{r.singkat}</span>
-        <span aria-hidden className={cn("absolute top-1 right-1 size-2 rounded-full ring-2 ring-muted", WARNA_NADA[r.nada].titik, r.kedip && "animate-pulse")} />
+        <span aria-hidden className={cn("absolute top-1 left-[18px] size-2 rounded-full ring-2 ring-muted", WARNA_NADA[r.nada].titik, r.kedip && "animate-pulse")} />
       </Button>
     </>
   );
