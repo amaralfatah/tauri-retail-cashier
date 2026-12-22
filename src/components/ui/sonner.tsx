@@ -37,6 +37,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         } as React.CSSProperties
       }
       toastOptions={{
+        style: { fontSize: "var(--text-sm)" },
         classNames: {
           toast: "cn-toast",
         },

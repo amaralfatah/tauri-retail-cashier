@@ -2,16 +2,18 @@ import { ReactNode } from "react";
 import { XIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { useFokusDialog } from "../lib/fokusDialog";
 import { useTopEscape } from "../vb/VbGrid";
 
 export function Modal(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   // Escape hanya menutup jendela paling atas, termasuk dialog VB yang sedang terbuka di bawahnya.
   useTopEscape(props.onClose);
+  const fokus = useFokusDialog();
 
   return (
     <div className="no-print fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"
       onMouseDown={(ev) => ev.target === ev.currentTarget && props.onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={props.title}
+      <div {...fokus} role="dialog" aria-modal="true" aria-label={props.title}
         className={cn("vb-modern flex max-h-[92vh] w-full flex-col overflow-hidden rounded-lg border bg-background text-foreground shadow-2xl",
           props.wide ? "max-w-3xl" : "max-w-md")}>
         <header className="flex h-10 flex-none items-center gap-2 border-b bg-muted/40 pr-1.5 pl-4 select-none">

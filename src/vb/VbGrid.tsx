@@ -5,6 +5,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
+import { useFokusDialog } from "../lib/fokusDialog";
 import { formSize, useTinggiJudul, useVbForm, VbWindow, Bind } from "./VbForm";
 
 /** Ekstrak teks polos dari isi sel (termasuk elemen React sederhana seperti badge stok menipis). */
@@ -177,7 +178,7 @@ export function VbGrid<T>(props: {
     const need = cols.map((_, j) => {
       let w = 0;
       el.querySelectorAll<HTMLElement>(`[data-c="${j}"] > span`).forEach((sp) => { w = Math.max(w, sp.scrollWidth); });
-      return Math.min(w + 22, 420); // + padding kiri-kanan, ikon sortir, dan garis
+      return Math.min(w + 18, 420); // + padding kiri-kanan dan garis
     });
     setFit((old) => {
       const next = need.map((n, j) => Math.max(n, old[j] ?? 0));
@@ -200,12 +201,12 @@ export function VbGrid<T>(props: {
     }
     colWidths[colWidths.length - 1] += vw - colWidths.reduce((s, w) => s + w, 0);
   } else if (vw > 0 && sumPakai > vw) {
-    // Kurang ruang: kecilkan kolom teks lebar (>160px) sampai minimal 140px.
+    // Kurang ruang: kecilkan kolom teks lebar (>180px) sampai minimal 160px.
     const kurang = sumPakai - vw;
-    const lebar = colWidths.map((w, j) => ({ w, j })).filter((x) => x.w > 160).sort((a, b) => b.w - a.w);
-    const ruang = lebar.reduce((s, x) => s + (x.w - 140), 0);
+    const lebar = colWidths.map((w, j) => ({ w, j })).filter((x) => x.w > 180).sort((a, b) => b.w - a.w);
+    const ruang = lebar.reduce((s, x) => s + (x.w - 160), 0);
     if (ruang > 0) lebar.forEach((x) => {
-      const potong = Math.min(x.w - 140, Math.ceil(((x.w - 140) / ruang) * kurang));
+      const potong = Math.min(x.w - 160, Math.ceil(((x.w - 160) / ruang) * kurang));
       colWidths[x.j] -= potong;
     });
   }
@@ -302,8 +303,8 @@ export function VbGrid<T>(props: {
   const autoFitCol = (colIdx: number) => {
     const col = cols[colIdx];
     if (!col) return;
-    const headFont = "600 12px Inter, system-ui, -apple-system, sans-serif";
-    const cellFont = "400 13px Inter, system-ui, -apple-system, sans-serif";
+    const headFont = "600 14px Inter, system-ui, -apple-system, sans-serif";
+    const cellFont = "400 15px Inter, system-ui, -apple-system, sans-serif";
     let maxW = measureTextPx(col.title, headFont) + (sortable ? 14 : 0);
     const limit = Math.min(displayRows.length, 200);
     for (let idx = 0; idx < limit; idx++) {
@@ -363,7 +364,10 @@ export function VbGrid<T>(props: {
       if (selIdx < 0 && displayRows.length) move(0);
       moveCol(-1);
     } else if (e.key === "Tab") {
-      if (selIdx < 0 && displayRows.length) move(0);
+      // Di kolom paling ujung (atau tabel kosong) Tab keluar dari tabel, supaya pengguna keyboard tidak terjebak di dalamnya.
+      const ujung = e.shiftKey ? selCol === null || selCol <= (hasRowNo ? 1 : 0) : selCol !== null && selCol >= cols.length - 1;
+      if (ujung || !displayRows.length) return;
+      if (selIdx < 0) move(0);
       moveCol(e.shiftKey ? -1 : 1);
     } else if (e.key === "PageDown") move(selIdx + page);
     else if (e.key === "PageUp") move(selIdx - page);
@@ -376,9 +380,13 @@ export function VbGrid<T>(props: {
   };
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden rounded-md border border-border bg-card font-sans text-[13px] text-foreground">
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-md border border-border bg-card font-sans [font-size:var(--text-tabel)] text-foreground has-[[data-slot=vbg]:focus-visible]:border-ring has-[[data-slot=vbg]:focus-visible]:ring-1 has-[[data-slot=vbg]:focus-visible]:ring-ring">
       <div
         data-slot="vbg"
+        role="grid"
+        aria-label="Daftar"
+        aria-rowcount={displayRows.length + 1}
+        aria-colcount={cols.length}
         ref={ref}
         tabIndex={0}
         onFocus={() => setFocused(true)}
@@ -388,6 +396,8 @@ export function VbGrid<T>(props: {
         className="vbg tp-scroll-always relative min-h-0 flex-1 overflow-auto outline-none"
       >
         <div
+          role="row"
+          aria-rowindex={1}
           className="sticky top-0 z-20 flex min-w-full bg-muted text-xs select-none"
           style={{ width: total, height: headH }}
         >
@@ -398,6 +408,8 @@ export function VbGrid<T>(props: {
             return (
               <div
                 key={i}
+                role="columnheader"
+                aria-sort={isSorted ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
                 className={cn(
                   "relative flex flex-none items-center overflow-hidden border-r border-foreground/20 px-2 font-semibold tracking-tight text-foreground last:border-r-0",
                   canSort && "cursor-pointer hover:bg-foreground/6",
@@ -418,8 +430,7 @@ export function VbGrid<T>(props: {
                     : <ArrowDownIcon className="ml-1 size-3 flex-none text-primary" />
                 )}
                 <div
-                  role="separator"
-                  aria-orientation="vertical"
+                  aria-hidden="true"
                   title="Tarik untuk ubah lebar, klik ganda untuk pas otomatis"
                   className="absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary/50"
                   onMouseDown={(e) => startResize(e, i)}
@@ -433,7 +444,7 @@ export function VbGrid<T>(props: {
             );
           })}
         </div>
-        <div className="relative min-w-full" style={{ width: total, height: displayRows.length * rowH }}>
+        <div role="rowgroup" className="relative min-w-full" style={{ width: total, height: displayRows.length * rowH }}>
           {displayRows.slice(first, last).map((r, k) => {
             const i = first + k;
             const key = rowKey(r);
@@ -441,6 +452,9 @@ export function VbGrid<T>(props: {
             return (
               <div
                 key={key}
+                role="row"
+                aria-rowindex={i + 2}
+                aria-selected={isSel}
                 data-state={isSel ? "selected" : undefined}
                 className={cn(
                   "absolute right-0 left-0 flex cursor-default border-b border-foreground/15 text-foreground transition-colors",
@@ -461,6 +475,7 @@ export function VbGrid<T>(props: {
                   return (
                     <div
                       key={j}
+                      role="gridcell"
                       className={cn(
                         "flex flex-none items-center border-r border-foreground/15 px-2 tabular-nums last:border-r-0",
                         isActiveCell ? "overflow-visible" : "overflow-hidden",
@@ -491,7 +506,7 @@ export function VbGrid<T>(props: {
         </div>
       </div>
       {showStatus && (
-        <div className="flex h-6 flex-none items-center justify-between gap-2 border-t border-border bg-muted/70 px-2.5 text-[11px] text-muted-foreground tabular-nums select-none">
+        <div className="flex h-6 flex-none items-center justify-between gap-2 border-t border-border bg-muted/70 px-2.5 text-xs text-muted-foreground tabular-nums select-none">
           <div className="flex items-center gap-2 truncate">
             <span>
               {selIdx >= 0
@@ -499,7 +514,7 @@ export function VbGrid<T>(props: {
                 : `${displayRows.length.toLocaleString("id-ID")} baris`}
             </span>
             {copied && (
-              <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+              <span className="rounded bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">
                 Tersalin
               </span>
             )}
@@ -521,7 +536,7 @@ export function VbGrid<T>(props: {
  * (mis. format Ekspor), dan `onClick` tidak dipakai.
  */
 export interface ToolItem {
-  caption: string; onClick: () => void; sepBefore?: boolean; primary?: boolean; kbd?: string;
+  caption: string; onClick: () => void; sepBefore?: boolean; primary?: boolean; bahaya?: boolean; kbd?: string;
   menu?: { label: string; onClick: () => void }[];
 }
 
@@ -546,15 +561,17 @@ export function VbToolbar({ items }: { items: ToolItem[] }) {
                   size="sm"
                   onClick={b.menu ? undefined : b.onClick}
                   className={cn(
-                    "h-8 px-2.5 text-xs font-medium",
+                    "h-8 px-2.5 text-xs max-[900px]:px-1.5",
+                    isPrimary ? "font-semibold" : "font-medium",
                     !isPrimary && "border-foreground/20 bg-background text-foreground hover:bg-accent hover:text-foreground",
+                    b.bahaya && "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive",
                     isDanger && "hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive",
                   )}
                 >
                   {LABEL_AKSI[b.caption] ?? b.caption}
                   {b.menu && <ChevronDownIcon className="size-3.5" />}
                   {(isClose || b.kbd) && (
-                    <Kbd className={cn("h-4 min-w-0 border px-0.5 text-[0.5625rem]", isPrimary ? "border-primary-foreground/40 bg-transparent text-primary-foreground" : "border-border bg-muted text-foreground")}>
+                    <Kbd className={cn("h-4 min-w-0 border px-0.5 text-2xs", isPrimary ? "border-primary-foreground/45 bg-transparent text-primary-foreground" : "border-border bg-muted text-foreground")}>
                       {b.kbd ?? "Esc"}
                     </Kbd>
                   )}
@@ -578,8 +595,14 @@ export function VbToolbar({ items }: { items: ToolItem[] }) {
 }
 
 /* ---- Kotak pesan (MsgBox) ---- */
+/** Lama kabar berhasil tampil sebelum menutup sendiri. */
+const LAMA_KABAR = 2000;
+
 /** `bahaya`: tombol Ya menghapus sesuatu, jadi tombol Tidak yang terpilih lebih dulu (Enter tidak langsung menghapus). */
-export interface MsgState { text: string; yes?: () => void; title?: string; no?: () => void; bahaya?: boolean | string }
+/** Tombol tambahan di kotak pesan, di kiri Tutup. Enter tetap menekan Tutup. */
+export interface AksiPesan { label: string; onClick: () => void }
+
+export interface MsgState { text: string; yes?: () => void; title?: string; no?: () => void; bahaya?: boolean | string; kabar?: boolean; aksi?: AksiPesan }
 
 /**
  * Kotak pesan (pengganti MsgBox VB).
@@ -587,10 +610,45 @@ export interface MsgState { text: string; yes?: () => void; title?: string; no?:
  * tombol Ya merah dan fokus awal di Tidak, supaya Enter yang tidak sengaja tidak menghapus apa pun.
  * Seperti MsgBox lama, tombol huruf Y = Ya dan T = Tidak.
  */
+/** Kotak yang sedang diisi saat pesan muncul, dan nama kontrolnya (`data-vb`) kalau kotaknya sudah digambar ulang saat pesan ditutup. */
+function catatFokus(): (() => void) | null {
+  const asal = document.activeElement;
+  if (!(asal instanceof HTMLElement) || asal === document.body || asal.closest('[role="dialog"]')) return null;
+  const kontrol = asal.closest<HTMLElement>("[data-vb]")?.dataset.vb;
+  return () => {
+    // Fokus sudah diatur layar sendiri, atau masih ada dialog lain: jangan diganggu.
+    if (document.activeElement !== document.body || document.querySelector('[role="dialog"]')) return;
+    if (asal.isConnected) asal.focus();
+    else if (kontrol) document.querySelector<HTMLElement>(`[data-vb="${kontrol}"] input`)?.focus();
+  };
+}
+
 export function useMsgBox() {
-  const [msg, setMsg] = useState<MsgState | null>(null);
-  const alert = useCallback((text: string, title?: string) => setMsg({ text, title }), []);
-  const confirm = useCallback((text: string, yes: () => void, title?: string, no?: () => void, bahaya?: boolean | string) => setMsg({ text, yes, title, no, bahaya }), []);
+  const [msg, atur] = useState<MsgState | null>(null);
+  const fokusAsal = useRef<(() => void) | null>(null);
+  const setMsg = useCallback((m: MsgState | null | ((lama: MsgState | null) => MsgState | null)) => {
+    if (m && typeof m !== "function") fokusAsal.current = catatFokus() ?? fokusAsal.current;
+    atur(m);
+  }, []);
+  // Seperti MsgBox lama: setelah pesan ditutup, kursor kembali ke kotak semula, jadi pengguna bisa langsung lanjut mengetik atau scan.
+  const terbuka = !!msg;
+  useEffect(() => {
+    if (terbuka || !fokusAsal.current) return;
+    const kembali = fokusAsal.current;
+    fokusAsal.current = null;
+    const t = setTimeout(kembali, 0);
+    return () => clearTimeout(t);
+  }, [terbuka]);
+  const alert = useCallback((text: string, title?: string, aksi?: AksiPesan) => setMsg({ text, title, aksi }), [setMsg]);
+  /** Kabar bahwa sesuatu berhasil: kotak pesan yang sama, tetapi menutup sendiri. Enter dan Esc tetap menutupnya seperti biasa.
+   *  Jangan dipakai untuk pesan yang harus dibaca atau ditindaklanjuti (kesalahan, lokasi file). */
+  const kabar = useCallback((text: string, title?: string) => setMsg({ text, title, kabar: true }), [setMsg]);
+  useEffect(() => {
+    if (!msg?.kabar) return;
+    const t = setTimeout(() => setMsg((m) => (m === msg ? null : m)), LAMA_KABAR);
+    return () => clearTimeout(t);
+  }, [msg, setMsg]);
+  const confirm = useCallback((text: string, yes: () => void, title?: string, no?: () => void, bahaya?: boolean | string) => setMsg({ text, yes, title, no, bahaya }), [setMsg]);
   const tidak = () => { const n = msg?.no; setMsg(null); n?.(); };
   const ya = () => { const y = msg?.yes; setMsg(null); y?.(); };
   const labelYa = typeof msg?.bahaya === "string" ? msg.bahaya : msg?.bahaya ? "Ya, hapus" : "Ya";
@@ -611,13 +669,16 @@ export function useMsgBox() {
               <Button type="button" variant={msg.bahaya ? "destructive" : "default"} className="h-8 min-w-20 text-xs" autoFocus={!msg.bahaya} onClick={ya}><u>Y</u>{labelYa.slice(1)}</Button>
             </>
           ) : (
-            <Button type="button" className="h-8 min-w-20 text-xs" autoFocus onClick={() => setMsg(null)}>Tutup</Button>
+            <>
+              {msg.aksi && <Button type="button" variant="outline" className="h-8 text-xs" onClick={() => { const a = msg.aksi; setMsg(null); a?.onClick(); }}>{msg.aksi.label}</Button>}
+              <Button type="button" className="h-8 min-w-20 text-xs" autoFocus onClick={() => setMsg(null)}>Tutup</Button>
+            </>
           )}
         </div>
       </div>
     </ModalFrame>
   );
-  return { alert, confirm, node };
+  return { alert, kabar, confirm, node };
 }
 
 export const BELUM_ADA = "Fitur ini belum tersedia di versi ini.";
@@ -652,9 +713,10 @@ export function useTopEscape(onClose?: () => void) {
 
 function ModalFrame(props: { title: string; onClose?: () => void; width: number; height?: number; footer?: ReactNode; children: ReactNode }) {
   useTopEscape(props.onClose);
+  const fokus = useFokusDialog();
   return (
     <div className="no-print fixed inset-0 z-50 grid place-items-center bg-black/45 p-2">
-      <div role="dialog" aria-modal="true" aria-label={props.title} style={{ width: props.width, height: props.height }}
+      <div {...fokus} role="dialog" aria-modal="true" aria-label={props.title} style={{ width: props.width, height: props.height }}
         className="vb-modern flex max-h-[94vh] max-w-[96vw] flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-2xl">
         <div className="flex h-10 flex-none items-center gap-2 border-b border-border bg-muted/40 pr-1.5 pl-4 select-none">
           <span className="flex-1 truncate text-sm font-semibold">{props.title}</span>

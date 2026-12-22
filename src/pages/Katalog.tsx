@@ -69,11 +69,11 @@ export function Katalog() {
       <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 p-2">
         <Label className="shrink-0 text-xs font-semibold text-foreground">Cari Barang</Label>
         <div className="flex-1" data-vb="tCari">
-          <Input
+          <Input aria-label="Cari Barang"
             value={cari}
             onChange={(e) => setCari(e.target.value)}
             placeholder="Ketik kode, barcode, atau nama barang…"
-            className="h-8 border-foreground/25 bg-background text-xs"
+            className="h-8 border-isian bg-background text-xs"
             onKeyDown={(e) => {
               if (e.key === "Enter") { e.preventDefault(); muat(cari); }
               else if (e.key === "ArrowDown") { e.preventDefault(); wrapRef.current?.querySelector<HTMLElement>(".vbg")?.focus(); }
@@ -93,37 +93,37 @@ export function Katalog() {
       <div className="grid grid-cols-1 gap-3 rounded-md border border-border bg-card p-3 shadow-2xs sm:grid-cols-[1fr_140px]">
         <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3">
           <div>
-            <Label className="text-[11px] font-semibold text-foreground">Kode Barang</Label>
+            <Label className="text-xs font-semibold text-foreground">Kode Barang</Label>
             <div className="mt-0.5 rounded border border-border bg-muted/50 px-2 py-1 font-semibold text-foreground tabular-nums">{cur?.kodebarang || "-"}</div>
           </div>
           <div>
-            <Label className="text-[11px] font-semibold text-foreground">Barcode</Label>
+            <Label className="text-xs font-semibold text-foreground">Barcode</Label>
             <div className="mt-0.5 rounded border border-border bg-muted/50 px-2 py-1 font-semibold text-foreground tabular-nums">{cur?.barcode || "-"}</div>
           </div>
           <div>
-            <Label className="text-[11px] font-semibold text-foreground">Jenis / Satuan / Rak</Label>
-            <div className="mt-0.5 truncate rounded border border-border bg-muted/50 px-2 py-1 font-medium text-foreground">
+            <Label className="text-xs font-semibold text-foreground">Jenis / Satuan / Rak</Label>
+            <div className="mt-0.5 wrap-break-word rounded border border-border bg-muted/50 px-2 py-1 font-medium text-foreground">
               {[cur?.jenis, cur?.kodesatuan, cur?.rak && `Rak ${cur.rak}`].filter(Boolean).join(" · ") || "-"}
             </div>
           </div>
           <div className="col-span-2 sm:col-span-3">
-            <Label className="text-[11px] font-semibold text-foreground">Nama Barang</Label>
+            <Label className="text-xs font-semibold text-foreground">Nama Barang</Label>
             <div className="mt-0.5 truncate rounded border border-border bg-muted/50 px-2 py-1.5 text-sm font-bold text-foreground">{cur?.namabarang || "-"}</div>
           </div>
           <div>
-            <Label className="text-[11px] font-semibold text-foreground">Kelompok & Kategori</Label>
-            <div className="mt-0.5 truncate rounded border border-border bg-muted/50 px-2 py-1 text-foreground">
+            <Label className="text-xs font-semibold text-foreground">Kelompok & Kategori</Label>
+            <div className="mt-0.5 wrap-break-word rounded border border-border bg-muted/50 px-2 py-1 text-foreground">
               {[cur?.namakelompok, cur?.namakategori].filter(Boolean).join(" / ") || "-"}
             </div>
           </div>
           <div>
-            <Label className="text-[11px] font-semibold text-foreground">Harga Jual</Label>
+            <Label className="text-xs font-semibold text-foreground">Harga Jual</Label>
             <div className="mt-0.5 rounded bg-display px-2.5 py-1 text-right text-sm font-extrabold text-display-foreground tabular-nums">
               {cur ? `Rp ${rp(cur.hrgjual)}` : "-"}
             </div>
           </div>
           <div>
-            <Label className="text-[11px] font-semibold text-foreground">Stok Akhir</Label>
+            <Label className="text-xs font-semibold text-foreground">Stok Akhir</Label>
             <div className="mt-0.5 rounded border border-border bg-muted px-2.5 py-1 text-right text-sm font-extrabold text-foreground tabular-nums">
               {cur ? `${qty(cur.stokakhir)} ${cur.kodesatuan ?? ""}` : "-"}
             </div>

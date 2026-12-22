@@ -32,7 +32,7 @@ function Grafik(props: { jenis: Jenis; data: Titik[]; warna: string }) {
   const garis = data.map((d, i) => `${x(i)},${y(d.value)}`).join(" ");
   const ringkas = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1).replace(".", ",")} jt` : v >= 1e3 ? `${Math.round(v / 1e3)} rb` : String(Math.round(v)));
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="dash-chart block h-40 w-full font-sans text-[10px] text-muted-foreground" role="img" aria-label="Grafik">
+    <svg viewBox={`0 0 ${w} ${h}`} className="dash-chart block h-40 w-full font-sans text-2xs text-muted-foreground" role="img" aria-label="Grafik">
       {[0, 0.5, 1].map((f) => (
         <g key={f}>
           <line x1={kiri} x2={w - kanan} y1={y(max * f)} y2={y(max * f)} stroke="var(--border)" strokeDasharray={f < 1 ? "2 2" : undefined} />
@@ -136,7 +136,7 @@ export function Dashboard(props: { onTutup: () => void }) {
             <div className="mb-2 flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold text-foreground">{c.title}</h2>
               <div data-vb={c.selectId}>
-                <NativeSelect size="sm" value={jenis[c.idx]} onChange={(e) => setChartType(c.idx, e.target.value as Jenis)} className="w-24">
+                <NativeSelect size="sm" aria-label={`Bentuk grafik ${c.title}`} value={jenis[c.idx]} onChange={(e) => setChartType(c.idx, e.target.value as Jenis)} className="w-24">
                   {JENIS.map((j) => <NativeSelectOption key={j} value={j}>{j}</NativeSelectOption>)}
                 </NativeSelect>
               </div>
@@ -178,9 +178,9 @@ export function Dashboard(props: { onTutup: () => void }) {
         <div className="flex flex-col rounded-md border border-border bg-card p-3">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-xs font-semibold text-foreground">Daftar Piutang Pelanggan</h2>
-            <span className="text-[11px] text-muted-foreground">Klik dua kali untuk pelunasan</span>
+            <span className="text-xs text-muted-foreground">Klik dua kali untuk pelunasan</span>
           </div>
-          <div className="tp-scroll-always max-h-48 min-h-36 flex-1 rounded-md border border-border bg-card text-[13px]" data-vb="lstPiutang">
+          <div className="tp-scroll-always max-h-48 min-h-36 flex-1 rounded-md border border-border bg-card text-sm" data-vb="lstPiutang">
             <table className="w-full border-collapse">
               <thead>
                 <tr className="sticky top-0 h-8 border-b border-foreground/25 bg-muted text-left text-xs font-semibold tracking-tight text-foreground">

@@ -208,6 +208,7 @@ daftar_perintah![
     alat::alat_sinkron_jual,
     alat::alat_daftar_transaksi,
     alat::alat_hapus_transaksi,
+    alat::batalkan_nota,
     alat::alat_hapus_data,
     alat::alat_sql,
     impor::impor_jenis,

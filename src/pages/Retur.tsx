@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { api, errText, Row } from "../api";
 import { returApi, ReturSumber } from "../api/retur";
 import { useApp } from "../appContext";
+import { barangRingkas, drafSudahTersimpan, KartuDraf, pesanSudahTersimpan, useDraf } from "../components/DrafIsian";
+import { tglDraf } from "@/lib/draf";
 import { CariBarang } from "../components/CariBarang";
 import { EntryGrid, type EntryGridCol, GridKodeInput, useEntryMinRows } from "../components/EntryGrid";
 import { CariTransaksi } from "../components/CariTransaksi";
@@ -29,6 +31,13 @@ const FORM: Record<ReturMode, string> = { jual: "FrmTransJualRetur", beli: "FrmT
 const KODE: Record<ReturMode, string> = { jual: "RJ", beli: "RB", brg: "RB" };
 
 interface Baris { b: Row; nama?: string; jml: number; harga: number }
+
+/** Isi layar yang disimpan sebagai draf. Retur per transaksi cukup menyimpan nomor asalnya; barangnya diambil ulang. */
+interface IsiDraf {
+  tgl: string; hari: string; notrans: string; catatan: string; kasir: { kode: string; nama: string };
+  asal: string; jmlRetur: Record<number, number>; baris: { kode: string; jml: number }[];
+  barisan: Baris[]; pemasok: Row | null;
+}
 
 export function Retur({ mode }: { mode: ReturMode }) {
   const { user, go, setting } = useApp();
@@ -150,8 +159,40 @@ export function Retur({ mode }: { mode: ReturMode }) {
     void kirim(false);
   }, [brg, mode, pemasok, barisan, sumber, jmlRetur, msg, kirim]);
 
-  // Batal [F1]: langsung mengosongkan tanpa bertanya, lalu kursor ke Pelanggan / Pemasok.
+  const terisi = Object.entries(jmlRetur).filter(([, v]) => v > 0);
+  const draf = useDraf<IsiDraf>({
+    layar: `retur-${mode}`, iduser: user.iduser, jumlah: jenisItem, pantau: [barisan, jmlRetur, sumber, pemasok, tgl, catatan, kasir],
+    isi: () => ({
+      tgl, hari: today(), notrans, catatan, kasir, asal: String(sumber?.header.notrans ?? ""), jmlRetur,
+      baris: brg
+        ? barisan.map((x) => ({ kode: x.b.kodebarang, jml: x.jml }))
+        : terisi.map(([k, v]) => ({ kode: String(sumber?.detail.find((d) => Number(d.nourut) === Number(k))?.kodebarang ?? ""), jml: v })),
+      barisan: barisan.map((x) => ({ ...x, b: barangRingkas(x.b) })),
+      pemasok: pemasok ? { kodepemasok: pemasok.kodepemasok, namapemasok: pemasok.namapemasok } : null,
+    }),
+    pulihkan: async (d) => {
+      if (await drafSudahTersimpan(d.notrans, d.baris)) { msg.alert(pesanSudahTersimpan(d.notrans)); return true; }
+      if (brg) {
+        setBarisan(d.barisan); setPemasok(d.pemasok); setSelected(d.barisan[d.barisan.length - 1]?.b.kodebarang ?? null);
+        setTimeout(() => scanRef.current?.focus(), 0);
+      } else {
+        try {
+          const s = await returApi.sumber(d.asal, mode === "jual" ? "TJ" : "TB");
+          setSumber(s); setJmlRetur(d.jmlRetur);
+          // Sebagian barang bisa saja sudah diretur lewat nota lain sejak draf ini dibuat.
+          const lebih = s.detail.filter((x) => (d.jmlRetur[Number(x.nourut)] ?? 0) > Number(x.sisa) + 0.005);
+          if (lebih.length) msg.alert(`Jumlah retur ini sekarang melebihi sisa yang bisa diretur: ${lebih.map((x) => x.namabarang).join(", ")}. Periksa lagi jumlahnya sebelum menyimpan.`);
+        } catch (e) { msg.alert(errText(e)); return false; }
+      }
+      setTgl(tglDraf(d, today())); setCatatan(d.catatan); setKasir(d.kasir);
+      return true;
+    },
+  });
+
+  // Batal [F1]: langsung mengosongkan tanpa bertanya, lalu kursor ke Pelanggan / Pemasok. Isiannya bisa diurungkan lewat kartu di tabel.
+  const catatBatal = draf.catatBatal;
   const batal = useCallback(() => {
+    catatBatal();
     reset();
     setTimeout(() => document.querySelector<HTMLElement>(`[data-vb="${mode === "jual" ? "tPelangganNama" : "tPemasokNama"}"] input`)?.focus(), 0);
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -216,14 +257,15 @@ export function Retur({ mode }: { mode: ReturMode }) {
             <td className="nm kd">
               <input
                 data-slot="grid-input"
+                aria-label="Nama barang"
                 value={x.nama ?? x.b.namabarang}
                 onChange={(e) => setBarisan((xs) => xs.map((y) => (y === x ? { ...y, nama: e.target.value } : y)))}
                 onBlur={(e) => { if (!e.target.value.trim()) setBarisan((xs) => xs.map((y) => (y === x ? { ...y, nama: undefined } : y))); }}
               />
             </td>
             <td>{x.b.kodesatuan}</td>
-            <td className="r"><NumInput className="r" value={x.jml} onChange={(v) => setBarisan((xs) => xs.map((y) => (y === x ? { ...y, jml: v } : y)))} /></td>
-            <td className="r"><NumInput className="r" value={x.harga} onChange={(v) => setBarisan((xs) => xs.map((y) => (y === x ? { ...y, harga: v } : y)))} /></td>
+            <td className="r"><NumInput label="Jumlah retur" className="r" value={x.jml} onChange={(v) => setBarisan((xs) => xs.map((y) => (y === x ? { ...y, jml: v } : y)))} /></td>
+            <td className="r"><NumInput label="Harga" className="r" value={x.harga} onChange={(v) => setBarisan((xs) => xs.map((y) => (y === x ? { ...y, harga: v } : y)))} /></td>
             <td className="r">{rp(x.jml * x.harga)}</td>
           </tr>,
         );
@@ -241,7 +283,7 @@ export function Retur({ mode }: { mode: ReturMode }) {
             <td className="r">{qty(d.jmljual)}</td>
             {mode === "jual" && <td className="r">{qty(d.jmlretur)}</td>}
             <td className="r">{mode === "beli" || sisa > 0 ? (
-              <NumInput className="r" value={jmlRetur[no] ?? 0} onChange={(v) => setJmlRetur((m) => ({ ...m, [no]: v }))} />
+              <NumInput label="Jumlah retur" className="r" value={jmlRetur[no] ?? 0} onChange={(v) => setJmlRetur((m) => ({ ...m, [no]: v }))} />
             ) : "-"}</td>
             <td className="r">{rp(d.hrgterjual)}</td>
             <td className="r">{rp((jmlRetur[no] || 0) * Number(d.hrgterjual))}</td>
@@ -303,23 +345,23 @@ export function Retur({ mode }: { mode: ReturMode }) {
     <div className="flex size-full flex-col overflow-hidden bg-background font-sans text-foreground" data-form={FORM[mode]} onKeyDown={enterKepala}>
       <div className="grid grid-cols-2 items-end gap-3 border-b bg-background px-3 py-1.5 sm:grid-cols-3 lg:grid-cols-6">
         <div className="flex flex-col gap-1" data-vb="tNoTrans">
-          <Label className="block truncate text-xs font-medium text-foreground">No. Retur</Label>
-          <Input readOnly tabIndex={-1} value={notrans} className="cursor-default border-transparent bg-muted font-semibold text-foreground tabular-nums shadow-none focus-visible:ring-0" />
+          <Label className="block truncate text-xs leading-4 font-medium text-foreground">No. Retur</Label>
+          <Input aria-label="No. Retur" readOnly tabIndex={-1} value={notrans} className="cursor-default border-transparent read-only:border-transparent bg-muted font-semibold text-foreground tabular-nums shadow-none focus-visible:ring-0" />
         </div>
         <div className="flex flex-col gap-1" data-vb="dtTglTrans">
-          <Label className="flex items-center justify-between text-xs font-medium text-foreground">
+          <Label className="flex items-center justify-between text-xs leading-4 font-medium text-foreground">
             <span>Tanggal</span>
-            <span className="text-[11px] font-normal text-muted-foreground">Alt+1</span>
+            <span className="text-2xs font-normal text-muted-foreground/90">Alt+1</span>
           </Label>
-          <InputTanggal value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} className="border-foreground/20 bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0" />
+          <InputTanggal aria-label="Tanggal" value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} className="border-isian bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0" />
         </div>
         <div className="flex flex-col gap-1" data-vb="tKasirNama">
-          <Label className="flex items-center justify-between text-xs font-medium text-foreground">
+          <Label className="flex items-center justify-between text-xs leading-4 font-medium text-foreground">
             <span>Kasir</span>
-            <span className="text-[11px] font-normal text-muted-foreground">Alt+2</span>
+            <span className="text-2xs font-normal text-muted-foreground/90">Alt+2</span>
           </Label>
-          <InputGroup className={kasirBisaDiganti ? "border-foreground/20 bg-background" : "border-transparent bg-muted"}>
-            <InputGroupInput readOnly value={kasir.nama} className="cursor-default font-medium text-foreground" />
+          <InputGroup className={kasirBisaDiganti ? "border-isian bg-background" : "border-transparent bg-muted"}>
+            <InputGroupInput aria-label="Kasir" readOnly value={kasir.nama} className="cursor-default font-medium text-foreground" />
             {kasirBisaDiganti && (
               <InputGroupAddon align="inline-end">
                 <InputGroupButton size="icon-xs" aria-label="Pilih kasir" className="text-foreground/70 hover:bg-accent hover:text-primary" onClick={() => setCariLain("kasir")}>
@@ -330,12 +372,12 @@ export function Retur({ mode }: { mode: ReturMode }) {
           </InputGroup>
         </div>
         <div className="flex flex-col gap-1" data-vb={kontakKey}>
-          <Label className="flex items-center justify-between text-xs font-medium text-foreground">
+          <Label className="flex items-center justify-between text-xs leading-4 font-medium text-foreground">
             <span>{mode === "jual" ? "Pelanggan" : "Supplier"}</span>
-            <span className="text-[11px] font-normal text-muted-foreground">Alt+3</span>
+            <span className="text-2xs font-normal text-muted-foreground/90">Alt+3</span>
           </Label>
-          <InputGroup className="border-foreground/20 bg-background">
-            <InputGroupInput readOnly value={kontakVal} placeholder={mode === "jual" ? "Pilih pelanggan" : "Pilih supplier"} className="cursor-default font-medium text-foreground" />
+          <InputGroup className="border-isian bg-background">
+            <InputGroupInput aria-label={mode === "jual" ? "Pelanggan" : "Supplier"} readOnly value={kontakVal} placeholder={mode === "jual" ? "Pilih pelanggan" : "Pilih supplier"} className="cursor-default font-medium text-foreground" />
             <InputGroupAddon align="inline-end">
               <InputGroupButton size="icon-xs" aria-label="Pilih kontak" className="text-foreground/70 hover:bg-accent hover:text-primary" onClick={() => (mode === "jual" ? setCariLain("pelanggan") : setCariPemasok(true))}>
                 <SearchIcon />
@@ -344,12 +386,12 @@ export function Retur({ mode }: { mode: ReturMode }) {
           </InputGroup>
         </div>
         <div className="flex flex-col gap-1" data-vb="tSalesNama">
-          <Label className="flex items-center justify-between text-xs font-medium text-foreground">
+          <Label className="flex items-center justify-between text-xs leading-4 font-medium text-foreground">
             <span>Sales</span>
-            <span className="text-[11px] font-normal text-muted-foreground">Alt+4</span>
+            <span className="text-2xs font-normal text-muted-foreground/90">Alt+4</span>
           </Label>
-          <InputGroup className="border-foreground/20 bg-background">
-            <InputGroupInput readOnly value={salesVal} placeholder="Tanpa sales" className="cursor-default text-foreground" />
+          <InputGroup className="border-isian bg-background">
+            <InputGroupInput aria-label="Sales" readOnly value={salesVal} placeholder="Tanpa sales" className="cursor-default text-foreground" />
             <InputGroupAddon align="inline-end">
               <InputGroupButton size="icon-xs" aria-label="Pilih sales" className="text-foreground/70 hover:bg-accent hover:text-primary" onClick={() => setCariLain("sales")}>
                 <SearchIcon />
@@ -358,23 +400,23 @@ export function Retur({ mode }: { mode: ReturMode }) {
           </InputGroup>
         </div>
         <div className="flex flex-col gap-1" data-vb="tCatatan">
-          <Label className="flex items-center justify-between text-xs font-medium text-foreground">
+          <Label className="flex items-center justify-between text-xs leading-4 font-medium text-foreground">
             <span>Catatan</span>
-            <span className="text-[11px] font-normal text-muted-foreground">Alt+5</span>
+            <span className="text-2xs font-normal text-muted-foreground/90">Alt+5</span>
           </Label>
-          <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Catatan retur (opsional)" className="border-foreground/20 bg-background text-foreground" />
+          <Input aria-label="Catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Catatan retur (opsional)" className="border-isian bg-background text-foreground" />
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-b bg-display px-4 py-2 text-display-foreground">
-        <div className="flex items-center gap-4">
-          <div className="flex flex-col" data-vb="lblJmlItem">
-            <span className="text-[11px] font-medium tracking-wider text-display-foreground/65 uppercase">Jml. Jenis Retur</span>
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <div className="flex shrink-0 flex-col" data-vb="lblJmlItem">
+            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">Jml. Jenis Retur</span>
             <span className="text-2xl leading-none font-bold tabular-nums">{jenisItem}</span>
           </div>
           <div className="h-8 w-px bg-display-foreground/15" />
-          <div className="flex flex-col" data-vb="Label2">
-            <span className="text-[11px] font-medium tracking-wider text-display-foreground/65 uppercase">
+          <div className="flex min-w-0 flex-col" data-vb="Label2">
+            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">
               {brg ? "Retur Pembelian per Barang" : "Transaksi Asal"}
             </span>
             <span className="text-sm font-semibold text-display-foreground/90">
@@ -392,8 +434,9 @@ export function Retur({ mode }: { mode: ReturMode }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 bg-muted/20 p-2.5" data-vb="dtDetil">
+      <div className="relative min-h-0 flex-1 bg-muted/20 p-2.5" data-vb="dtDetil">
         {renderGrid()}
+        <KartuDraf kartu={draf.kartu} nama={mode === "jual" ? "retur penjualan" : "retur pembelian"} />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-3 py-1.5">
@@ -405,12 +448,12 @@ export function Retur({ mode }: { mode: ReturMode }) {
           {!brg ? (
             <Button type="button" variant={cariUtama ? "default" : "outline"} size="default" data-vb="cAmbilOrder" className={cariUtama ? "h-8 gap-1.5 px-2.5 text-xs font-semibold shadow-xs" : "h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs"} onClick={() => setCariTrans(true)}>
               <span>Cari Transaksi</span>
-              <Kbd className={cariUtama ? "border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground" : "border border-border bg-muted text-foreground"}>F3</Kbd>
+              <Kbd className={cariUtama ? "border border-primary-foreground/45 bg-transparent text-primary-foreground" : "border border-border bg-muted text-foreground"}>F3</Kbd>
             </Button>
           ) : (
             <Button type="button" variant={cariUtama ? "default" : "outline"} size="default" className={cariUtama ? "h-8 gap-1.5 px-2.5 text-xs font-semibold shadow-xs" : "h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs"} onClick={() => setCariBarang(true)}>
               <span>Cari Barang</span>
-              <Kbd className={cariUtama ? "border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground" : "border border-border bg-muted text-foreground"}>F10</Kbd>
+              <Kbd className={cariUtama ? "border border-primary-foreground/45 bg-transparent text-primary-foreground" : "border border-border bg-muted text-foreground"}>F10</Kbd>
             </Button>
           )}
         </div>
@@ -421,7 +464,7 @@ export function Retur({ mode }: { mode: ReturMode }) {
           </Button>
           <Button type="button" variant={cariUtama ? "outline" : "default"} size="default" data-vb="cSimpan" className={cariUtama ? "h-8 gap-1.5 border-foreground/20 bg-background px-3.5 text-xs font-medium text-foreground shadow-xs" : "h-8 gap-1.5 px-3.5 text-xs font-semibold shadow-xs"} onClick={() => void simpan()}>
             <span>Simpan</span>
-            <Kbd className={cariUtama ? "border border-border bg-muted text-foreground" : "border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground"}>F4</Kbd>
+            <Kbd className={cariUtama ? "border border-border bg-muted text-foreground" : "border border-primary-foreground/45 bg-transparent text-primary-foreground"}>F4</Kbd>
           </Button>
         </div>
       </div>
@@ -479,13 +522,14 @@ function PilihPemasok(props: { onPick: (p: Row) => void; onClose: () => void }) 
       footer={
         <>
           <Button type="button" variant="outline" onClick={props.onClose}>Tutup <Kbd>Esc</Kbd></Button>
-          <Button type="button" disabled={!sel} onClick={() => ambil()}>Pilih <Kbd className="bg-primary-foreground/15 text-primary-foreground">Enter</Kbd></Button>
+          <Button type="button" disabled={!sel} onClick={() => ambil()}>Pilih <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd></Button>
         </>
       }
     >
       <div ref={root} className="flex flex-col gap-2.5">
         <Input
           autoFocus
+          aria-label="Cari supplier"
           placeholder="Ketik nama atau kode supplier"
           value={q}
           onChange={(e) => setQ(e.target.value)}

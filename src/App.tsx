@@ -1,7 +1,7 @@
 import { sekarang } from "@/format";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { jenisById, rincianTerakhir } from "./pages/laporan/defs";
-import { ChevronDownIcon, ChevronRight, CircleArrowDownIcon, MoonIcon, SunIcon } from "lucide-react";
+import { ChevronRight, CircleArrowDownIcon, LogOutIcon, MoonIcon, PowerIcon, SunIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -40,6 +40,7 @@ import { ModalFrame, useTopEscape } from "./vb/VbGrid";
 import {
   allowedFor, DEFAULT_CAPTION, DIALOG_FORM, isDialog, MENU_HEADER, MenuNode, Page, pisahMenu, TARGETS, tombolAktif, TOOLBAR, ToolBtn,
 } from "./vb/shell";
+import { GAMBAR_MENU } from "./vb/ikonMenu";
 import { CobaLagiDialog } from "./components/CobaLagiDialog";
 import { IkonStatusPusat, PeringatanPusat, ringkasStatus } from "./components/StatusPusat";
 import { KomputerPusat } from "./pages/KomputerPusat";
@@ -83,11 +84,11 @@ function KasirHidup(props: { aktif: boolean; onLepas: () => void; onIsi: (n: num
   const ref = useRef<HTMLDivElement>(null);
   const go = useCallback((p: Page, kontak?: KontakAwal) => { if (p === "home") props.onLepas(); app.go(p, kontak); }, [app, props]);
   const laporIsi = props.onIsi;
-  // Kembali ke kasir: fokus ke kotak scan lagi, karena fokus lama hilang saat layar disembunyikan.
+  // Kembali ke kasir: fokus ke kotak scan (kotak terpisah, atau baris kosong di tabel) lagi, karena fokus lama hilang saat layar disembunyikan.
   const pernahAktif = useRef(props.aktif);
   useEffect(() => {
     if (props.aktif && !pernahAktif.current) {
-      const t = window.setTimeout(() => ref.current?.querySelector<HTMLElement>("#tp-scan")?.focus(), 50);
+      const t = window.setTimeout(() => ref.current?.querySelector<HTMLElement>('#tp-scan, input[data-entry="1"]')?.focus(), 50);
       pernahAktif.current = true;
       return () => window.clearTimeout(t);
     }
@@ -238,7 +239,7 @@ export default function App() {
   const reloadSetting = useCallback(async () => setSetting((await api.getSettings()) ?? {}), []);
   useEffect(() => { reloadSetting().catch(() => undefined); api.dbPath().then(setDbPath).catch(() => undefined); }, [reloadSetting, mulaiKe]);
 
-  // Menutup jendela (tombol X) di komputer Pusat saat masih ada kasir tersambung: tanya dulu.
+  // Menutup jendela (tombol X): di komputer Pusat yang masih punya kasir tersambung, tanya dulu. Selain itu buat cadangan otomatis, sama seperti menu Keluar.
   useEffect(() => {
     let lepas: (() => void) | null = null;
     let batal = false;
@@ -246,7 +247,10 @@ export default function App() {
       getCurrentWindow().onCloseRequested(async (ev) => {
         if (izinTutup.current) return;
         const n = await kasirTersambungSekarang();
-        if (n > 0) { ev.preventDefault(); setKasirMasihAda(n); setKonfirmKeluar(true); }
+        if (n > 0) { ev.preventDefault(); setKasirMasihAda(n); setKonfirmKeluar(true); return; }
+        // Jendela baru ditutup setelah fungsi ini selesai, jadi cadangan otomatis sempat dibuat. Menekan X lagi langsung menutup.
+        izinTutup.current = true;
+        await cadanganSaatKeluar();
       }).then((f) => { if (batal) f(); else lepas = f; }).catch(() => undefined);
     } catch { /* bukan di jendela Tauri */ }
     return () => { batal = true; lepas?.(); };
@@ -257,7 +261,8 @@ export default function App() {
     // Layar kasir ikut dipertahankan saat Anda pindah ke layar lain; yang keranjangnya kosong dilepas.
     setHidup((h) => {
       const n = { ...h };
-      if (adaKasir(cur)) n[cur] = true;
+      // Tidak ada di `isiKasir` = baru saja dilepas lewat tombol Tutup (`lepasKasir`), jadi jangan dipasang lagi.
+      if (adaKasir(cur) && isiKasir.current[cur] !== undefined) n[cur] = true;
       if (adaKasir(page)) n[page] = true;
       for (const k of ["jual", "beli"] as const) if (k !== page && isiKasir.current[k] === 0) delete n[k];
       return n;
@@ -370,56 +375,53 @@ export default function App() {
 
   const page = child.page;
   const activeKey = tombolAktif(page, child.tab);
-  const renderToolBtn = (b: ToolBtn, showSep: boolean) => {
+  /**
+   * Tombol menu: gambar besar dengan nama di bawahnya, supaya menu dikenali dari bentuk dan warnanya tanpa dibaca dulu.
+   * `kecil` untuk Ganti Pengguna dan Keluar di bar judul macOS yang rendah: ikon garis di samping nama.
+   */
+  const renderToolBtn = (b: ToolBtn, showSep: boolean, kecil = false) => {
     const active = activeKey === b.key;
     const openMenu = popup?.key === b.key;
-    const isKeluar = b.key === "keluar";
-    const sesi = b.key === "logoff" || isKeluar;
-    // Tombol yang membuka daftar menu diberi tanda panah, supaya beda dengan tombol yang langsung berpindah layar.
     const bukaMenu = !!MENU_HEADER.find((m) => m.nama === b.menu)?.children.length;
-    const Ikon = b.icon;
+    const nama = b.key === "home" && getLocal("home") === "Dashboard" ? "Dashboard" : b.caption;
+    // Di Windows semua tombol berbagi satu baris (tidak ada bar judul gabungan), jadi di jendela setengah layar dirapatkan supaya Keluar tetap terlihat.
+    const sempitWindows = !kecil && !bilahMac;
+    const IkonKecil = b.key === "keluar" ? PowerIcon : LogOutIcon;
     return (
-      <span key={b.key} className="flex items-center">
-        {showSep && <Separator orientation="vertical" className="ml-1 mr-1.5 h-5 bg-foreground/20 data-vertical:self-center" />}
+      <span key={b.key} className={cn("flex shrink-0", kecil ? "items-center" : "items-stretch")}>
+        {showSep && <Separator orientation="vertical" className={cn("mx-1.5 bg-foreground/20 data-vertical:self-center", kecil ? "h-5" : "h-9", sempitWindows && "@max-[860px]/nav:mx-0.5")} />}
         <Button
           type="button"
           variant="ghost"
           size="default"
+          data-slot={kecil ? "tombol-sesi" : "tombol-menu"}
           aria-haspopup={bukaMenu ? "menu" : undefined}
           aria-expanded={bukaMenu ? openMenu : undefined}
           aria-current={active ? "page" : undefined}
-          aria-label={sesi ? b.caption : undefined}
-          title={sesi ? b.caption : undefined}
           className={cn(
-            "group/tb h-8 gap-1.5 border-0 px-2 text-[13px] font-medium text-foreground shadow-none transition-colors @min-[1480px]/nav:px-2.5",
-            isKeluar
-              ? "hover:bg-destructive/12 hover:text-destructive"
-              : "hover:bg-foreground/6 hover:text-foreground",
-            openMenu && !active && "bg-foreground/8",
-            // Menu aktif: netral seperti aplikasi Apple (kartu putih timbul), bukan blok biru.
-            active && "bg-background font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-background hover:text-foreground",
+            "relative border-0 text-xs font-medium text-foreground shadow-none transition-colors hover:bg-foreground/7 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            kecil
+              ? "h-8 gap-1.5 px-2"
+              : "h-full min-w-14 flex-col gap-1 rounded-none px-1.5 @min-[900px]/nav:min-w-20 @min-[900px]/nav:px-2.5",
+            sempitWindows && "@max-[860px]/nav:min-w-11 @max-[860px]/nav:px-0.5",
+            b.key === "keluar" && "hover:bg-destructive/12 hover:text-destructive",
+            openMenu && "bg-foreground/10 aria-expanded:bg-foreground/10",
+            // Menu aktif: latar putih dan garis biru di bawah. Ikonnya sudah berwarna, jadi warna saja tidak cukup sebagai penanda.
+            active && "bg-card hover:bg-card after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-primary",
           )}
           // Klik mouse tidak memindahkan fokus dari kolom scan, supaya scan berikutnya tetap masuk ke kasir.
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => press(b, e.currentTarget)}
         >
-          <Ikon
-            aria-hidden
-            className={cn(
-              "size-4 shrink-0",
-              // Seragam: semua tombol navigasi tampil teks+panah di bawah 1480px (termasuk zoom 115%/125%) dan ikon+teks saat ruang benar-benar cukup.
-              !sesi && "hidden @min-[1480px]/nav:block",
-              active ? "text-foreground" : "text-foreground/60",
-              // Keluar tidak boleh jadi yang paling mencolok: netral, merah hanya saat disorot.
-              isKeluar && "text-foreground/70 group-hover/tb:text-destructive",
-            )}
-          />
-          {/* Ganti Pengguna dan Keluar selalu berlabel: ikon power dan ikon keluar mudah tertukar kalau berdiri sendiri. */}
-          <span>{b.key === "home" && getLocal("home") === "Dashboard" ? "Dashboard" : b.caption}</span>
-          {bukaMenu && (
-            <ChevronDownIcon aria-hidden
-              className={cn("-ml-0.5 size-3 shrink-0 transition-transform", "text-foreground/45", openMenu && "rotate-180")} />
-          )}
+          {kecil
+            ? <IkonKecil aria-hidden className="size-4 shrink-0 text-current opacity-70" />
+            : <img src={GAMBAR_MENU[b.key]} alt="" draggable={false} data-slot="gambar-menu" className="size-7.5 shrink-0 [@media(max-height:640px)]:size-6" />}
+          {/* Ruang untuk huruf tebal sudah disiapkan (before), jadi tombol lain tidak bergeser saat menu aktif berganti. */}
+          <span data-nama={nama}
+            className={cn("leading-4 before:block before:h-0 before:overflow-hidden before:font-semibold before:content-[attr(data-nama)] before:invisible",
+              active && "font-semibold", sempitWindows && "@max-[860px]/nav:text-2xs")}>
+            {nama}
+          </span>
         </Button>
       </span>
     );
@@ -436,13 +438,13 @@ export default function App() {
           data-slot="tombol-versi-baru"
           aria-label={`Versi baru ${versiBaru.versi} tersedia. Klik untuk memperbarui.`}
           title={`Versi baru ${versiBaru.versi} tersedia`}
-          className="relative h-8 gap-1.5 px-2 text-[13px] font-medium text-primary hover:bg-foreground/6 hover:text-primary"
+          className="relative h-8 gap-1.5 self-center px-2 text-xs @max-[860px]/nav:px-1.5 font-medium text-foreground hover:bg-foreground/6 hover:text-foreground"
           onMouseDown={(e) => e.preventDefault()}
           onClick={bukaPembaruan}
         >
-          <CircleArrowDownIcon className="size-4" />
+          <CircleArrowDownIcon className="size-4 text-primary" />
           <span className="hidden @min-[1480px]/nav:inline">Versi Baru</span>
-          <span aria-hidden className="absolute top-1 left-[18px] size-2 rounded-full bg-primary ring-2 ring-muted" />
+          <span aria-hidden className="absolute top-1 left-[18px] size-2 rounded-full bg-primary ring-2 ring-bilah" />
         </Button>
       )}
       <Button
@@ -451,11 +453,11 @@ export default function App() {
         size="sm"
         aria-label={resolvedTheme === "dark" ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
         title={resolvedTheme === "dark" ? "Mode Terang (ramah mata di ruangan terang)" : "Mode Gelap (redup)"}
-        className="h-8 gap-1.5 px-2 text-[13px] font-medium text-foreground/80 hover:bg-foreground/6 hover:text-foreground"
+        className="h-8 gap-1.5 self-center px-2 text-xs @max-[860px]/nav:px-1.5 font-medium text-foreground/80 hover:bg-foreground/6 hover:text-foreground"
         onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       >
         {resolvedTheme === "dark" ? <SunIcon className="size-4 text-warning" /> : <MoonIcon className="size-4" />}
-        <span className="hidden @min-[1480px]/nav:inline">{resolvedTheme === "dark" ? "Terang" : "Gelap"}</span>
+        <span className="hidden @min-[1080px]/nav:inline">{resolvedTheme === "dark" ? "Terang" : "Gelap"}</span>
       </Button>
     </>
   );
@@ -465,19 +467,19 @@ export default function App() {
         {bilahMac && (
           // Bar judul gabungan macOS, seperti Excel: tombol jendela di kiri, judul di tengah, alat di kanan.
           // Tingginya dibagi zoom tampilan supaya tetap sejajar dengan tombol jendela (trafficLightPosition di tauri.conf.json).
-          <header className="mdi-bilah-judul no-print @container/nav grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 bg-muted px-2.5" data-tauri-drag-region>
+          <header className="mdi-bilah-judul no-print @container/nav grid min-w-0 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 bg-bilah px-2.5" data-tauri-drag-region>
             {/* Kolom kiri dan kanan sama lebar, jadi judul tepat di tengah jendela; kalau sempit, judul yang terpotong. */}
             <div className="mdi-bilah-kiri flex items-center gap-0.5 self-stretch" data-tauri-drag-region>{alatStatus}</div>
             {/* Seperti nama file di Excel: nama toko tebal, nama layar lebih redup. */}
-            <span className="pointer-events-none truncate text-center text-[13px] text-foreground/60">
+            <span className="pointer-events-none truncate text-center text-xs text-foreground/70">
               <span className="font-semibold text-foreground">{setting.namausaha || "KasirJet"}</span> — {child.caption}
             </span>
             <div className="flex items-center justify-end gap-0.5 self-stretch" data-tauri-drag-region>
-              {sessionButtons.map((b, i) => renderToolBtn(b, i > 0))}
+              {sessionButtons.map((b, i) => renderToolBtn(b, i > 0, true))}
             </div>
           </header>
         )}
-        <nav className="mdi-toolbar no-print @container/nav flex h-11 items-center gap-0.5 overflow-x-auto border-b border-border bg-muted px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Menu utama" ref={toolbarRef}>
+        <nav className="mdi-toolbar no-print @container/nav flex h-16 items-stretch overflow-x-auto border-b border-border bg-bilah px-1.5 [scrollbar-width:none] [@media(max-height:640px)]:h-13 [&::-webkit-scrollbar]:hidden" aria-label="Menu utama" ref={toolbarRef}>
           {mainButtons.map((b, i) => renderToolBtn(b, i > 0 && !!b.sepBefore))}
           {!bilahMac && (
             <>
@@ -533,7 +535,7 @@ export default function App() {
             </div>
           </section>
         </main>
-        <footer className="mdi-status no-print flex h-7 items-center gap-2.5 border-t border-border bg-muted px-3 text-xs text-foreground/80">
+        <footer className="mdi-status no-print flex h-7 min-w-0 items-center gap-2.5 border-t border-border bg-muted px-3 text-xs text-foreground/80">
           {/* Nama layar yang sedang dibuka (di VB tampil sebagai [Nama Layar] di judul jendela). */}
           <span className="shrink-0 truncate font-semibold text-foreground" aria-live="polite">{child.caption}</span>
           <Separator orientation="vertical" className="h-3.5 bg-foreground/20 data-vertical:self-center" />
@@ -590,7 +592,7 @@ export default function App() {
           <div className="p-4"><KomputerPusat /></div>
         </ModalFrame>
       )}
-      <Notifikasi aktif diKasir={adaKasir(page)} onBuka={() => open("piutang", undefined, "jatuhtempo" as Tab)} />
+      <Notifikasi aktif onBuka={() => open("piutang", undefined, "jatuhtempo" as Tab)} />
       {info && (
         <Modal title="Informasi" onClose={() => setInfo("")} footer={<Button autoFocus onClick={() => setInfo("")}>Tutup</Button>}>
           <p>{info}</p>
@@ -604,7 +606,7 @@ export default function App() {
           )}
           {(kasirBelumBayar() || kasirMasihAda === 0) && (
             <p>{kasirBelumBayar()
-              ? "Masih ada transaksi yang belum dibayar. Kalau Anda menutup KasirJet, barang di transaksi itu hilang. Tetap tutup KasirJet?"
+              ? "Masih ada transaksi yang belum dibayar. Barangnya tersimpan di komputer ini dan bisa Anda lanjutkan saat masuk lagi. Tutup KasirJet sekarang?"
               : "Tutup KasirJet sekarang?"}</p>
           )}
         </Modal>
@@ -612,7 +614,7 @@ export default function App() {
       {konfirmLogoff && (
         <Modal title="Ganti Pengguna" onClose={() => setKonfirmLogoff(false)}
           footer={<><Button variant="outline" onClick={() => setKonfirmLogoff(false)}>Tidak</Button><Button autoFocus onClick={() => { setKonfirmLogoff(false); void logout(); }}>Ya, ganti pengguna</Button></>}>
-          <p>Masih ada transaksi yang belum dibayar. Kalau Anda ganti pengguna, barang di transaksi itu hilang. Tetap ganti pengguna?</p>
+          <p>Masih ada transaksi yang belum dibayar. Barangnya tersimpan di komputer ini dan bisa Anda lanjutkan saat masuk lagi. Ganti pengguna sekarang?</p>
         </Modal>
       )}
     </AppCtx.Provider>

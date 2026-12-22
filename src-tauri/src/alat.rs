@@ -2,9 +2,10 @@
 //! Semua tindakan yang menghapus atau mengubah banyak data membuat cadangan lebih dulu.
 
 use crate::auth::{Session, User};
-use crate::database::{backup_ke, folder_bawaan, hanya_manager, hanya_pengelola};
+use crate::database::{backup_bergilir, backup_ke, folder_bawaan, hanya_manager, hanya_pengelola};
 use crate::db::{e, rows, to_json, Db, Res};
 use crate::kas::hitung_ulang_saldo;
+use crate::trans::rupiah;
 use rusqlite::{params, Connection};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -191,7 +192,7 @@ fn hapus_satu(tx: &Connection, notrans: &str) -> Res<()> {
         .query_row("SELECT COUNT(*) FROM transaksidetil WHERE notrans = ?1 AND COALESCE(jmlretur,0) > 0", params![notrans], |r| r.get(0))
         .map_err(e)?;
     if retur > 0 {
-        return Err(format!("Transaksi {notrans} tidak bisa dihapus karena pernah diretur. Hapus dulu returnya."));
+        return Err(format!("Transaksi {notrans} tidak bisa dihapus karena pernah diretur. Hapus dulu returnya di Alat Bantu Program, tab Hapus Transaksi."));
     }
     let bayar: i64 = tx
         .query_row("SELECT COUNT(*) FROM trkartupiutang WHERE noreftrans = ?1 AND COALESCE(jmlterbayar,0) > 0", params![notrans], |r| r.get(0))
@@ -348,6 +349,48 @@ pub fn hapus_transaksi(conn: &mut Connection, daftar: &[String], folder: &Path) 
     hitung_ulang_saldo(&tx)?;
     tx.commit().map_err(e)?;
     Ok(json!({ "dihapus": daftar.len(), "cadangan": cadangan.display().to_string() }))
+}
+
+/* ---------------- Batalkan satu nota dari layar Laporan ---------------- */
+
+/// Awalan catatan pembatalan di `applog`. Laporan "Nota Dibatalkan" (`report.rs`, "nota_batal") mencari lewat awalan ini.
+pub const LOG_BATAL: &str = "Nota dibatalkan: ";
+/// Cadangan sebelum pembatalan digilir, karena pembatalan bisa terjadi beberapa kali sehari.
+const CADANGAN_BATAL_MAKS: usize = 10;
+
+/// Batalkan satu nota: aturan dan akibatnya sama dengan Hapus Transaksi, ditambah catatan siapa, kapan, dan alasannya.
+/// Catatannya satu transaksi database dengan penghapusannya, jadi tidak ada nota yang hilang tanpa jejak.
+pub fn batalkan_nota_pada(conn: &mut Connection, user: &User, notrans: &str, alasan: &str, folder: &Path) -> Res<Value> {
+    let (notrans, alasan) = (notrans.trim(), alasan.trim());
+    if alasan.is_empty() {
+        return Err("Alasan pembatalannya belum diisi.".into());
+    }
+    let (kode, tgl, total): (String, String, f64) = conn
+        .query_row(
+            "SELECT COALESCE(kode,''), COALESCE(tgltrans,''), COALESCE(NULLIF(totaltrans,0), jmltrans, 0) FROM transaksi WHERE notrans = ?1",
+            params![notrans],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .map_err(|_| format!("Nota {notrans} tidak ditemukan. Mungkin sudah dibatalkan sebelumnya."))?;
+    let jenis = match kode.as_str() {
+        "TJ" => "Penjualan",
+        "TB" => "Pembelian",
+        "RJ" => "Retur penjualan",
+        "RB" => "Retur pembelian",
+        _ => return Err(format!("Nota {notrans} bukan penjualan, pembelian, atau retur, jadi tidak bisa dibatalkan di sini.")),
+    };
+    let cadangan = backup_bergilir(conn, folder, "sebelum-batal-nota", CADANGAN_BATAL_MAKS)?;
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(e)?;
+    hapus_satu(&tx, notrans)?;
+    hitung_ulang_saldo(&tx)?;
+    let tgl = tgl.get(..10).map(|t| t.split('-').rev().collect::<Vec<_>>().join("/")).unwrap_or(tgl);
+    tx.execute(
+        "INSERT INTO applog (tgl, jam, kodekaryawan, keterangan, noref) VALUES (date('now','localtime'), time('now','localtime'), ?1, ?2, ?3)",
+        params![user.kodekaryawan, format!("{LOG_BATAL}{jenis} {tgl}, Rp {}. Alasan: {alasan}", rupiah(total)), notrans],
+    )
+    .map_err(e)?;
+    tx.commit().map_err(e)?;
+    Ok(json!({ "notrans": notrans, "cadangan": cadangan.display().to_string() }))
 }
 
 /* ---------------- Hapus data ---------------- */
@@ -564,6 +607,15 @@ pub fn alat_hapus_transaksi(k: &Konteks, db: &Db, session: &Session, daftar: Vec
     let mut conn = db.lock()?;
     let f = folder_aman(k, &conn, folder.as_deref())?;
     hapus_transaksi(&mut conn, &daftar, &f)
+}
+
+#[perintah]
+pub fn batalkan_nota(db: &Db, session: &Session, notrans: String, alasan: String) -> Res<Value> {
+    let user = session.user()?;
+    hanya_manager(&user)?;
+    let mut conn = db.lock()?;
+    let folder = folder_bawaan(&conn)?;
+    batalkan_nota_pada(&mut conn, &user, &notrans, &alasan, &folder)
 }
 
 #[derive(Deserialize)]

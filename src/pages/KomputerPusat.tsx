@@ -102,12 +102,15 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
     "Putuskan Komputer Kasir", undefined, "Ya, putuskan",
   );
 
+  // Satu tombol biru saja: selama izin Windows belum ada, menambah komputer kasir belum ada gunanya.
+  const izinPerlu = k.izinFirewall === "belum" || k.izinFirewall === "berbeda";
+
   return (
     <div className="flex flex-col gap-3">
       {k.perluMulaiUlang && <Alert kind="info">Tutup lalu buka lagi KasirJet supaya komputer ini mulai menjadi Pusat.</Alert>}
       {k.galat && <Alert>{k.galat}</Alert>}
       {err && <Alert>{err}</Alert>}
-      {(k.izinFirewall === "belum" || k.izinFirewall === "berbeda") && (
+      {izinPerlu && (
         <div className="flex flex-col gap-2" data-slot="izin-windows">
           <Alert kind="info">
             {k.izinFirewall === "berbeda"
@@ -150,14 +153,14 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
             Kalau semua komputer kasir Anda sudah tersambung, tekan Selesai menyambungkan.
           </Alert>
           <div>
-            <Button type="button" variant="default" size="sm" className="h-8 px-4 text-xs font-semibold" onClick={() => void selesaiMenyambungkan()}>Selesai menyambungkan</Button>
+            <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-4 text-xs font-semibold" onClick={() => void selesaiMenyambungkan()}>Selesai menyambungkan</Button>
           </div>
         </div>
       )}
 
       {manager && (
         <Bagian judul="Kode sambung" aksi={
-          <Button type="button" variant="default" size="sm" className="h-7 px-3 text-xs font-semibold" onClick={() => void buatKode()}>Tambah komputer kasir</Button>
+          <Button type="button" variant={izinPerlu ? "outline" : "default"} size="sm" className="h-7 px-3 text-xs font-semibold" onClick={() => void buatKode()}>Tambah komputer kasir</Button>
         }>
           {kode ? (
             <div className="flex flex-col gap-1 text-xs">
@@ -196,7 +199,7 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
                 <TableRow key={p.id}>
                   <TableCell className="font-medium">
                     {p.namaKomputer}
-                    {p.otomatis && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-foreground" data-slot="tanpa-kode">Tanpa kode</span>}
+                    {p.otomatis && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-2xs font-semibold text-foreground" data-slot="tanpa-kode">Tanpa kode</span>}
                   </TableCell>
                   <TableCell>{p.pengguna ?? "-"}</TableCell>
                   <TableCell className="text-muted-foreground">{waktuLalu(p.terakhirTerlihat)}</TableCell>
@@ -266,12 +269,12 @@ function IsiKasir(props: { k: StatusKomputer; manager: boolean }) {
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="kp-nama" className="text-xs font-medium text-foreground">Nama komputer Pusat</Label>
               <Input id="kp-nama" value={nama} onChange={(e) => setNama(e.target.value)} placeholder="Nama komputer atau alamatnya"
-                className="h-8 border-foreground/25 bg-background text-xs" />
+                className="h-8 border-isian bg-background text-xs" />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="kp-kode" className="text-xs font-medium text-foreground">Kode sambung</Label>
               <Input id="kp-kode" value={kode} onChange={(e) => setKode(e.target.value)} placeholder="6 angka" inputMode="numeric" maxLength={8}
-                className="h-8 w-40 border-foreground/25 bg-background text-xs tabular-nums" />
+                className="h-8 w-40 border-isian bg-background text-xs tabular-nums" />
               <p className="text-muted-foreground">Kode sambung tampil di layar Komputer Pusat.</p>
             </div>
             {err && <Alert>{err}</Alert>}

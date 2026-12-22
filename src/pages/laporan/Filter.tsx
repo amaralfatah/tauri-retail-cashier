@@ -35,7 +35,7 @@ function Pilih(props: { who: Who; rows: Row[]; onPick: (kode: string) => void; o
   const list = props.rows.filter((r) => `${r[key]} ${r[name]}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 300);
   return (
     <Modal title={`Pilih ${JUDUL[props.who]}`} onClose={props.onClose} footer={<Button variant="outline" className="h-8 text-xs" onClick={props.onClose}>Tutup <Kbd>Esc</Kbd></Button>}>
-      <Input autoFocus className="h-8 text-xs" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ketik kode atau nama..." />
+      <Input aria-label="Cari kode atau nama" autoFocus className="h-8 text-xs" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ketik kode atau nama..." />
       <div className="tp-scroll-always max-h-70 rounded-md border border-border bg-card font-sans text-xs text-foreground">
         <Table className="border-collapse">
           <TableBody>
@@ -97,7 +97,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
       <Label className="text-xs text-muted-foreground">{label}</Label>
       <div className="grid grid-cols-[150px_1fr] gap-2">
         <InputGroup className="h-8">
-          <InputGroupInput
+          <InputGroupInput aria-label={label}
             data-vb={vbKode}
             className="text-xs"
             value={f[who] ?? ""}
@@ -110,7 +110,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
-        <Input readOnly tabIndex={-1} value={namaDari(who) || "Semua"} className="h-8 bg-muted/40 text-xs text-muted-foreground" />
+        <Input aria-label={label} readOnly tabIndex={-1} value={namaDari(who) || "Semua"} className="h-8 bg-muted/40 text-xs text-muted-foreground" />
       </div>
     </div>
   );

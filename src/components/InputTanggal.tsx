@@ -79,7 +79,7 @@ export function InputTanggal({ onClick, onKeyDown, onBlur, ref: refLuar, ...prop
             defaultMonth={dipilih}
             onSelect={pilih}
             className="p-2 [--cell-size:--spacing(6.5)]"
-            classNames={{ month: "flex w-full flex-col gap-1.5", week: "mt-0.5 flex w-full", weekday: "flex-1 text-[0.7rem] font-medium text-muted-foreground select-none" }}
+            classNames={{ month: "flex w-full flex-col gap-1.5", week: "mt-0.5 flex w-full", weekday: "flex-1 text-xs font-medium text-muted-foreground select-none" }}
           />
         </PopoverContent>
       </Popover>

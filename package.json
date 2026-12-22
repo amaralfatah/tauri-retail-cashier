@@ -13,7 +13,9 @@
     "tes:jam": "node --test tools/jam-pusat.test.mjs",
     "tes:simpan": "node --test tools/perintah-simpan.test.mjs",
     "tes:menu": "node --test tools/menu-shell.test.mjs",
-    "tes:reset": "node --test tools/kode-reset.test.mjs"
+    "tes:reset": "node --test tools/kode-reset.test.mjs",
+    "tes:draf": "node --test tools/draf.test.mjs",
+    "tes:kolom": "node --test tools/lebar-kolom.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

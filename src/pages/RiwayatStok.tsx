@@ -86,7 +86,7 @@ export function RiwayatStok(props: { kodebarang: string; onClose: () => void }) 
   const kotak = (label: string, isi: string, className = "") => (
     <div className="flex min-w-0 flex-col gap-1">
       <Label className="text-xs font-medium text-foreground">{label}</Label>
-      <Input readOnly value={isi} className={`h-8 bg-muted text-xs ${className}`} />
+      <Input aria-label={label} readOnly value={isi} className={`h-8 bg-muted text-xs ${className}`} />
     </div>
   );
   const keyOf = useMemo(() => {

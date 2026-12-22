@@ -9,6 +9,7 @@ jadi tata letak layar lama boleh dipakai. Nama aplikasinya sekarang KasirJet (li
 - `npx tsc --noEmit -p .`: cek tipe. Wajib bersih sebelum selesai.
 - `npm run build`: build tampilan. Wajib berhasil sebelum selesai.
 - `cargo test` di `src-tauri/`: tes backend, termasuk tes E2E siklus toko (`src-tauri/src/tests_e2e.rs`).
+- `npm run tes:draf`, `tes:kolom`, `tes:simpan`, `tes:menu`, `tes:pengaturan`, `tes:jam`: tes kecil tampilan di `tools/`.
 - Lihat tampilan tanpa Tauri: buka `http://localhost:1420` di browser biasa saat `npm run dev` atau `tauri dev` berjalan.
   `src/dev/tauriMock.ts` meniru backend dengan data contoh, hanya saat pengembangan dan hanya di luar jendela Tauri.
   Perintah yang belum ditiru mengembalikan `null` dan tercatat di console sebagai `[tauriMock]`. Tambahkan ke switch-nya kalau perlu.
@@ -82,14 +83,33 @@ Ambil bentuk shadcn (sudut membulat, Inter, garis rapi), tetapi pertahankan keku
 - Kontras tinggi. Label form dan kepala tabel berwarna teks utama (hitam), bukan `text-muted-foreground`.
   Abu-abu hanya untuk teks yang memang sekunder (keterangan di panel gelap, status bar).
 - Setiap bagian layar punya penanda warna: panel angka besar `bg-display text-display-foreground` (selalu gelap,
-  juga di mode gelap), judul bonus `bg-success text-success-foreground`, kepala tabel, toolbar, header, dan footer berlatar `bg-muted` (abu netral).
+  juga di mode gelap), judul bonus `bg-success text-success-foreground`, kepala tabel, toolbar, dan footer berlatar `bg-muted` (abu netral).
+  Header (bar judul dan menu) punya latar sendiri, `bg-bilah`: sedikit kebiruan dan lebih gelap dari isi layar, supaya menu dan tempat bekerja langsung terbedakan.
 - Netral seperti aplikasi Apple: semua warna netral di `index.css` abu-abu murni (chroma 0), dan biru (`--primary`,
-  biru sistem Apple) hanya untuk tombol aksi utama, tautan, baris terpilih, dan cincin fokus. Jangan pakai
+  sedikit lebih gelap dari biru sistem Apple supaya tulisan putih di atasnya minimal 4,5:1) hanya untuk tombol aksi utama, tautan, baris terpilih, dan cincin fokus. Selain `bg-bilah` di header, jangan pakai
   latar biru tipis (`bg-primary/6`, `color-mix(... var(--primary) ...)`) untuk permukaan; pakai `bg-muted` atau `bg-accent`.
-- Kepala tabel lebih tegas dari isinya (tebal, hitam). Isi tabel 14px.
-- Ikon header navigasi memakai Lucide (didaftarkan di `TOOLBAR`, `src/vb/shell.ts`), berwarna `text-primary`;
-  menu aktif berlatar `bg-primary`. Jangan kembali ke ikon PNG lama: sulit dirawat dan tidak ikut mode gelap.
+- Kepala tabel lebih tegas dari isinya (tebal, hitam).
+- **Skala huruf diatur di satu tempat**, `@theme` di `src/index.css`, dan sengaja lebih besar dari bawaan Tailwind karena sebagian pengguna lanjut usia:
+  `text-2xs` 12px (hanya label pintasan dan label panel angka), `text-xs` 14px (label, tombol, menu, keterangan), `text-sm` 16px (isi tabel transaksi, pesan),
+  `--text-tabel` 15px (tabel daftar dan laporan; 14px di jendela di bawah 900px). Jangan menulis `text-[11px]` dan sejenisnya, dan jangan ada teks di bawah 12px.
+  Huruf membesar di dalam kotak yang sama: label kepala layar transaksi memakai `leading-4` supaya kotak isian di bawahnya tidak bergeser.
+  Hasil cetak (struk, label, laporan) punya ukuran sendiri dan tidak ikut skala ini.
+- Notifikasi dan toast muncul 96px dari bawah supaya tidak menutupi bilah tombol. Notifikasi ada di bawah dialog (`z-40`).
+- **Tombol menu di header: gambar 30px dengan nama di bawahnya** (`renderToolBtn` di `App.tsx`), supaya menu dikenali tanpa dibaca dulu; pengguna Toko Pro lama terbiasa dengan ikon besar.
+  Gambarnya SVG di `src/assets/ikon-menu/`, didaftarkan di `src/vb/ikonMenu.ts` lewat `key` di `TOOLBAR`. Gayanya Fluent Color dari Microsoft (MIT, `LISENSI.txt`);
+  keranjang, truk, kardus, uang, dan Keluar digambar sendiri dengan gaya yang sama, karena tidak ada di sana. Gambar ini satu-satunya yang boleh memakai `#hex`. Id gradien harus unik per file.
+  Menu aktif ditandai latar `bg-card`, garis `bg-primary` 3px di bawah, dan nama tebal, jadi tidak bergantung pada warna ikon. Ruang huruf tebal disiapkan lebih dulu supaya tombol lain tidak bergeser.
+  Tinggi baris menu 64px, 52px kalau tinggi jendela 640px atau kurang (mis. ukuran tampilan 125%). Di Windows Ganti Pengguna dan Keluar ada di baris yang sama; di bawah 860px semuanya dirapatkan supaya Keluar tetap terlihat.
+  Ikon lain di aplikasi tetap Lucide. Kelompok di Home memakai gambar menu yang sama.
   Tombol header memakai `onMouseDown` preventDefault supaya klik tidak mengambil fokus dari kolom scan kasir.
+- **Syarat aksesibilitas (WCAG 2.2 AA), berlaku untuk layar dan dialog baru:**
+  - Garis kotak isian, pilihan, dan centang memakai `border-isian` (minimal 3:1). `border-input`, `border-border`, dan `border-foreground/20` terlalu pucat untuk kotak yang bisa diisi.
+  - Setiap kotak isian punya nama: `<Label htmlFor>` atau `aria-label` yang sama dengan label terlihatnya. Di layar transaksi pakai `aria-label`, karena layar jual dan beli terpasang bersamaan sehingga `id` tetap bisa ganda. Kotak angka: `label` di `NumInput`, `NAMA_ANGKA` untuk `VNum`.
+  - Sasaran klik minimal 24x24px, termasuk area labelnya.
+  - Satu tombol biru per layar atau dialog. Tombol pilihan yang sedang aktif (mis. Cara bayar) tidak dihitung.
+  - Tab tidak boleh terjebak: `VbGrid` melepas Tab di kolom paling ujung. Dialog memakai `Modal` atau `ModalFrame`, yang mengatur fokus lewat `src/lib/fokusDialog.ts`
+    (kursor masuk saat dibuka, Tab berputar di dalam, kembali ke tempat semula saat ditutup). Dialog dengan kerangka sendiri memanggil `putarTab`.
+  - Judul kolom tabel isian tidak terpotong di jendela sempit (`src/lib/lebarKolom.ts`).
 - Fokus keyboard selalu terlihat: `--ring` berwarna biru tema, dan kotak yang hanya bisa dibaca tetap menampilkan cincin fokus.
   Teks kecil (mis. label pintas F4 di tombol) tetap minimal 4,5:1 terhadap latarnya.
 
@@ -150,6 +170,17 @@ Ambil bentuk shadcn (sudut membulat, Inter, garis rapi), tetapi pertahankan keku
 - **Menu header disusun menurut pekerjaan** di `SUSUNAN_MENU` (`src/vb/shell.ts`): pilihan Master Data lama tersebar ke Penjualan, Pembelian, Barang, dan Pengaturan.
   Pindahkan pilihan di sana, jangan di `menu.json` atau `mdmenu`, karena `idmenu` dan induk aslinya dipakai hak akses yang tersimpan. Tombol aktif di header ikut sendiri (`tombolAktif`).
 - **Nama layar** tampil di kiri status bar (`child.caption`), pengganti `[Nama Layar]` di judul jendela VB.
+- **Layar kasir sudah dihafal 8 tahun.** Perbaikan di layar penjualan, pembelian, retur, opname, dan stok awal hanya berupa tambahan yang
+  muncul saat dibutuhkan. Jangan memindah kontrol, mengganti shortcut, atau mengubah arti Enter. Alasannya ada di `docs/rancangan-kemudahan-pakai.md`.
+- **Kabar berhasil** pakai `msg.kabar(teks)`, yang menutup sendiri. `msg.alert` untuk pesan yang harus dibaca; argumen ketiganya (`{ label, onClick }`)
+  menambah satu tombol di kiri Tutup, dan Enter tetap Tutup. `useMsgBox` mengembalikan fokus ke kotak semula, jadi layar tidak perlu mengaturnya sendiri.
+- **Draf isian** (`src/components/DrafIsian.tsx`, `src/lib/draf.ts`): layar isian baru memakai `useDraf` dan `<KartuDraf>` di dalam pembungkus tabel yang `relative`.
+  Layar tetap dibuka kosong; isian lama hanya kembali kalau pengguna memintanya. Panggil `draf.catatBatal()` sebelum mengosongkan layar.
+  Draf disimpan di `localStorage` per komputer dan per pengguna, karena komputer Kasir tidak membuka database. `pulihkan` wajib memeriksa
+  `drafSudahTersimpan` supaya nota yang sudah tersimpan tidak dibuat dua kali.
+- **Barang belum terdaftar**: pakai `useBarangCepat` (`src/components/BarangCepat.tsx`). Jangan dipasang di layar jual.
+- **Batalkan Nota** (`alat::batalkan_nota`, tombolnya di `Laporan.tsx`) selalu mencatat ke `applog` dengan awalan `LOG_BATAL`.
+  Laporan Nota Dibatalkan membaca awalan itu, jadi jangan mengubahnya.
 - Setting per komputer dari VB tetap dihormati, mis. `autoLoad` (cari sambil mengetik di Cari Barang dan Data Barang).
 
 ## Mengubah susunan database

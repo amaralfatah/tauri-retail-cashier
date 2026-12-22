@@ -1,7 +1,3 @@
-import {
-  ChartColumnIcon, CircleHelpIcon, HouseIcon, LogOutIcon, type LucideIcon, PackageIcon, PowerIcon,
-  SettingsIcon, ShoppingCartIcon, TruckIcon, WalletIcon,
-} from "lucide-react";
 import menuData from "./menu.json";
 import type { MasterTable } from "../api";
 import type { Tab } from "../pages/Laporan";
@@ -212,21 +208,21 @@ export function allowedFor(kasir: boolean, node: MenuNode, ditolak?: ReadonlySet
 
 /**
  * Tombol bilah alat utama (tbMenu) dan menu yang dibukanya.
- * Ikon dari Lucide (sama dengan ikon lain di aplikasi), jadi mengganti ikon cukup mengganti satu nama di sini.
+ * Gambarnya ada di `ikonMenu.ts`, dicocokkan lewat `key`.
  */
-export interface ToolBtn { key: string; caption: string; icon: LucideIcon; menu?: string; sepBefore?: boolean }
+export interface ToolBtn { key: string; caption: string; menu?: string; sepBefore?: boolean }
 export const TOOLBAR: ToolBtn[] = [
-  { key: "home", caption: "Home", icon: HouseIcon },
-  { key: "logoff", caption: "Ganti Pengguna", icon: LogOutIcon },
-  { key: "jual", caption: "Penjualan", icon: ShoppingCartIcon, menu: "mnTRPenjualan", sepBefore: true },
-  { key: "beli", caption: "Pembelian", icon: TruckIcon, menu: "mnTRPembelian" },
+  { key: "home", caption: "Home" },
+  { key: "logoff", caption: "Ganti Pengguna" },
+  { key: "jual", caption: "Penjualan", menu: "mnTRPenjualan", sepBefore: true },
+  { key: "beli", caption: "Pembelian", menu: "mnTRPembelian" },
   // Dulu "Inventori" (menu.json tetap). Isinya Data Barang sampai Katalog, lihat SUSUNAN_MENU.
-  { key: "inv", caption: "Barang", icon: PackageIcon, menu: "mnInventori" },
-  { key: "lap", caption: "Laporan", icon: ChartColumnIcon, menu: "mnLaporan" },
-  { key: "keu", caption: "Keuangan", icon: WalletIcon, menu: "mnKeuangan" },
-  { key: "atur", caption: "Pengaturan", icon: SettingsIcon, menu: "mnPengaturan", sepBefore: true },
-  { key: "bantu", caption: "Bantuan", icon: CircleHelpIcon, menu: "mnBantuan" },
-  { key: "keluar", caption: "Keluar", icon: PowerIcon, sepBefore: true },
+  { key: "inv", caption: "Barang", menu: "mnInventori" },
+  { key: "lap", caption: "Laporan", menu: "mnLaporan" },
+  { key: "keu", caption: "Keuangan", menu: "mnKeuangan" },
+  { key: "atur", caption: "Pengaturan", menu: "mnPengaturan", sepBefore: true },
+  { key: "bantu", caption: "Bantuan", menu: "mnBantuan" },
+  { key: "keluar", caption: "Keluar", sepBefore: true },
 ];
 
 const MENU_SUSUN = susunMenu(MENU);

@@ -45,7 +45,7 @@ export function Database() {
   const simpan = () => msg.confirm("Simpan pengaturan database ini?", () => {
     folderBackup.set(backup);
     autoBackup.set(otomatis);
-    msg.alert("Pengaturan database sudah disimpan.");
+    msg.kabar("Pengaturan database sudah disimpan.");
   });
 
   const pilihFolderBackup = async () => {
@@ -72,17 +72,17 @@ export function Database() {
       <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-3.5">
         <div className="flex flex-col gap-1.5" data-vb="tLokasiData">
           <Label className="text-xs font-medium text-foreground">Lokasi File Data</Label>
-          <Input readOnly value={lokasi} className="h-7 border-border bg-muted/70 font-mono text-xs text-foreground/85" />
+          <Input aria-label="Lokasi File Data" readOnly value={lokasi} className="h-7 border-isian bg-muted/70 font-mono text-xs text-foreground/85" />
         </div>
 
         <div className="flex flex-col gap-1.5" data-vb="tLokasiBackup">
           <Label className="text-xs font-medium text-foreground">Lokasi Folder Backup</Label>
           <div className="flex items-center gap-1.5">
-            <Input
+            <Input aria-label="Lokasi Folder Backup"
               value={backup}
               onChange={(e) => setBackup(e.target.value)}
               placeholder="Folder tempat menyimpan cadangan database"
-              className="h-7 flex-1 border-foreground/25 bg-background font-mono text-xs"
+              className="h-7 flex-1 border-isian bg-background font-mono text-xs"
             />
             <Button
               type="button"

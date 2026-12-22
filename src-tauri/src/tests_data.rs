@@ -189,7 +189,7 @@ fn perintah_simpan_hanya_di_golongan_data() {
     for n in DATA.iter().filter(|n| perintah_simpan(n)) {
         assert_eq!(golongan(n), Some(Golongan::Data));
     }
-    for n in ["save_penjualan", "save_pembelian", "save_opname", "save_retur_jual", "save_pelunasan", "kas_save", "poin_tukar", "poin_koreksi", "alat_hapus_transaksi", "foto_simpan_data"] {
+    for n in ["save_penjualan", "save_pembelian", "save_opname", "save_retur_jual", "save_pelunasan", "kas_save", "poin_tukar", "poin_koreksi", "alat_hapus_transaksi", "batalkan_nota", "foto_simpan_data"] {
         assert!(perintah_simpan(n), "{n} harus ber-ID");
     }
     for n in ["login", "logout", "verifikasi_admin", "list_transaksi", "get_transaksi", "laporan_penjualan", "preview_notrans", "my_menus", "master_list", "barang_cari_kasir"] {

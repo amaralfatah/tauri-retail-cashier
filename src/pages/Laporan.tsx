@@ -2,15 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InputTanggal } from "@/components/InputTanggal";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { api, errText, Row } from "../api";
 import { useApp } from "../appContext";
 import { Alert, Modal } from "../components/Modal";
 import { berkasApi } from "../api/berkas";
+import { alatApi } from "../api/keuangan";
 import { ToolItem, useMsgBox, useTopEscape, VbToolbar } from "../vb/VbGrid";
 import { cetakLaporan } from "../components/Struk";
-import { today, tglID } from "../format";
+import { rp, today, tglID } from "../format";
 import { FilterWindow, matchFilter } from "./MasterFilter";
 import { loadAll, useList } from "./masterLib";
 import { ingatRincian, jenisDari, KASIR_BOLEH, LAPORAN, SUSUNAN, TAB_LAMA, lewatBatas, selisihBatas } from "./laporan/defs";
@@ -59,6 +61,7 @@ export function Laporan(props: { initial?: Tab }) {
   const sedangCetak = useRef(false);
   const [dlgFilter, setDlgFilter] = useState(false);
   const [dlgText, setDlgText] = useState<string | null>(null);
+  const [batalkan, setBatalkan] = useState<Row | null>(null);
   const permintaan = useRef(0);
 
   const def = LAPORAN[pos.menu];
@@ -237,19 +240,30 @@ export function Laporan(props: { initial?: Tab }) {
   }
 
   const ada = rows !== null && !!built;
+  // Satu nota sedang dibuka (hasil klik dua kali): Manager bisa membatalkannya di sini.
+  const nota = user.level === "Manager" && (def.kind === "jual_detil" || def.kind === "beli_detil") && pos.filter.notrans
+    ? rows?.find((r) => r.notrans === pos.filter.notrans) : undefined;
+  const notaBatal = (no: string) => {
+    setBatalkan(null);
+    if (riwayat.length) kembali(); else setFilter("notrans", "");
+    muatUlang();
+    msg.alert(`Nota ${no} sudah dibatalkan. Stok dan kasnya sudah disesuaikan. Kalau ada yang masih perlu dicatat, buat nota baru.`);
+  };
   const items: ToolItem[] = [
     ...(riwayat.length ? [{ caption: "Kembali", kbd: "Alt+←", onClick: kembali }] : []),
     { caption: "Cetak", primary: true, kbd: "Ctrl+P", onClick: cetak, sepBefore: riwayat.length > 0 },
     { caption: pratinjau ? "Tampilan Tabel" : "Pratinjau Cetak", onClick: () => gantiPratinjau(!pratinjau) },
-    ...(tanpaFilter ? [] : [{ caption: "Filter", onClick: () => setDlgFilter(true), sepBefore: true }]),
-    { caption: "Refresh", kbd: "F5", onClick: muatUlang, sepBefore: tanpaFilter },
+    ...(!def.form ? [] : [{ caption: "Filter", onClick: () => setDlgFilter(true), sepBefore: true }]),
+    { caption: "Refresh", kbd: "F5", onClick: muatUlang, sepBefore: !def.form },
     { caption: "Export", onClick: () => undefined, sepBefore: true, menu: MENU_EKSPOR.map(([k, t]) => ({ label: t, onClick: () => void ekspor(k) })) },
+    ...(nota ? [{ caption: "Batalkan Nota", onClick: () => setBatalkan(nota), sepBefore: true, bahaya: true }] : []),
     { caption: "Tutup", onClick: () => go("home") },
   ];
 
   return (
     <div className="vb-modern flex h-full min-h-0 flex-col bg-background font-sans text-foreground" data-form="Laporan">
       {msg.node}
+      {batalkan && <BatalkanNota nota={batalkan} onClose={() => setBatalkan(null)} onSelesai={notaBatal} />}
       {dlgText !== null && <OpsiTextDialog nama={dlgText} onClose={() => setDlgText(null)} onSimpan={simpanText} />}
       <div className="no-print" data-vb="tbMenu">
         <VbToolbar items={items} />
@@ -297,7 +311,7 @@ export function Laporan(props: { initial?: Tab }) {
         {pos.filter.notrans && (
           <span className="flex items-center gap-1.5 text-foreground">
             <span className="font-semibold">No. Transaksi</span>
-            <span className="flex h-8 items-center gap-1 rounded-md border border-foreground/25 bg-card pr-1 pl-2 font-medium tabular-nums">
+            <span className="flex h-8 items-center gap-1 rounded-md border border-isian bg-card pr-1 pl-2 font-medium tabular-nums">
               {pos.filter.notrans}
               <Button type="button" variant="ghost" size="icon-xs" aria-label="Tampilkan semua nota" title="Tampilkan semua nota" onClick={() => setFilter("notrans", "")}>
                 <XIcon />
@@ -314,7 +328,7 @@ export function Laporan(props: { initial?: Tab }) {
               <div key={a.label} className="flex items-center gap-5">
                 {i > 0 && <div className="h-7 w-px bg-display-foreground/15" />}
                 <div className="flex flex-col">
-                  <span className="text-[11px] font-medium text-display-foreground/65">{a.label}</span>
+                  <span className="text-xs font-medium text-display-foreground/65">{a.label}</span>
                   <span className="text-base font-bold text-display-foreground tabular-nums">{rows === null ? "…" : a.nilai}</span>
                 </div>
               </div>
@@ -332,7 +346,7 @@ export function Laporan(props: { initial?: Tab }) {
           {err && <Alert>{err}</Alert>}
           {rows === null && !err && <div className="lap-layar-kosong">Memuat laporan…</div>}
           {ada && (pratinjau
-            ? <Kertas kind={def.kind} title={def.title} periode={periode} setting={setting} built={built} kosong={rows.length === 0} onUbahFilter={tanpaFilter ? undefined : () => setDlgFilter(true)} onSiap={() => setKertasSiap(true)} />
+            ? <Kertas kind={def.kind} title={def.title} periode={periode} setting={setting} built={built} kosong={rows.length === 0} onUbahFilter={!def.form ? undefined : () => setDlgFilter(true)} onSiap={() => setKertasSiap(true)} />
             : (
               <div className="lap-layar-wrap">
                 <TabelLayar key={`${pos.menu}|${JSON.stringify(pos.filter)}|${versi}`} built={built} kosong={rows.length === 0} bolehBuka={(b) => boleh(b.menu)} onBuka={buka} />
@@ -355,9 +369,52 @@ export function Laporan(props: { initial?: Tab }) {
       {dlgFilter && stok && (
         <FilterWindow table="mdbarang" judul={def.title} rows={barang} value={pos.filter} onApply={(f) => { setDlgFilter(false); setPos((p) => ({ ...p, filter: f })); }} onClose={() => setDlgFilter(false)} />
       )}
-      {dlgFilter && !stok && !tanpaFilter && (
+      {dlgFilter && !stok && !!def.form && (
         <LapFilterDialog form={def.form} judul={def.title} value={pos.filter} onApply={(f) => { setDlgFilter(false); setPos((p) => ({ ...p, filter: f })); }} onClose={() => setDlgFilter(false)} />
       )}
     </div>
+  );
+}
+
+/** Konfirmasi membatalkan satu nota. Alasannya wajib, karena itu satu-satunya jejak setelah notanya tidak ada lagi. */
+function BatalkanNota(props: { nota: Row; onClose: () => void; onSelesai: (notrans: string) => void }) {
+  const { nota } = props;
+  const no = String(nota.notrans);
+  const [alasan, setAlasan] = useState("");
+  const [err, setErr] = useState("");
+  const [sibuk, setSibuk] = useState(false);
+  const batalkan = async () => {
+    if (sibuk) return;
+    setSibuk(true);
+    setErr("");
+    try {
+      await alatApi.batalkanNota(no, alasan.trim());
+      props.onSelesai(no);
+    } catch (e) {
+      setErr(errText(e));
+      setSibuk(false);
+    }
+  };
+  return (
+    <Modal title="Batalkan Nota" onClose={props.onClose}
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={props.onClose}>Tidak</Button>
+          <Button type="button" variant="destructive" disabled={!alasan.trim() || sibuk} onClick={() => void batalkan()}>Ya, batalkan nota</Button>
+        </>
+      }>
+      <div className="flex flex-col gap-3">
+        <div className="rounded-md border border-border bg-muted px-3 py-2">
+          <div className="font-semibold tabular-nums">{no} · Rp {rp(nota.totaltrans)}</div>
+          <div className="text-xs text-muted-foreground">{tglID(nota.tgltrans)} · {String(nota.namapelanggan ?? nota.namapemasok ?? "")} · Kasir {String(nota.namakasir ?? "")}</div>
+        </div>
+        <p>Stok, kas, dan piutang atau hutangnya kembali seperti sebelum nota ini dibuat. Nota yang sudah dibatalkan tidak bisa dimunculkan lagi.</p>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="batal-alasan" className="text-xs text-foreground">Alasan</Label>
+          <Input id="batal-alasan" autoFocus value={alasan} maxLength={200} placeholder="Contoh: salah jumlah barang" onChange={(e) => setAlasan(e.target.value)} />
+        </div>
+        {err && <Alert>{err}</Alert>}
+      </div>
+    </Modal>
   );
 }

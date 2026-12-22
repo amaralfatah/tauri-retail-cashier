@@ -37,7 +37,7 @@ export function CariSatuan(props: { units: Unit[]; aktif: number; jual: boolean;
           </Button>
           <Button type="button" variant="default" size="default" data-vb="cAmbil" className="h-8 gap-1.5 px-3.5 text-xs font-semibold" onClick={() => ambil()}>
             <span>Ambil</span>
-            <Kbd className="border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground">Enter</Kbd>
+            <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
           </Button>
         </div>
       </div>

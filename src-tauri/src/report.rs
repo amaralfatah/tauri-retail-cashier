@@ -255,6 +255,15 @@ pub fn lap_query(conn: &rusqlite::Connection, jenis: &str, f: &LapFilter) -> Res
              FROM keuangan WHERE tglkas BETWEEN ?1 AND ?2 ORDER BY idkas",
             rusqlite::params![f.dari, f.sampai],
         ),
+        // Jejak nota yang dibatalkan lewat layar Laporan (`alat::batalkan_nota_pada`).
+        "nota_batal" => rows(
+            conn,
+            "SELECT l.tgl, l.jam, l.noref AS notrans, substr(l.keterangan, length(?3) + 1) AS keterangan,
+                    COALESCE(k.namakaryawan, l.kodekaryawan, '') AS namakaryawan
+             FROM applog l LEFT JOIN mdkaryawan k ON k.kodekaryawan = l.kodekaryawan
+             WHERE l.tgl BETWEEN ?1 AND ?2 AND substr(l.keterangan, 1, length(?3)) = ?3 ORDER BY l.lid",
+            rusqlite::params![f.dari, f.sampai, crate::alat::LOG_BATAL],
+        ),
         "jual_sales" => {
             let sql = format!(
                 "SELECT t.notrans, t.tgltrans, t.totaltrans, {NAMA_NOTA}

@@ -14,7 +14,7 @@ Isi menu Master Data lama dipindah ke tombol sesuai pekerjaannya (`SUSUNAN_MENU`
 | Penjualan | Order penjualan (SO), transaksi penjualan (kasir, ambil order, pending, promo, bonus, PDP, poin, surat jalan, SPK gudang), retur penjualan, pelunasan piutang, data pelanggan (cek poin). |
 | Pembelian | Order pembelian (PO), transaksi pembelian, retur per transaksi dan per barang, pelunasan hutang, data supplier. |
 | Barang | Data barang (multi satuan, harga level, harga tingkat, foto), kelompok, kategori, satuan, stok awal, stok opname, promo diskon, promo bonus, diskon PDP, cetak barcode, cetak price tag, katalog. Export CSV dan cetak daftar. |
-| Laporan | Filter asli lalu preview cetak: penjualan, pembelian, order, retur, pelunasan, piutang, hutang, stok, terlaris, omset, opname, laba rugi, kas. |
+| Laporan | Filter asli lalu preview cetak: penjualan, pembelian, order, retur, pelunasan, piutang, hutang, stok, terlaris, omset, opname, laba rugi, kas. Manager bisa membatalkan satu nota dari sini; jejaknya ada di laporan Nota Dibatalkan. |
 | Keuangan | Transaksi kas masuk/keluar dengan saldo berjalan. |
 | Pengaturan | Pengaturan program (termasuk cetak struk langsung RAW/ESC-POS & pembuka laci kasir), database, alat bantu (backup, restore, cek, perbaikan, hapus data), impor Excel/CSV, jenis non tunai, karyawan, pengguna dengan hak akses per menu, Verifikasi Admin, panduan, dashboard, notifikasi jatuh tempo. |
 
@@ -82,6 +82,8 @@ Dua proses di satu komputer untuk pengembangan (lihat bagian 10.2 rancangan), da
 ```bash
 cd src-tauri && cargo test
 ```
+
+Tes kecil untuk tampilan ada di `tools/` dan dijalankan lewat `npm run tes:draf`, `tes:kolom`, `tes:simpan`, `tes:menu`, `tes:pengaturan`, `tes:jam`, dan `tes:reset`.
 
 ## Rilis
 

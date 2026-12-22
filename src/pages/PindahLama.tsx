@@ -162,7 +162,7 @@ export function PindahLama({ onClose }: { onClose: () => void }) {
             <div className="rounded-md bg-muted p-3 text-xs">
               <p className="font-semibold">Komputer ini belum bisa membaca data Toko Pro lama.</p>
               <p className="mt-1 text-muted-foreground">Jalankan layar ini di komputer yang dulu memakai Toko Pro lama.</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">Rincian: pustaka Firebird tidak ditemukan.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Rincian: pustaka Firebird tidak ditemukan.</p>
             </div>
           )}
 
@@ -178,8 +178,8 @@ export function PindahLama({ onClose }: { onClose: () => void }) {
                     className={cn("flex flex-col gap-0.5 rounded-md border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                       pilih === k.path ? "border-primary bg-accent" : "border-border bg-card hover:bg-muted/50")}>
                     <span className="text-xs font-semibold">{jenisTeks(k.jenis)} <span className="font-normal text-muted-foreground">({namaFile(k.path)})</span></span>
-                    <span className="font-mono text-[11px] break-all text-muted-foreground">{k.path}</span>
-                    {(k.ukuran > 0 || k.waktu) && <span className="text-[11px] text-muted-foreground tabular-nums">{[k.ukuran > 0 && ukuranTeks(k.ukuran), k.waktu].filter(Boolean).join(" · ")}</span>}
+                    <span className="font-mono text-xs break-all text-muted-foreground">{k.path}</span>
+                    {(k.ukuran > 0 || k.waktu) && <span className="text-xs text-muted-foreground tabular-nums">{[k.ukuran > 0 && ukuranTeks(k.ukuran), k.waktu].filter(Boolean).join(" · ")}</span>}
                   </button>
                 ))}
               </div>

@@ -86,23 +86,23 @@ export function Login(props: { namaUsaha?: string; onLogin: (u: User) => void })
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5" data-vb="tNamaUser">
               <Label className="text-xs font-medium text-foreground">Nama User</Label>
-              <Input
+              <Input aria-label="Nama User"
                 value={iduser}
                 disabled={busy}
                 onChange={(e) => setIduser(e.target.value)}
                 placeholder="Nama user"
-                className="h-8 border-foreground/25 bg-background text-xs"
+                className="h-8 border-isian bg-background text-xs"
               />
             </div>
             <div className="flex flex-col gap-1.5" data-vb="tSandi">
               <Label className="text-xs font-medium text-foreground">Kata Sandi</Label>
-              <Input
+              <Input aria-label="Kata Sandi"
                 type="password"
                 value={password}
                 disabled={busy}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Kata sandi"
-                className="h-8 border-foreground/25 bg-background text-xs"
+                className="h-8 border-isian bg-background text-xs"
               />
             </div>
           </div>
@@ -117,7 +117,7 @@ export function Login(props: { namaUsaha?: string; onLogin: (u: User) => void })
             <div data-vb="cLogin">
               <Button type="button" variant="default" size="default" disabled={busy} className="h-8 min-w-24 text-xs font-semibold" onClick={masuk}>
                 <span>Login</span>
-                <Kbd className="bg-primary-foreground/20 text-primary-foreground">Enter</Kbd>
+                <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
               </Button>
             </div>
           </div>
@@ -174,7 +174,7 @@ export function GantiPassword(props: { wajib?: boolean; onDone: () => void; onCa
           {rows.map(([n, cap, val, set]) => (
             <div key={n} className="flex flex-col gap-1.5" data-vb={n}>
               <Label className="text-xs font-medium text-foreground">{cap}</Label>
-              <Input type="password" value={val} onChange={(e) => set(e.target.value)} autoComplete="off" className="h-8 border-foreground/25 bg-background text-xs" />
+              <Input aria-label={cap} type="password" value={val} onChange={(e) => set(e.target.value)} autoComplete="off" className="h-8 border-isian bg-background text-xs" />
             </div>
           ))}
           <div className="flex justify-end gap-2 border-t border-border pt-3">
@@ -186,7 +186,7 @@ export function GantiPassword(props: { wajib?: boolean; onDone: () => void; onCa
             )}
             <Button type="button" size="default" className="h-8 min-w-24 text-xs font-semibold" onClick={simpan}>
               <span>Simpan</span>
-              <Kbd className="bg-primary-foreground/20 text-primary-foreground">Enter</Kbd>
+              <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
             </Button>
           </div>
         </div>

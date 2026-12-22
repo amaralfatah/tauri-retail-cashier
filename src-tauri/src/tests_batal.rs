@@ -299,3 +299,68 @@ fn cadangan_otomatis_menyimpan_hanya_yang_terbaru() {
     assert!(terbaru.is_file());
     assert_eq!(n("otomatis-"), 3);
 }
+
+/* ---- Batalkan Nota dari layar Laporan ---- */
+
+fn batalkan(c: &mut Connection, d: &Dir, no: &str, alasan: &str) -> Result<serde_json::Value, String> {
+    alat::batalkan_nota_pada(c, &mgr(), no, alasan, &d.0.join("backup"))
+}
+
+fn catatan_batal(c: &Connection) -> Vec<serde_json::Value> {
+    let hari = c.query_row("SELECT date('now','localtime')", [], |r| r.get::<_, String>(0)).unwrap();
+    let filter = serde_json::from_value(serde_json::json!({ "dari": hari, "sampai": hari })).unwrap();
+    crate::report::lap_query(c, "nota_batal", &filter).unwrap()
+}
+
+#[test]
+fn batalkan_nota_mengembalikan_stok_kas_dan_mencatat_siapa_dan_alasannya() {
+    let (mut c, d) = setup();
+    let salah = trans::penjualan(&mut c, &mgr(), &input(4.0, 6000.0, "Tunai", 24000.0)).unwrap()["notrans"].as_str().unwrap().to_string();
+    let benar = trans::penjualan(&mut c, &mgr(), &input(1.0, 6000.0, "Tunai", 6000.0)).unwrap()["notrans"].as_str().unwrap().to_string();
+    c.execute("INSERT INTO applog (tgl, jam, kodekaryawan, keterangan, noref) VALUES (date('now','localtime'), '08:00:00', 'E1', 'Login', '')", []).unwrap();
+
+    let r = batalkan(&mut c, &d, &format!(" {salah} "), "  salah jumlah ").unwrap();
+    assert!(std::path::Path::new(r["cadangan"].as_str().unwrap()).is_file());
+    assert_eq!(angka(&c, "SELECT stokakhir FROM mdbarang"), 99.0);
+    assert_eq!(angka(&c, "SELECT saldo FROM keuangan"), 6000.0);
+    assert_eq!(c.query_row("SELECT group_concat(notrans) FROM transaksi", [], |r| r.get::<_, String>(0)).unwrap(), benar);
+    saldo_konsisten(&c);
+
+    let log = catatan_batal(&c);
+    assert_eq!(log.len(), 1, "catatan lain di applog tidak ikut: {log:?}");
+    assert_eq!((log[0]["notrans"].as_str(), log[0]["namakaryawan"].as_str()), (Some(salah.as_str()), Some("Uji")));
+    assert_eq!(log[0]["keterangan"], "Penjualan 22/11/2026, Rp 24.000. Alasan: salah jumlah");
+
+    let lagi = batalkan(&mut c, &d, &salah, "klik dua kali").unwrap_err();
+    assert!(lagi.contains("sudah dibatalkan"), "{lagi}");
+    assert_eq!(catatan_batal(&c).len(), 1);
+}
+
+#[test]
+fn nota_yang_tidak_boleh_dibatalkan_tidak_berubah_dan_tidak_tercatat() {
+    let (mut c, d) = setup();
+    let no = kredit(&mut c, 5.0);
+    assert!(batalkan(&mut c, &d, &no, "   ").unwrap_err().contains("Alasan"));
+    assert!(!d.0.join("backup").exists(), "tidak ada cadangan kalau permintaannya sendiri belum lengkap");
+    retur_transaksi(&mut c, &mgr(), &ri(&no, 2.0), false).unwrap();
+    let stok = angka(&c, "SELECT stokakhir FROM mdbarang");
+    assert!(batalkan(&mut c, &d, &no, "salah").unwrap_err().contains("diretur"));
+    assert_eq!(angka(&c, "SELECT stokakhir FROM mdbarang"), stok);
+    assert!(catatan_batal(&c).is_empty(), "yang gagal tidak meninggalkan catatan");
+    c.execute("INSERT INTO transaksi (notrans, kode, tgltrans) VALUES ('OP-1', 'OP', '2026-11-22')", []).unwrap();
+    assert!(batalkan(&mut c, &d, "OP-1", "salah").unwrap_err().contains("bukan penjualan"));
+}
+
+#[test]
+fn cadangan_sebelum_batal_digilir_tanpa_menyentuh_cadangan_lain() {
+    let (c, d) = setup();
+    let folder = d.0.join("backup");
+    database::backup_ke(&c, &folder, "sebelum-hapus-transaksi").unwrap();
+    for _ in 0..4 {
+        database::backup_bergilir(&c, &folder, "sebelum-batal-nota", 2).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+    }
+    let nama: Vec<String> = std::fs::read_dir(&folder).unwrap().flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(nama.iter().filter(|n| n.starts_with("sebelum-batal-nota-")).count(), 2, "{nama:?}");
+    assert_eq!(nama.iter().filter(|n| n.starts_with("sebelum-hapus-transaksi")).count(), 1);
+}

@@ -126,7 +126,7 @@ export function Promo({ jenis }: { jenis: PromoJenis }) {
     try {
       const r = await inventoriApi.promoSave(jenis, data);
       await muat();
-      msg.alert(`${r.jumlah} data sudah tersimpan.`);
+      msg.kabar(`${r.jumlah} data sudah tersimpan.`);
     } catch (e) {
       msg.alert(errText(e));
     }
@@ -172,7 +172,7 @@ export function Promo({ jenis }: { jenis: PromoJenis }) {
 
   /* ---- Tabel ---- */
   const txt = (r: R, key: "tglawal" | "tglakhir", ph = "") => (
-    <input data-slot="grid-input" value={r[key]} placeholder={ph} autoComplete="off" onChange={(e) => patch(r.uid, { [key]: e.target.value })}
+    <input data-slot="grid-input" aria-label={key === "tglawal" ? "Tanggal awal" : "Tanggal akhir"} value={r[key]} placeholder={ph} autoComplete="off" onChange={(e) => patch(r.uid, { [key]: e.target.value })}
       onBlur={() => { const iso = tglId2Iso(r[key]); if (iso) patch(r.uid, { [key]: tglIso2Id(iso) } as Partial<R>); }} />
   );
   const kode = (r: R, field: Kode) => (
@@ -193,13 +193,13 @@ export function Promo({ jenis }: { jenis: PromoJenis }) {
     />
   );
   const num = (r: R, key: "minbeli" | "jmlbonus" | "minbelanja") => !r.kodebarang ? null : (
-    <NumInput className="r" value={r[key]} onChange={(v) => patch(r.uid, { [key]: v } as Partial<R>)} />
+    <NumInput label={{ minbeli: "Minimal beli", jmlbonus: "Jumlah bonus", minbelanja: "Minimal belanja" }[key]} className="r" value={r[key]} onChange={(v) => patch(r.uid, { [key]: v } as Partial<R>)} />
   );
   const persen = (r: R) => !r.kodebarang ? null : (
-    <NumInput className="r" value={r.diskon} onChange={(v) => patch(r.uid, { diskon: v, hrgdiskon: r.hrgnormal > 0 ? hitungHarga(r.hrgnormal, v) : 0 })} />
+    <NumInput label="Diskon (%)" className="r" value={r.diskon} onChange={(v) => patch(r.uid, { diskon: v, hrgdiskon: r.hrgnormal > 0 ? hitungHarga(r.hrgnormal, v) : 0 })} />
   );
   const harga = (r: R) => !r.kodebarang ? null : (
-    <NumInput className="r" value={r.hrgdiskon} onChange={(v) => patch(r.uid, { hrgdiskon: v, diskon: hitungPersen(r.hrgnormal, v) })} />
+    <NumInput label="Harga setelah diskon" className="r" value={r.hrgdiskon} onChange={(v) => patch(r.uid, { hrgdiskon: v, diskon: hitungPersen(r.hrgnormal, v) })} />
   );
 
   type Col = { t: string; w: number; r?: boolean; cell: (x: R) => ReactNode };
@@ -275,17 +275,17 @@ export function Promo({ jenis }: { jenis: PromoJenis }) {
           <div className="flex flex-wrap items-center gap-2">
             <Label className="text-xs font-semibold text-foreground">Filter Tgl. Berakhir</Label>
             <div data-vb="dtTgl1">
-              <InputTanggal value={tgl1} onChange={(e) => setTgl1(e.target.value)} className="h-7 w-36 border-foreground/20 bg-background text-xs tabular-nums" />
+              <InputTanggal aria-label="Tanggal berakhir, dari" value={tgl1} onChange={(e) => setTgl1(e.target.value)} className="h-7 w-36 border-isian bg-background text-xs tabular-nums" />
             </div>
             <span className="text-muted-foreground">s/d</span>
             <div data-vb="dtTgl2">
-              <InputTanggal value={tgl2} onChange={(e) => setTgl2(e.target.value)} className="h-7 w-36 border-foreground/20 bg-background text-xs tabular-nums" />
+              <InputTanggal aria-label="Tanggal berakhir, sampai" value={tgl2} onChange={(e) => setTgl2(e.target.value)} className="h-7 w-36 border-isian bg-background text-xs tabular-nums" />
             </div>
           </div>
           <div className="flex items-center gap-2">
             <Label className="text-xs font-semibold text-foreground">Set Minimal Transaksi</Label>
             <div data-vb="tMinTrans">
-              <Input value={minTrans} onChange={(e) => setMinTrans(e.target.value)} className="h-7 w-32 border-foreground/20 bg-background text-right text-xs tabular-nums" />
+              <Input aria-label="Set Minimal Transaksi" value={minTrans} onChange={(e) => setMinTrans(e.target.value)} className="h-7 w-32 border-isian bg-background text-right text-xs tabular-nums" />
             </div>
             <Button type="button" variant="outline" size="sm" data-vb="cSetSemua" className="h-7 border-foreground/20 bg-background px-2.5 text-xs font-semibold" onClick={setSemua}>
               Set Semua
@@ -294,7 +294,7 @@ export function Promo({ jenis }: { jenis: PromoJenis }) {
         </div>
       )}
 
-      <div className="border-b border-border bg-muted px-3 py-2 text-xs font-medium text-foreground" data-vb="lblKet">
+      <div className="border-b border-border bg-muted px-3 py-2 text-xs leading-4 font-medium text-foreground" data-vb="lblKet">
         {NOTE[jenis]}
       </div>
 
@@ -327,7 +327,7 @@ export function Promo({ jenis }: { jenis: PromoJenis }) {
           <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-semibold shadow-xs"
             onClick={() => (bisaUbah ? void simpan() : msg.alert("Akun kasir tidak bisa mengubah data promo."))}>
             <span>Simpan</span>
-            <Kbd className="border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground">F4</Kbd>
+            <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">F4</Kbd>
           </Button>
         </div>
       </div>

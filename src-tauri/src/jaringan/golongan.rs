@@ -53,7 +53,7 @@ pub const DATA: &[&str] = &[
     "laporan_data", "dashboard_data", "notifikasi", "kas_kategori", "kas_list", "kas_save", "kas_delete",
     "poin_member", "poin_histori", "poin_tukar", "poin_koreksi", "db_info", "alat_item_hapus",
     "alat_hitung_stok", "alat_hitung_kas", "alat_sinkron_harga_beli", "alat_sinkron_jual",
-    "alat_daftar_transaksi", "alat_hapus_transaksi", "alat_hapus_data", "impor_jenis", "nt_list", "nt_jenis_save", "nt_jenis_delete", "nt_item_save", "nt_item_delete",
+    "alat_daftar_transaksi", "alat_hapus_transaksi", "batalkan_nota", "alat_hapus_data", "impor_jenis", "nt_list", "nt_jenis_save", "nt_jenis_delete", "nt_item_save", "nt_item_delete",
     "save_stok_awal", "barang_label", "save_opname_stok", "label_barang_find", "katalog_barang", "riwayat_stok", "promo_list",
     "promo_save", "promo_delete", "promo_barang",
 ];
@@ -80,7 +80,7 @@ pub fn golongan(nama: &str) -> Option<Golongan> {
 /// dan Pusat mengingat hasilnya supaya simpan yang diulang tidak tercatat dua kali. `login`, `logout`, dan
 /// `verifikasi_admin` tidak termasuk karena hasilnya bergantung pada keadaan sesi.
 pub fn perintah_simpan(nama: &str) -> bool {
-    const SAMA: &[&str] = &["kas_save", "kas_delete", "poin_tukar", "poin_koreksi", "pending_selesai", "foto_hapus", "foto_simpan_data", "alat_item_hapus", "promo_save", "promo_delete"];
+    const SAMA: &[&str] = &["kas_save", "kas_delete", "poin_tukar", "poin_koreksi", "pending_selesai", "foto_hapus", "foto_simpan_data", "alat_item_hapus", "promo_save", "promo_delete", "batalkan_nota"];
     const AWALAN: &[&str] = &["save_", "delete_", "master_save", "master_delete", "alat_hapus_", "alat_hitung_", "alat_sinkron_", "nt_jenis_save", "nt_jenis_delete", "nt_item_save", "nt_item_delete"];
     SAMA.contains(&nama) || AWALAN.iter().any(|p| nama.starts_with(p))
 }

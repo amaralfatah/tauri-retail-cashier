@@ -69,7 +69,7 @@ export function JenisNonTunai() {
         await ntApi.hapusItem(String(row.kode ?? ""), nm);
         setSel(null);
         await muat();
-        msg.alert("Data sudah dihapus.", "Informasi");
+        msg.kabar("Data sudah dihapus.", "Informasi");
       } catch (e) {
         msg.alert(errText(e));
       }
@@ -129,7 +129,7 @@ export function JenisNonTunai() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-muted/40 px-3 py-2 text-xs">
         <div className="flex items-center gap-2" data-vb="cJenisNama">
           <Label className="text-xs font-semibold text-foreground">Jenis Pembayaran</Label>
-          <NativeSelect value={filterJenis} onChange={(e) => setFilterJenis(e.target.value)} className="w-56">
+          <NativeSelect aria-label="Jenis Pembayaran" value={filterJenis} onChange={(e) => setFilterJenis(e.target.value)} className="w-56">
             <NativeSelectOption value="">Semua Jenis</NativeSelectOption>
             {jenis.map((j) => (
               <NativeSelectOption key={j.kode} value={j.kode}>
@@ -231,7 +231,7 @@ function ItemNonTunaiEdit(props: {
       props.onChanged(`${kode}|${nama.trim()}`);
       setAsli(null);
       setNama("");
-      msg.alert("Data sudah tersimpan.", "Informasi");
+      msg.kabar("Data sudah tersimpan.", "Informasi");
     } catch (e) {
       msg.alert(errText(e));
     }
@@ -245,7 +245,7 @@ function ItemNonTunaiEdit(props: {
         setAsli(null);
         setNama("");
         props.onChanged(null);
-        msg.alert("Data sudah dihapus.", "Informasi");
+        msg.kabar("Data sudah dihapus.", "Informasi");
       } catch (e) {
         msg.alert(errText(e));
       }
@@ -341,13 +341,13 @@ function JenisForm(props: { onClose: () => void }) {
       await ntApi.simpanJenis(kode, nama, asli);
       setAsli(kode.trim());
       await muat();
-      msg.alert("Data sudah tersimpan.", "Informasi");
+      msg.kabar("Data sudah tersimpan.", "Informasi");
     } catch (e) { msg.alert(errText(e)); }
   };
   const hapus = () => {
     if (!asli) return;
     msg.confirm(`Hapus jenis pembayaran ${nama.trim() || asli}? Data yang sudah dihapus tidak bisa dikembalikan.`, async () => {
-      try { await ntApi.hapusJenis(asli); baru(); await muat(); msg.alert("Data sudah dihapus.", "Informasi"); } catch (e) { msg.alert(errText(e)); }
+      try { await ntApi.hapusJenis(asli); baru(); await muat(); msg.kabar("Data sudah dihapus.", "Informasi"); } catch (e) { msg.alert(errText(e)); }
     }, "Hapus jenis pembayaran", undefined, true);
   };
   const cols: GridCol<Row>[] = [
@@ -363,7 +363,7 @@ function JenisForm(props: { onClose: () => void }) {
           <div className="flex flex-col gap-1" data-vb="tKodeJenis">
             <Label className="text-xs text-muted-foreground">Kode Jenis <span className="text-destructive">*</span></Label>
             <InputGroup className="h-8">
-              <InputGroupInput value={kode} onChange={(e) => setKode(e.target.value)} className="font-mono text-xs" />
+              <InputGroupInput aria-label="Kode Jenis" value={kode} onChange={(e) => setKode(e.target.value)} className="font-mono text-xs" />
               <InputGroupAddon align="inline-end">
                 <InputGroupButton data-vb="cAuto" onClick={() => setKode(kodeUrut(rows.map((r) => s(r.kode)), "", 2))}>
                   Auto
@@ -373,7 +373,7 @@ function JenisForm(props: { onClose: () => void }) {
           </div>
           <div className="flex flex-col gap-1" data-vb="tNamaJenis">
             <Label className="text-xs text-muted-foreground">Nama Jenis Pembayaran <span className="text-destructive">*</span></Label>
-            <Input
+            <Input aria-label="Nama Jenis Pembayaran"
               value={nama}
               onChange={(e) => setNama(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void simpan(); } }}

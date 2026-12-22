@@ -55,7 +55,7 @@ export function CariTransaksi(props: { kode: "TJ" | "TB"; onPick: (notrans: stri
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex min-w-44 flex-1 flex-col gap-1" data-vb="tData">
             <Label className="text-xs font-medium text-foreground">Cari</Label>
-            <Input
+            <Input aria-label="Cari"
               autoFocus
               value={cari}
               onChange={(e) => setCari(e.target.value)}
@@ -72,11 +72,11 @@ export function CariTransaksi(props: { kode: "TJ" | "TB"; onPick: (notrans: stri
           </div>
           <div className="flex flex-col gap-1" data-vb="dtTgl1">
             <Label className="text-xs font-medium text-foreground">Dari</Label>
-            <InputTanggal value={tgl1} onChange={(e) => e.target.value && setTgl1(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
+            <InputTanggal aria-label="Dari" value={tgl1} onChange={(e) => e.target.value && setTgl1(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
           </div>
           <div className="flex flex-col gap-1" data-vb="dtTgl2">
             <Label className="text-xs font-medium text-foreground">Sampai</Label>
-            <InputTanggal value={tgl2} onChange={(e) => e.target.value && setTgl2(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
+            <InputTanggal aria-label="Sampai" value={tgl2} onChange={(e) => e.target.value && setTgl2(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
           </div>
           <Button type="button" variant="outline" size="default" data-vb="cOK" className="h-8 px-3 text-xs font-medium" onClick={() => setMuat((n) => n + 1)}>
             Cari
@@ -101,7 +101,7 @@ export function CariTransaksi(props: { kode: "TJ" | "TB"; onPick: (notrans: stri
             </Button>
             <Button type="button" variant="default" size="default" data-vb="cAmbil" className="h-8 gap-1.5 px-3.5 text-xs font-semibold" onClick={() => ambil()}>
               <span>Ambil</span>
-              <Kbd className="border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground">Enter</Kbd>
+              <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
             </Button>
           </div>
         </div>

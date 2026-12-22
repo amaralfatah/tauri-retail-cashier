@@ -64,7 +64,7 @@ export function AlamatFoto(props: { onPick: (path: string) => void; onClose: () 
       footer={<><Button variant="outline" onClick={props.onClose}>Batal</Button><Button onClick={ok} disabled={!path.trim()}>Pilih</Button></>}>
       <p>Klik Cari untuk memilih gambar di komputer Anda, atau ketik alamat filenya.</p>
       <div className="flex gap-1.5">
-        <Input className="flex-1" autoFocus value={path} onChange={(e) => setPath(e.target.value)}
+        <Input aria-label="Alamat file gambar" className="flex-1" autoFocus value={path} onChange={(e) => setPath(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") ok(); }} />
         <Button type="button" variant="outline" onClick={() => void cari()}>Cari...</Button>
       </div>
@@ -112,7 +112,7 @@ export function ImportFoto(props: { barang?: Row; onClose: () => void; onSaved?:
     if (await simpanFoto(b.kodebarang, path.trim().replace(/^"|"$/g, ""), msg.alert, hapus)) {
       props.onSaved?.(b.kodebarang);
       kosongkan();
-      msg.alert("Foto barang tersimpan.", "Informasi");
+      msg.kabar("Foto barang tersimpan.", "Informasi");
     }
   };
 
@@ -157,17 +157,17 @@ export function ImportFoto(props: { barang?: Row; onClose: () => void; onSaved?:
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col gap-1">
               <Label className="text-xs text-muted-foreground">Kode Barang</Label>
-              <Input data-vb="tKode" disabled value={String(b?.kodebarang ?? "")} className="h-8 text-xs" />
+              <Input aria-label="Kode Barang" data-vb="tKode" disabled value={String(b?.kodebarang ?? "")} className="h-8 text-xs" />
             </div>
             <div className="flex flex-col gap-1">
               <Label className="text-xs text-muted-foreground">Barcode</Label>
-              <Input data-vb="tBarcode" disabled value={String(b?.barcode ?? "")} className="h-8 text-xs" />
+              <Input aria-label="Barcode" data-vb="tBarcode" disabled value={String(b?.barcode ?? "")} className="h-8 text-xs" />
             </div>
           </div>
 
           <div className="flex flex-col gap-1">
             <Label className="text-xs text-muted-foreground">Nama Barang</Label>
-            <Input data-vb="tNama" disabled value={String(b?.namabarang ?? "")} className="h-8 text-xs" />
+            <Input aria-label="Nama Barang" data-vb="tNama" disabled value={String(b?.namabarang ?? "")} className="h-8 text-xs" />
           </div>
 
           <div className="flex flex-col gap-1">
@@ -184,7 +184,7 @@ export function ImportFoto(props: { barang?: Row; onClose: () => void; onSaved?:
                 <InputGroupButton onClick={() => void pilih()}>Cari...</InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
-            <span className="text-[11px] text-muted-foreground">Gambar disalin ke folder foto aplikasi sesuai kode barang.</span>
+            <span className="text-xs text-muted-foreground">Gambar disalin ke folder foto aplikasi sesuai kode barang.</span>
           </div>
 
           <Label className="flex w-fit cursor-pointer items-center gap-2 text-xs font-normal">

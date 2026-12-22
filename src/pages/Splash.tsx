@@ -26,7 +26,7 @@ export function Splash(props: { namaUsaha?: string }) {
         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div className="h-full w-2/3 animate-pulse rounded-full bg-primary" />
         </div>
-        <div className="text-[11px] text-muted-foreground">Menyiapkan KasirJet, sebentar...</div>
+        <div className="text-xs text-muted-foreground">Menyiapkan KasirJet, sebentar...</div>
       </div>
     </div>
   );

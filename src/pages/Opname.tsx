@@ -11,6 +11,9 @@ import { Label } from "@/components/ui/label";
 import { api, errText, Row } from "../api";
 import { inventoriApi } from "../api/inventori";
 import { useApp } from "../appContext";
+import { barangRingkas, drafSudahTersimpan, KartuDraf, pesanSudahTersimpan, useDraf } from "../components/DrafIsian";
+import { tglDraf } from "@/lib/draf";
+import { TEKS_DAFTARKAN, useBarangCepat } from "../components/BarangCepat";
 import { CariBarang } from "../components/CariBarang";
 import { EntryGrid, type EntryGridCol, GridKodeInput, useEntryMinRows } from "../components/EntryGrid";
 import { qty, tglID, today } from "../format";
@@ -24,6 +27,11 @@ interface Item { uid: number; b: Row; fisik: number }
 
 /** Isi bukti stok opname yang baru disimpan. */
 interface Bukti { notrans: string; tgl: string; catatan: string; kasir: string; baris: { b: Row; fisik: number }[] }
+
+/** Isi layar yang disimpan sebagai draf. `b.stokakhir` = stok buku saat barang dihitung, dan harus tetap begitu saat dilanjutkan. */
+interface IsiDraf { tgl: string; hari: string; notrans: string; catatan: string; kasir: { kode: string; nama: string }; items: { b: Row; fisik: number }[] }
+
+const selisihItem = (i: { b: Row; fisik: number }) => Math.round((i.fisik - (Number(i.b.stokakhir) || 0)) * 100) / 100;
 
 let uidSeq = 0;
 
@@ -67,13 +75,16 @@ export function Opname() {
     setSelected(uid);
   };
 
+  const fokusScan = () => setTimeout(() => scanRef.current?.focus(), 0);
+  const cepat = useBarangCepat({ onJadi: (b) => { add(b); fokusScan(); }, onTutup: fokusScan });
+
   /** Kode atau barcode yang diisi di kolom kode: hanya barang aktif yang diterima. */
   const tambahKode = async (kode: string) => {
     kode = kode.trim();
     if (!kode) return;
     const b = await api.barangFind(kode).catch(() => null);
     if (b) add(b);
-    else msg.alert(pesanKodeTidakAda(kode), "Informasi");
+    else msg.alert(pesanKodeTidakAda(kode), "Informasi", cepat.boleh ? { label: TEKS_DAFTARKAN, onClick: () => cepat.buka(kode, "kode") } : undefined);
   };
 
   const onScan = async () => {
@@ -112,12 +123,27 @@ export function Opname() {
     }
   }, [items, tgl, catatan, kasir, msg, kosongkan, cetakBukti]);
 
-  /** Batal: langsung mengosongkan form, tanpa bertanya (clearForm di aslinya). */
-  const batal = kosongkan;
+  const draf = useDraf<IsiDraf>({
+    layar: "opname", iduser: user.iduser, jumlah: items.length, pantau: [items, tgl, catatan, kasir],
+    isi: () => ({ tgl, hari: today(), notrans, catatan, kasir, items: items.map((i) => ({ b: barangRingkas(i.b), fisik: i.fisik })) }),
+    pulihkan: async (d) => {
+      // Yang tersimpan hanya baris yang selisihnya tidak nol.
+      const berselisih = d.items.filter((i) => selisihItem(i) !== 0).map((i) => ({ kode: i.b.kodebarang, jml: selisihItem(i) }));
+      if (await drafSudahTersimpan(d.notrans, berselisih)) { msg.alert(pesanSudahTersimpan(d.notrans), "Informasi"); return true; }
+      const baru = d.items.map((i) => ({ ...i, uid: ++uidSeq }));
+      setItems(baru); setSelected(baru[baru.length - 1]?.uid ?? null);
+      setTgl(tglDraf(d, today())); setCatatan(d.catatan); setKasir(d.kasir);
+      setTimeout(() => scanRef.current?.focus(), 0);
+      return true;
+    },
+  });
+
+  /** Batal: langsung mengosongkan form, tanpa bertanya (clearForm di aslinya). Isiannya bisa diurungkan lewat kartu di tabel. */
+  const batal = () => { draf.catatBatal(); kosongkan(); };
 
   const bukaKasir = () => setCariKasir(true);
 
-  const ada = !!msg.node;
+  const ada = !!msg.node || cepat.terbuka;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (cari || cariKasir || filter || ada) return;
@@ -181,7 +207,7 @@ export function Opname() {
           <td>{it.b.kodesatuan}</td>
           <td className="r">{qty(it.b.stokakhir)}</td>
           <td className="r">{cur ? (
-            <NumInput className="r" value={it.fisik} onChange={(v) => setItems((xs) => xs.map((x) => (x === it ? { ...x, fisik: v } : x)))} />
+            <NumInput label="Stok fisik" className="r" value={it.fisik} onChange={(v) => setItems((xs) => xs.map((x) => (x === it ? { ...x, fisik: v } : x)))} />
           ) : qty(it.fisik)}</td>
           <td className="r">{sel > 0 ? "+" : ""}{qty(sel)}</td>
         </tr>,
@@ -212,23 +238,23 @@ export function Opname() {
     <div className="flex size-full flex-col overflow-hidden bg-background font-sans text-foreground" data-form="FrmTransStokOpname">
       <div className="grid grid-cols-2 items-end gap-2.5 border-b bg-background px-3 py-1.5 sm:grid-cols-4">
         <div className="flex flex-col gap-1" data-vb="tNoTrans">
-          <Label className="block truncate text-xs font-medium text-foreground">No. Transaksi</Label>
-          <Input readOnly tabIndex={-1} value={notrans} className="cursor-default border-transparent bg-muted font-semibold text-foreground tabular-nums shadow-none focus-visible:ring-0" />
+          <Label className="block truncate text-xs leading-4 font-medium text-foreground">No. Transaksi</Label>
+          <Input aria-label="No. Transaksi" readOnly tabIndex={-1} value={notrans} className="cursor-default border-transparent read-only:border-transparent bg-muted font-semibold text-foreground tabular-nums shadow-none focus-visible:ring-0" />
         </div>
         <div className="flex flex-col gap-1" data-vb="dtTglTrans">
-          <Label className="flex items-center justify-between text-xs font-medium text-foreground">
+          <Label className="flex items-center justify-between text-xs leading-4 font-medium text-foreground">
             <span>Tanggal</span>
-            <span className="text-[11px] font-normal text-muted-foreground">Alt+1</span>
+            <span className="text-2xs font-normal text-muted-foreground/90">Alt+1</span>
           </Label>
-          <InputTanggal value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} className="border-foreground/20 bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0" />
+          <InputTanggal aria-label="Tanggal" value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} className="border-isian bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0" />
         </div>
         <div className="flex flex-col gap-1" data-vb="tKasirNama">
-          <Label className="flex items-center justify-between text-xs font-medium text-foreground">
+          <Label className="flex items-center justify-between text-xs leading-4 font-medium text-foreground">
             <span>Petugas</span>
-            <span className="text-[11px] font-normal text-muted-foreground">Alt+2</span>
+            <span className="text-2xs font-normal text-muted-foreground/90">Alt+2</span>
           </Label>
-          <InputGroup className="border-foreground/20 bg-background">
-            <InputGroupInput readOnly value={kasir.nama} className="cursor-default font-medium text-foreground" />
+          <InputGroup className="border-isian bg-background">
+            <InputGroupInput aria-label="Petugas" readOnly value={kasir.nama} className="cursor-default font-medium text-foreground" />
             <InputGroupAddon align="inline-end">
               <InputGroupButton size="icon-xs" aria-label="Pilih petugas" onClick={bukaKasir}>
                 <SearchIcon />
@@ -237,30 +263,31 @@ export function Opname() {
           </InputGroup>
         </div>
         <div className="flex flex-col gap-1" data-vb="tCatatan">
-          <Label className="text-xs font-medium text-foreground">Catatan</Label>
-          <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Catatan stok opname (opsional)" className="border-foreground/20 bg-background text-foreground" />
+          <Label className="text-xs leading-4 font-medium text-foreground">Catatan</Label>
+          <Input aria-label="Catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Catatan stok opname (opsional)" className="border-isian bg-background text-foreground" />
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-b bg-display px-4 py-2 text-display-foreground">
         <div className="flex items-center gap-4">
           <div className="flex flex-col" data-vb="lblJmlItem">
-            <span className="text-[11px] font-medium tracking-wider text-display-foreground/65 uppercase">Jml. Jenis Barang</span>
+            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">Jml. Jenis Barang</span>
             <span className="text-2xl leading-none font-bold tabular-nums">{items.length}</span>
           </div>
           <div className="h-8 w-px bg-display-foreground/15" />
           <div className="flex flex-col">
-            <span className="text-[11px] font-medium tracking-wider text-display-foreground/65 uppercase">Barang Berselisih</span>
+            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">Barang Berselisih</span>
             <span className="text-2xl leading-none font-bold tabular-nums">{selisihCount}</span>
           </div>
         </div>
-        <div className="text-xs font-medium text-display-foreground/80">
+        <div className="min-w-0 flex-1 text-right text-xs font-medium text-display-foreground/80">
           Scan barcode atau ketik kode di tabel. F10 untuk mencari barang, Alt+T untuk ke tabel.
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 bg-muted/20 p-2.5" data-vb="dtDetil">
+      <div className="relative min-h-0 flex-1 bg-muted/20 p-2.5" data-vb="dtDetil">
         {renderGrid()}
+        <KartuDraf kartu={draf.kartu} nama="stok opname" />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-3 py-1.5">
@@ -284,25 +311,27 @@ export function Opname() {
           </Button>
           <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-semibold shadow-xs" onClick={() => void simpan()}>
             <span>Simpan</span>
-            <Kbd className="border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground">F4</Kbd>
+            <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">F4</Kbd>
           </Button>
         </div>
       </div>
 
       {msg.node}
+      {cepat.node}
       {cariKasir && (
         <CariMaster table="mdkaryawan" onClose={() => setCariKasir(false)}
           onPick={(r) => { setKasir({ kode: String(r.kodekaryawan), nama: String(r.namakaryawan) }); setCariKasir(false); }} />
       )}
       {cari && (
-        <CariBarang initial={scan} showBeli onClose={() => { setCari(false); scanRef.current?.focus(); }}
+        <CariBarang initial={scan} showBeli onDaftar={cepat.boleh ? (k) => { setCari(false); setScan(""); cepat.buka(k, /^\d+$/.test(k) ? "kode" : "nama"); } : undefined} onClose={() => { setCari(false); scanRef.current?.focus(); }}
           onPick={(b) => { setCari(false); setScan(""); void tambahKode(b.kodebarang).then(() => setTimeout(() => scanRef.current?.focus(), 0)); }} />
       )}
       {filter && <FilterBarang onClose={() => setFilter(false)} onAdd={(rows) => {
         const baru = rows.filter((b) => !items.some((i) => i.b.kodebarang === b.kodebarang));
         setItems((xs) => [...xs, ...baru.map((b) => ({ uid: ++uidSeq, b, fisik: Number(b.stokakhir) || 0 }))]);
         setFilter(false);
-        msg.alert(baru.length ? `${baru.length} barang sudah ditambahkan ke daftar.` : "Tidak ada barang baru yang bisa ditambahkan.");
+        if (baru.length) msg.kabar(`${baru.length} barang sudah ditambahkan ke daftar.`);
+        else msg.alert("Tidak ada barang baru yang bisa ditambahkan.");
       }} />}
       {bukti && <BuktiOpname data={bukti} setting={setting} />}
     </div>

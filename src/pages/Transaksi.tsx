@@ -8,7 +8,11 @@ import { ntApi } from "../api/keuangan";
 import { kasirApi, perluVerifikasi, pesanKonfirmasi } from "../api/kasir";
 import { orderApi } from "../api/order";
 import { useApp } from "../appContext";
+import { putarTab } from "../lib/fokusDialog";
 import { useKasirAktif } from "../lib/kasirAktif";
+import { drafSudahTersimpan, KartuDraf, pesanSudahTersimpan, useDraf } from "../components/DrafIsian";
+import { sudahTersimpan, tglDraf } from "@/lib/draf";
+import { TEKS_DAFTARKAN, useBarangCepat } from "../components/BarangCepat";
 import { CariBarang } from "../components/CariBarang";
 import { CariSatuan } from "../components/CariSatuan";
 import { CariTransaksi } from "../components/CariTransaksi";
@@ -58,6 +62,14 @@ interface Line {
 }
 
 const namaBaris = (l: Line) => l.nama ?? l.b.namabarang;
+
+/** Isi layar transaksi yang disimpan sebagai draf. Barangnya diambil ulang saat dilanjutkan, jadi harga dan stoknya terbaru. */
+interface IsiDraf {
+  tgl: string; hari: string; notrans: string; kontak: string; sales: string; catatan: string; kasir: { kode: string; nama: string };
+  noOrder: string; noPending: string; noKoreksi: string; dp: number;
+  /** Nama kolom sama dengan detail order/pending supaya bisa dimuat `muatBaris`. `harga` ikut hanya kalau diisi manual. */
+  baris: { kodebarang: string; namabarang: string; nama?: string; satuanjual: string; konversi: number; jmljual: number; hrgterjual: number; manual: boolean; hrgjual?: number }[];
+}
 /** Harga jual yang dipakai kolom Hrg. Jual pembelian: yang diisi, atau harga jual master per satuan transaksi. */
 const hrgJualBaris = (l: Line) => l.hrgjual ?? Math.round((Number(l.b.hrgjual) || 0) * l.units[l.ui].konversi);
 
@@ -85,9 +97,9 @@ const KBD_BAWAH = "border border-border bg-muted text-foreground";
 /** Label kolom kepala layar kasir: nama kolom hitam dan tombol pintasnya di kanan. */
 function LabelKepala({ teks, pintas }: { teks: string; pintas: string }) {
   return (
-    <Label className="flex items-center justify-between gap-1 text-xs font-medium text-foreground" title={`Pintasan: ${pintas}`}>
+    <Label className="flex items-center justify-between gap-1 text-xs leading-4 font-medium text-foreground" title={`Pintasan: ${pintas}`}>
       <span>{teks}</span>
-      <span className="text-[11px] font-normal text-muted-foreground tabular-nums">{pintas}</span>
+      <span className="text-2xs font-normal text-muted-foreground/90 tabular-nums">{pintas}</span>
     </Label>
   );
 }
@@ -105,6 +117,12 @@ export function parseRibuan(teks: string): number {
 
 /** Kotak isian angka: teks mentah saat difokus, berformat saat tidak. `ribuan`: titik ribuan juga tampil saat mengetik.
  *  `bulat`: rupiah penuh seperti format `###,##0` aplikasi lama (500,0191 tampil 500); nilai tersimpan baru berubah kalau Anda mengetik. */
+/** Nama kotak angka untuk pembaca layar, karena labelnya ada di luar kotak (kepala kolom atau teks di sampingnya). */
+const NAMA_ANGKA: Record<string, string> = {
+  jml: "Jumlah", hrg: "Harga", hjual: "Harga jual", margin: "Margin", tDP: "Uang muka", tBiaya: "Biaya lain", tJmlBayar: "Jumlah bayar",
+  tBayarNonTunai: "Bayar non tunai", tDiskonPersen: "Diskon persen", tDiskonNilai: "Diskon rupiah",
+};
+
 function VNum(props: { value: number; onChange?: (v: number) => void; f: string; right?: boolean; readOnly?: boolean; dec2?: boolean; ribuan?: boolean; bulat?: boolean; inputRef?: React.Ref<HTMLInputElement>; className?: string }) {
   const ribuan = props.ribuan || props.bulat;
   const awal = (v: number) => String(props.bulat ? Math.round(v) : v);
@@ -137,6 +155,7 @@ function VNum(props: { value: number; onChange?: (v: number) => void; f: string;
     <Input
       ref={props.inputRef}
       data-f={props.f}
+      aria-label={NAMA_ANGKA[props.f] ?? props.f}
       inputMode="decimal"
       readOnly={readOnly}
       value={formatted}
@@ -168,11 +187,11 @@ const COLS_BELI = [3.5, 11, 29, 6, 6, 12, 12, 9, 11.5];
 const ACT_CELL =
   "relative z-10 overflow-visible bg-card p-0! before:pointer-events-none before:absolute before:-inset-px before:z-10 before:border-2 before:border-ring after:pointer-events-none after:absolute after:-right-0.75 after:-bottom-0.75 after:z-20 after:size-1.5 after:border after:border-card after:bg-ring";
 const GRID_INPUT =
-  "h-full! w-full rounded-none border-0 bg-transparent dark:bg-transparent read-only:bg-transparent dark:read-only:bg-transparent px-1.5! py-0! text-[13px] text-foreground shadow-none focus-visible:ring-0 md:text-[13px]";
+  "h-full! w-full rounded-none border-0 bg-transparent dark:bg-transparent read-only:bg-transparent dark:read-only:bg-transparent px-1.5! py-0! text-sm text-foreground shadow-none focus-visible:ring-0 md:text-sm max-[900px]:px-1! max-[900px]:text-xs";
 const GRID_TD =
-  "h-7! truncate border-r border-b border-foreground/15 px-2! py-0! text-[13px] text-foreground tabular-nums last:border-r-0";
+  "h-7! truncate border-r border-b border-foreground/15 px-2! py-0! text-sm text-foreground tabular-nums last:border-r-0 max-[900px]:px-1! max-[900px]:text-xs";
 const GRID_TD_EMPTY =
-  "h-7! truncate border-r border-b border-foreground/15 px-2! py-0! text-[13px] tabular-nums last:border-r-0";
+  "h-7! truncate border-r border-b border-foreground/15 px-2! py-0! text-sm tabular-nums last:border-r-0 max-[900px]:px-1! max-[900px]:text-xs";
 const GRID_TD_NO =
   "h-7! border-r border-b border-foreground/15 bg-muted px-1.5! py-0! text-right text-xs font-semibold text-foreground/85 tabular-nums";
 const KEPALA_AKTIF_BARIS =
@@ -365,6 +384,7 @@ function DetailGrid(props: {
                   <Input
                     ref={props.entry!.inputRef}
                     data-entry="1"
+                    aria-label="Kode atau barcode barang baru"
                     value={props.entry!.value}
                     autoComplete="off"
                     onFocus={() => setEntryFocus(true)}
@@ -414,6 +434,7 @@ function DetailGrid(props: {
               <div className="relative h-full">
                 <Input
                   data-act="kode"
+                  aria-label="Kode atau barcode"
                   value={kodeDraft ?? kodeTampil}
                   autoComplete="off"
                   onChange={(e) => setKodeDraft(e.target.value)}
@@ -435,6 +456,7 @@ function DetailGrid(props: {
             {act("nama") ? (
               <Input
                 data-act="nama"
+                aria-label="Nama barang"
                 value={namaBaris(l)}
                 onFocus={(e) => { e.currentTarget.dataset.orig = e.currentTarget.value; }}
                 onChange={(e) => props.onUpdate(l.key, { nama: e.target.value })}
@@ -455,7 +477,7 @@ function DetailGrid(props: {
               <>
                 {namaBaris(l)}
                 {props.stokTipis?.(l) && (
-                  <span data-slot="badge" className="ml-1.5 inline-block rounded-sm bg-warning px-1.5 align-middle text-[10px] leading-4 font-semibold text-warning-foreground">Stok menipis</span>
+                  <span data-slot="badge" className="ml-1.5 inline-block rounded-sm bg-warning px-1.5 align-middle text-2xs leading-4 font-semibold text-warning-foreground">Stok menipis</span>
                 )}
               </>
             )}
@@ -463,7 +485,7 @@ function DetailGrid(props: {
           <TableCell className={cn(GRID_TD, "px-1! text-center", act("satuan") && ACT_CELL)} onMouseDown={klik("satuan")} onDoubleClick={() => bukaSatuan(l.key)}>
             {act("satuan") ? (
               <div className="relative h-full">
-                <Input readOnly data-act="satuan" value={l.units[l.ui].satuan} className={cn(GRID_INPUT, "cursor-default pr-6! text-center")} />
+                <Input aria-label="Satuan" readOnly data-act="satuan" value={l.units[l.ui].satuan} className={cn(GRID_INPUT, "cursor-default pr-6! text-center")} />
                 <GridSearchButton title="Cari satuan" onClick={() => bukaSatuan(l.key)} />
               </div>
             ) : l.units[l.ui].satuan}
@@ -483,21 +505,21 @@ function DetailGrid(props: {
             {act("jml") ? (
               <VNum f="jml" right value={l.jml} onChange={(v) => props.onUpdate(l.key, { jml: v })}
                 inputRef={(el) => { if (el) el.setAttribute("data-act", "jml"); }}
-                className={cn("text-[13px] font-semibold md:text-[13px]", props.stokKurang(l) && "text-destructive")} />
+                className={cn("text-sm font-semibold md:text-sm", props.stokKurang(l) && "text-destructive")} />
             ) : qty(l.jml)}
           </TableCell>
           <TableCell className={cn(GRID_TD, "text-right", l.pdp > 0 && "text-success font-medium", act("hrg") && ACT_CELL)} onMouseDown={klik("hrg")}
             title={l.pdp > 0 ? `Potongan promo: −Rp ${rp(l.pdp)}` : undefined}>
             {act("hrg") ? (
               <VNum f="hrg" right bulat value={l.harga} readOnly={props.hargaTerkunci} onChange={(v) => props.onUpdate(l.key, { harga: v, manual: true })}
-                inputRef={(el) => { if (el) el.setAttribute("data-act", "hrg"); }} className="text-[13px] md:text-[13px]" />
+                inputRef={(el) => { if (el) el.setAttribute("data-act", "hrg"); }} className="text-sm md:text-sm" />
             ) : rp(l.harga)}
           </TableCell>
           {!props.jual && (
             <TableCell className={cn(GRID_TD, "text-right", act("hjual") && ACT_CELL)} onMouseDown={klik("hjual")}>
               {act("hjual") ? (
                 <VNum f="hjual" right bulat value={hrgJualBaris(l)} onChange={(v) => props.onUpdate(l.key, { hrgjual: v })}
-                  inputRef={(el) => { if (el) el.setAttribute("data-act", "hjual"); }} className="text-[13px] md:text-[13px]" />
+                  inputRef={(el) => { if (el) el.setAttribute("data-act", "hjual"); }} className="text-sm md:text-sm" />
               ) : rp(hrgJualBaris(l))}
             </TableCell>
           )}
@@ -505,13 +527,13 @@ function DetailGrid(props: {
             <TableCell className={cn(GRID_TD, "text-right", act("margin") && ACT_CELL)} onMouseDown={klik("margin")}>
               {act("margin") ? (
                 <VNum f="margin" right value={hrgJualBaris(l) - l.harga} onChange={(v) => props.onUpdate(l.key, { hrgjual: l.harga + v })}
-                  inputRef={(el) => { if (el) el.setAttribute("data-act", "margin"); }} className="text-[13px] md:text-[13px]" />
+                  inputRef={(el) => { if (el) el.setAttribute("data-act", "margin"); }} className="text-sm md:text-sm" />
               ) : rp(hrgJualBaris(l) - l.harga)}
             </TableCell>
           )}
           <TableCell className={cn(GRID_TD, "text-right font-semibold", act("subtotal") && ACT_CELL)} onMouseDown={klik("subtotal")}>
             {act("subtotal") ? (
-              <Input readOnly data-act="subtotal" value={rp(l.jml * l.harga - l.pdp)} className={cn(GRID_INPUT, "cursor-default text-right font-semibold")} />
+              <Input aria-label="Subtotal" readOnly data-act="subtotal" value={rp(l.jml * l.harga - l.pdp)} className={cn(GRID_INPUT, "cursor-default text-right font-semibold")} />
             ) : rp(l.jml * l.harga - l.pdp)}
           </TableCell>
         </TableRow>,
@@ -577,8 +599,8 @@ function BonusGrid({ g, bonus }: { g?: Geom; bonus: PromoHitung["bonus"] }) {
             return (
               <TableRow key={i} className="border-0 hover:bg-transparent" style={fillRowH ? { height: fillRowH } : undefined}>
                 <TableCell className={b ? GRID_TD_NO : GRID_TD_NO_EMPTY}>{i + 1}</TableCell>
-                <TableCell className="h-7! truncate border-r border-b border-foreground/15 px-2! py-0! text-[13px] font-medium" title={b ? `${b.namabarang} (${b.kodebarang})` : undefined}>{b?.namabarang}</TableCell>
-                <TableCell className="h-7! truncate border-b border-foreground/15 px-2! py-0! text-right text-[13px] font-semibold tabular-nums">{b ? qty(b.jml) : ""}</TableCell>
+                <TableCell className="h-7! truncate border-r border-b border-foreground/15 px-2! py-0! text-sm font-medium" title={b ? `${b.namabarang} (${b.kodebarang})` : undefined}>{b?.namabarang}</TableCell>
+                <TableCell className="h-7! truncate border-b border-foreground/15 px-2! py-0! text-right text-sm font-semibold tabular-nums">{b ? qty(b.jml) : ""}</TableCell>
               </TableRow>
             );
           })}
@@ -597,7 +619,7 @@ function PilihModal(props: { title: string; rows: { kode: string; nama: string }
   const list = props.rows.filter((r) => r.nama.toLowerCase().includes(q.toLowerCase()) || r.kode.toLowerCase().includes(q.toLowerCase()));
   return (
     <Modal title={props.title} onClose={props.onClose}>
-      <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ketik nama untuk mencari" className="h-8 text-sm"
+      <Input aria-label="Cari nama" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ketik nama untuk mencari" className="h-8 text-sm"
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); props.onPick(list[0]?.kode ?? ""); } }} />
       <div className="flex max-h-[50vh] flex-col gap-0.5 overflow-auto">
         <Button variant="ghost" className="w-full justify-start text-muted-foreground" onClick={() => props.onPick("")}>{props.kosong}</Button>
@@ -719,7 +741,7 @@ function CariDataDialog(props: { jenis: CariJenis; onAmbil: (nomor: string) => v
               Tutup <Kbd>Esc</Kbd>
             </Button>
             <Button type="button" className="h-8 text-xs" data-vb="cAmbil" disabled={!sel} onClick={() => ambil()}>
-              Ambil <Kbd className="bg-primary-foreground/15 text-primary-foreground">Enter</Kbd>
+              Ambil <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
             </Button>
           </>
         }
@@ -798,6 +820,9 @@ function StokMinDialog(props: { onPick: (b: Row) => void; onClose: () => void })
   const [sel, setSel] = useState<string | null>(null);
   const [dipilih, setDipilih] = useState<Set<string>>(new Set());
   const [err, setErr] = useState("");
+  const tabel = useRef<HTMLDivElement | null>(null);
+  // Kursor langsung di daftar, supaya panah dan Enter bekerja tanpa mengklik dulu.
+  useEffect(() => { tabel.current?.querySelector<HTMLElement>("[data-slot=vbg]")?.focus(); }, []);
   useEffect(() => {
     (async () => {
       const semua: Row[] = [];
@@ -836,13 +861,13 @@ function StokMinDialog(props: { onPick: (b: Row) => void; onClose: () => void })
       footer={
         <>
           <Button variant="outline" onClick={props.onClose}>Tutup <Kbd>Esc</Kbd></Button>
-          <Button disabled={!sel} onClick={() => pilih()}>Pilih <Kbd className="bg-primary-foreground/15 text-primary-foreground">Enter</Kbd></Button>
+          <Button disabled={!sel} onClick={() => pilih()}>Pilih <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd></Button>
         </>
       }
     >
       <Alert>{err}</Alert>
       <p>Klik dua kali atau tekan Enter pada barang yang akan dipesan. Jumlahnya bisa Anda ubah di tabel.</p>
-      <div className="relative h-75">
+      <div ref={tabel} className="relative h-75">
         <VbGrid cols={cols} rows={daftar ?? []} rowKey={(b) => String(b.kodebarang)} selected={sel} onSelect={setSel} onOpen={pilih} />
         {daftar && daftar.length === 0 && (
           <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
@@ -1030,6 +1055,18 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
   };
   const tandaiBaru = (key: number) => { setFlash((f) => ({ key, n: f.n + 1 })); setSelesai(null); };
 
+  /** Barang yang belum terdaftar bisa didaftarkan dari nota pembelian. Di layar jual pesannya tetap seperti dulu. */
+  const cepat = useBarangCepat<number>({
+    pemasok: jual ? undefined : kontak,
+    onJadi: (b, key) => { if (key === undefined) addBarang(b); else update(key, { b, units: unitsOf(b), ui: 0, manual: false }); setelahTambah(); },
+  });
+  const [tawar, setTawar] = useState<{ pesan: string; kode: string; key?: number } | null>(null);
+  const pesanKode = (kode: string, key?: number) => {
+    const pesan = pesanKodeTidakAda(kode, { stokHabis: jual && !order });
+    setTawar(!jual && cepat.boleh ? { pesan, kode, key } : null);
+    setMsg(pesan);
+  };
+
   const onScan = async () => {
     const code = scan.trim();
     if (!code) return setModal("cari");
@@ -1047,7 +1084,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
         // Seperti aplikasi lama: MsgBox kalau barang tidak ditemukan, tidak aktif, atau stoknya habis; pesannya menyebut kode yang dicoba.
         // Setelah OK kursor kembali ke kotak scan.
         if (jual) bunyiGagal();
-        setMsg(pesanKodeTidakAda(kode, { stokHabis: jual && !order }));
+        pesanKode(kode);
         setScan("");
       }
     } catch (e) {
@@ -1065,7 +1102,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
         return true;
       }
       if (jual) bunyiGagal();
-      setMsg(pesanKodeTidakAda(kode, { stokHabis: jual && !order }));
+      pesanKode(kode, key);
     } catch (e) {
       setMsg(errText(e));
     }
@@ -1127,8 +1164,10 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     setTimeout(() => scanRef.current?.focus(), 0);
   };
 
-  /** Tombol Batal: seperti aslinya (cBatal_Click) langsung mengosongkan form tanpa bertanya, lalu kursor ke Pelanggan/Supplier. */
+  /** Tombol Batal: seperti aslinya (cBatal_Click) langsung mengosongkan form tanpa bertanya, lalu kursor ke Pelanggan/Supplier.
+   *  Isiannya bisa diurungkan lewat kartu di tabel. */
   const batal = () => {
+    draf.catatBatal();
     reset();
     setTimeout(() => fokusCtl(jual ? "tPelangganNama" : "tPemasokNama"), 0);
   };
@@ -1167,8 +1206,8 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     }
   };
 
-  /** Isi layar dari baris order atau pending. Harga yang tersimpan dipakai apa adanya. */
-  const muatBaris = async (detail: Row[]) => {
+  /** Isi layar dari baris order, pending, atau draf. Harga yang tersimpan dipakai apa adanya, kecuali baris draf yang harganya tidak diisi manual. */
+  const muatBaris = async (detail: Row[], levelKontak = level) => {
     const baru: Line[] = [];
     const hilang: string[] = [];
     for (const d of detail) {
@@ -1182,7 +1221,9 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
         const k = Number(d.konversi) > 0 ? Number(d.konversi) : 1;
         ui = 0; jml *= k; harga /= k;
       }
-      baru.push({ key: lineKey++, b, units, ui, jml, harga, manual: true });
+      const l: Line = { key: lineKey++, b, units, ui, jml, harga, manual: d.manual !== false, nama: d.nama, hrgjual: d.hrgjual };
+      if (!l.manual) l.harga = jual ? hargaJual(b, units[ui], jml, levelKontak, aktifLevel) : units[ui].hargaBeli;
+      baru.push(l);
     }
     setLines(baru);
     setSelected(baru[0]?.key ?? null);
@@ -1190,6 +1231,41 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     setTimeout(() => scanRef.current?.focus(), 0);
     if (hilang.length) setMsg(`Barang ini tidak ada lagi di Data Barang, jadi tidak ikut diambil: ${hilang.join(", ")}.`);
   };
+
+  const draf = useDraf<IsiDraf>({
+    layar: `${order ? "order" : ""}${mode}`, iduser: user.iduser, jumlah: lines.length,
+    pantau: [lines, tgl, kontak, sales, catatan, kasir, noOrder, noPending, noKoreksi, dp],
+    isi: () => ({
+      tgl, hari: today(), notrans: noKoreksi ? "" : notrans, kontak, sales, catatan, kasir, noOrder, noPending, noKoreksi, dp,
+      baris: lines.map((l) => ({
+        kodebarang: l.b.kodebarang, namabarang: l.b.namabarang, nama: l.nama, satuanjual: l.units[l.ui].satuan, konversi: l.units[l.ui].konversi,
+        jmljual: l.jml, hrgterjual: l.harga, manual: l.manual, hrgjual: l.hrgjual,
+      })),
+    }),
+    pulihkan: async (d) => {
+      try {
+        const isiBaris = d.baris.map((b) => ({ kode: b.kodebarang, jml: b.jmljual }));
+        const tersimpan = order
+          ? sudahTersimpan(isiBaris, d.notrans ? (await orderApi.getOrder(d.notrans).catch(() => null))?.detail : undefined)
+          : await drafSudahTersimpan(d.notrans, isiBaris);
+        if (tersimpan) { setMsg(pesanSudahTersimpan(d.notrans)); return true; }
+        const asal = d.noOrder || d.noKoreksi;
+        if (asal && Number((await orderApi.getOrder(asal)).header.status) === 1) {
+          setMsg(`Order ${asal} sudah diambil di transaksi lain, jadi isian ini tidak bisa dilanjutkan. Tekan Buang untuk menghapusnya.`);
+          return false;
+        }
+        // Tundaan yang sudah dihapus atau selesai tidak perlu ditimpa; isiannya menjadi transaksi biasa.
+        const tundaan = d.noPending ? await orderApi.getPending(d.noPending).then(() => d.noPending, () => "") : "";
+        setTgl(tglDraf(d, today())); setKontak(d.kontak); setSales(d.sales); setCatatan(d.catatan); setKasir(d.kasir);
+        setNoOrder(d.noOrder); setNoPending(tundaan); setNoKoreksi(d.noKoreksi); setDp(d.dp);
+        await muatBaris(d.baris, kontakList.find((k) => k.kodepelanggan === d.kontak)?.level ?? "");
+        return true;
+      } catch (e) {
+        setMsg(errText(e));
+        return false;
+      }
+    },
+  });
 
   const kontakDari = (h: Row, kode: string) => (h[kode] && h[kode] !== "Tunai" ? String(h[kode]) : "");
 
@@ -1348,7 +1424,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
 
   const fokusCtl = (name: string) => document.querySelector<HTMLElement>(`[data-vb="${name}"] input, [data-vb="${name}"] textarea`)?.focus();
   const tutupLayar = () => {
-    if (lines.length > 0 && !order) tanya.confirm("Masih ada barang di transaksi ini. Batalkan transaksi dan tutup layar kasir?", () => go("home"), "Tutup layar kasir", undefined, "Ya, batalkan");
+    if (lines.length > 0 && !order) tanya.confirm("Masih ada barang di transaksi ini. Batalkan transaksi dan tutup layar kasir?", () => { draf.lupakan(); go("home"); }, "Tutup layar kasir", undefined, "Ya, batalkan");
     else go("home");
   };
   const kasirBisaDiganti = user.level.toUpperCase() !== "KASIR";
@@ -1356,7 +1432,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       // Layar kasir yang sedang disembunyikan tidak boleh menanggapi tombol.
-      if (!aktif || modal || msg || tanya.node) return;
+      if (!aktif || modal || msg || tanya.node || cepat.terbuka) return;
       if (ev.key === "Escape") { ev.preventDefault(); tutupLayar(); return; }
       if (ev.altKey) {
         const m: Record<string, () => void> = {
@@ -1375,7 +1451,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
         ? { F1: batal, F4: bayar, F10: cariBarangF10, ...(jual ? {} : { F6: stokMin }) }
         : jual
           ? {
-            F1: () => { setScan(""); fokusTerakhirRef.current = { jenis: "scan" }; scanRef.current?.focus(); }, F3: () => setModal("ambilorder"), F4: bayar, F6: reset, F10: cariBarangF10,
+            F1: () => { setScan(""); fokusTerakhirRef.current = { jenis: "scan" }; scanRef.current?.focus(); }, F3: () => setModal("ambilorder"), F4: bayar, F6: () => { draf.catatBatal(); reset(); }, F10: cariBarangF10,
             ...(modern ? { F7: simpanPending, F8: () => setModal("pending"), ...(poinAktif ? { F9: cekPoin } : {}) } : {}),
           }
           : { F1: batal, F3: () => setModal("ambilorder"), F4: bayar, F6: stokMin, F10: cariBarangF10 };
@@ -1398,7 +1474,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
   const rantai = ["dtTglTrans", "tKasirNama", kontakKey, "tSalesNama", "tCatatan"];
   // Dialog atau pesan ditutup tanpa menaruh kursor di mana pun: kembalikan ke sel atau kolom terakhir, seperti MsgBox
   // dan form modal VB yang mengembalikan fokus ke kontrol sebelumnya.
-  const adaDialog = !!modal || !!msg || !!tanya.node;
+  const adaDialog = !!modal || !!msg || !!tanya.node || cepat.terbuka;
   const catatFokus = (e: React.FocusEvent) => {
     if (adaDialog) return;
     const t = e.target;
@@ -1415,7 +1491,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     return () => clearTimeout(t);
   }, [adaDialog, fokusKembali]);
   const enterKepala = (e: React.KeyboardEvent) => {
-    if (e.key !== "Enter" || modal || msg || tanya.node) return;
+    if (e.key !== "Enter" || modal || msg || tanya.node || cepat.terbuka) return;
     const nama = (e.target as HTMLElement).closest<HTMLElement>("[data-vb]")?.dataset.vb ?? "";
     const i = rantai.indexOf(nama);
     if (i < 0 || !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) return;
@@ -1432,23 +1508,24 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       <>
           <div className="grid grid-cols-2 items-end gap-3 border-b bg-background px-3 py-1.5 sm:grid-cols-3 lg:grid-cols-6">
             <div className="flex flex-col gap-1" data-vb="tNoTrans">
-              <Label className="block truncate text-xs font-medium text-foreground">{order ? "No. Order" : "No. Transaksi"}</Label>
-              <Input readOnly tabIndex={-1} value={noKoreksi || notrans} className="cursor-default border-transparent bg-muted font-semibold text-foreground tabular-nums shadow-none focus-visible:ring-0" />
+              <Label className="block truncate text-xs leading-4 font-medium text-foreground">{order ? "No. Order" : "No. Transaksi"}</Label>
+              <Input aria-label={order ? "No. Order" : "No. Transaksi"} readOnly tabIndex={-1} value={noKoreksi || notrans} className="cursor-default border-transparent read-only:border-transparent bg-muted font-semibold text-foreground tabular-nums shadow-none focus-visible:ring-0" />
             </div>
 
             <div className="flex flex-col gap-1" data-vb="dtTglTrans">
               <LabelKepala teks="Tanggal" pintas="Alt+1" />
               <InputTanggal
+                aria-label="Tanggal"
                 value={tgl}
                 onChange={(e) => e.target.value && setTgl(e.target.value)}
-                className="border-foreground/20 bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0"
+                className="border-isian bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0"
               />
             </div>
 
             <div className="flex flex-col gap-1" data-vb="tKasirNama">
               <LabelKepala teks="Kasir" pintas="Alt+2" />
-              <InputGroup className={cn("border-foreground/20", kasirBisaDiganti ? "bg-background" : "border-transparent bg-muted")}>
-                <InputGroupInput readOnly value={kasir.nama} className="cursor-default font-medium text-foreground" />
+              <InputGroup className={cn("border-isian", kasirBisaDiganti ? "bg-background" : "border-transparent bg-muted")}>
+                <InputGroupInput aria-label="Kasir" readOnly value={kasir.nama} className="cursor-default font-medium text-foreground" />
                 {kasirBisaDiganti && (
                   <InputGroupAddon align="inline-end">
                     <InputGroupButton size="icon-xs" aria-label="Pilih kasir" className="text-foreground/70 hover:bg-accent hover:text-primary" onClick={() => setModal("kasir")}>
@@ -1461,11 +1538,11 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
 
             <div className="flex flex-col gap-1" data-vb={kontakKey}>
               <LabelKepala teks={jual ? "Pelanggan" : "Supplier"} pintas="Alt+3" />
-              <InputGroup className="border-foreground/20 bg-background">
-                <InputGroupInput readOnly value={kontakNama} className="cursor-default font-medium text-foreground" />
+              <InputGroup className="border-isian bg-background">
+                <InputGroupInput aria-label={jual ? "Pelanggan" : "Supplier"} readOnly value={kontakNama} className="cursor-default font-medium text-foreground" />
                 <InputGroupAddon align="inline-end">
                   {jual && kontak && (
-                    <span className="rounded-sm border border-border bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-foreground" title={level ? `Level harga: ${level}` : "Pelanggan terdaftar"}>
+                    <span className="rounded-sm border border-border bg-accent px-1.5 py-0.5 text-2xs font-semibold text-foreground" title={level ? `Level harga: ${level}` : "Pelanggan terdaftar"}>
                       {level || "Member"}
                     </span>
                   )}
@@ -1478,8 +1555,8 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
 
             <div className="flex flex-col gap-1" data-vb="tSalesNama">
               <LabelKepala teks="Sales" pintas="Alt+4" />
-              <InputGroup className="border-foreground/20 bg-background">
-                <InputGroupInput readOnly value={salesNama} placeholder="Tanpa sales" className="cursor-default text-foreground" />
+              <InputGroup className="border-isian bg-background">
+                <InputGroupInput aria-label="Sales" readOnly value={salesNama} placeholder="Tanpa sales" className="cursor-default text-foreground" />
                 <InputGroupAddon align="inline-end">
                   <InputGroupButton size="icon-xs" aria-label="Pilih sales" className="text-foreground/70 hover:bg-accent hover:text-primary" onClick={() => setModal("sales")}>
                     <SearchIcon />
@@ -1491,36 +1568,36 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
             <div className="flex flex-col gap-1" data-vb="tCatatan">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-foreground">Catatan</span>
+                  <span className="text-xs leading-4 font-medium text-foreground">Catatan</span>
                   {(noOrder || noPending || noKoreksi) && (
-                    <span className="inline-flex items-center gap-1 rounded-xs border border-border bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-foreground tabular-nums">
+                    <span className="inline-flex items-center gap-1 rounded-xs border border-border bg-accent px-1.5 py-0.5 text-2xs font-semibold text-foreground tabular-nums">
                       <span>{noKoreksi ? "Koreksi:" : noOrder ? "Order:" : "Ditunda:"}</span>
                       <span>{noKoreksi || noOrder || noPending}</span>
                     </span>
                   )}
                 </div>
-                <span className="text-[11px] font-normal text-muted-foreground tabular-nums">Alt+5</span>
+                <span className="text-2xs font-normal text-muted-foreground/90 tabular-nums">Alt+5</span>
               </div>
-              <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Catatan transaksi (opsional)" className="border-foreground/20 bg-background text-foreground" />
+              <Input aria-label="Catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Catatan transaksi (opsional)" className="border-isian bg-background text-foreground" />
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-display px-4 py-2 text-display-foreground">
             <div className="flex items-center gap-4">
               <div className="flex flex-col">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-display-foreground/65">Jenis Barang</span>
+                <span className="text-2xs font-medium uppercase tracking-wider text-display-foreground/65">Jenis Barang</span>
                 <span className="text-2xl leading-none font-bold tabular-nums">{lines.length}</span>
               </div>
               <div className="h-8 w-px bg-display-foreground/15" />
               <div className="flex flex-col">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-display-foreground/65">Total Item</span>
+                <span className="text-2xs font-medium uppercase tracking-wider text-display-foreground/65">Total Item</span>
                 <span className="text-2xl leading-none font-bold tabular-nums">{qty(totalItem)}</span>
               </div>
             </div>
             <div className="hidden min-w-0 flex-1 flex-col justify-center border-l border-display-foreground/20 pl-5 md:flex" aria-live="polite">
               {terakhir ? (
                 <>
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-display-foreground/65">Barang Terakhir</div>
+                  <div className="text-2xs font-medium uppercase tracking-wider text-display-foreground/65">Barang Terakhir</div>
                   <div className="flex min-w-0 items-baseline gap-2.5">
                     <span className="truncate text-lg leading-tight font-semibold lg:text-xl">{namaBaris(terakhir)}</span>
                     <span className="shrink-0 rounded-xs bg-display-foreground/12 px-1.5 py-0.5 text-xs font-medium tabular-nums text-display-foreground/95 lg:text-sm">
@@ -1625,15 +1702,15 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
                       title="Masukkan barang (Enter)"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => void onScan()}
-                      className="flex h-6 items-center gap-1 rounded-sm bg-primary px-2 text-[11px] font-semibold text-primary-foreground hover:bg-primary/90"
+                      className="flex h-6 items-center gap-1 rounded-sm bg-primary px-2 text-2xs font-semibold text-primary-foreground hover:bg-primary/90"
                     >
                       <span>Enter</span>
                       <CornerDownLeftIcon className="size-3" />
                     </button>
                   </div>
                 ) : (
-                  <span className="pointer-events-none flex shrink-0 items-center gap-1 pr-1.5 text-[11px] text-muted-foreground select-none">
-                    <Kbd className="border border-border bg-muted/60 px-1.5 text-[10px] text-muted-foreground">Enter ↵</Kbd>
+                  <span className="pointer-events-none flex shrink-0 items-center gap-1 pr-1.5 text-2xs text-muted-foreground select-none">
+                    <Kbd className="border border-border bg-muted/60 px-1.5 text-2xs text-muted-foreground">Enter ↵</Kbd>
                   </span>
                 )}
               </div>
@@ -1680,7 +1757,8 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
           )}
 
           <div className="flex min-h-0 flex-1 gap-2.5 bg-muted/20 px-3 py-2">
-            <div className="min-w-0 flex-1">
+            <div className="relative min-w-0 flex-1">
+              <KartuDraf kartu={draf.kartu} aktif={aktif} nama={`${order ? "order " : ""}${jual ? "penjualan" : "pembelian"}`} />
               <DetailGrid
                 jual={jual}
                 lines={shown}
@@ -1719,59 +1797,59 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
           {order && jual && (
             <div className="flex items-center justify-end gap-3 border-t border-display-foreground/15 bg-display px-4 py-1.5 text-display-foreground">
               <Label className="text-xs font-semibold tracking-wide uppercase">DP / Uang Muka</Label>
-              <div className="h-8 w-44 rounded-md border border-input bg-background text-foreground">
+              <div className="h-8 w-44 rounded-md border border-isian bg-background text-foreground">
                 <VNum f="tDP" right ribuan value={dp} onChange={setDp} />
               </div>
             </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-3 py-1.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button type="button" variant="outline" size="default" data-vb="cBatal" className="h-8 border-destructive/40 bg-background px-2.5 text-xs font-medium text-destructive shadow-xs hover:border-destructive/60 hover:bg-destructive/10 hover:text-destructive" onClick={batal}>
+            <div className="flex flex-wrap items-center gap-1">
+              <Button type="button" variant="outline" size="default" data-vb="cBatal" className="h-8 border-destructive/40 bg-background px-2 text-xs font-medium text-destructive shadow-xs hover:border-destructive/60 hover:bg-destructive/10 hover:text-destructive" onClick={batal}>
                 <span>Batal</span>
                 <Kbd className="border border-destructive/35 bg-destructive/10 text-destructive">{jual && !order ? "F6" : "F1"}</Kbd>
               </Button>
-              <Separator orientation="vertical" className="mx-0.5 h-5 bg-foreground/20 data-vertical:self-center" />
+              <Separator orientation="vertical" className="h-5 bg-foreground/20 data-vertical:self-center" />
               {!order && (
-                <Button type="button" variant="outline" size="default" data-vb="cAmbilOrder" className={cn(TOMBOL_BAWAH, "h-8 px-2.5 text-xs font-medium")} onClick={() => setModal("ambilorder")}>
+                <Button type="button" variant="outline" size="default" data-vb="cAmbilOrder" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={() => setModal("ambilorder")}>
                   <span>Ambil Order</span>
                   <Kbd className={KBD_BAWAH}>F3</Kbd>
                 </Button>
               )}
               {order && (
-                <Button type="button" variant="outline" size="default" data-vb="cEdit" className={cn(TOMBOL_BAWAH, "h-8 px-2.5 text-xs font-medium")} onClick={() => setModal("koreksi")}>
+                <Button type="button" variant="outline" size="default" data-vb="cEdit" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={() => setModal("koreksi")}>
                   <span>Koreksi Order</span>
                 </Button>
               )}
               {jual && !order && (
                 <>
-                  <Button type="button" variant="outline" size="default" data-vb="cPending" className={cn(TOMBOL_BAWAH, "h-8 px-2.5 text-xs font-medium")} onClick={simpanPending}>
+                  <Button type="button" variant="outline" size="default" data-vb="cPending" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={simpanPending}>
                     <span>Tunda</span>
                     <Kbd className={KBD_BAWAH}>F7</Kbd>
                   </Button>
-                  <Button type="button" variant="outline" size="default" data-vb="cDataPending" className={cn(TOMBOL_BAWAH, "h-8 px-2.5 text-xs font-medium")} onClick={() => setModal("pending")}>
+                  <Button type="button" variant="outline" size="default" data-vb="cDataPending" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={() => setModal("pending")}>
                     <span>Buka Tundaan</span>
                     <Kbd className={KBD_BAWAH}>F8</Kbd>
                   </Button>
                   {poinAktif && (
-                    <Button type="button" variant="outline" size="default" data-vb="cCekPoin" className={cn(TOMBOL_BAWAH, "h-8 px-2.5 text-xs font-medium")} onClick={cekPoin}>
+                    <Button type="button" variant="outline" size="default" data-vb="cCekPoin" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={cekPoin}>
                       <span>Cek Poin</span>
                       <Kbd className={KBD_BAWAH}>F9</Kbd>
                     </Button>
                   )}
                 </>
               )}
-              <Button type="button" variant="outline" size="default" data-vb="cCetakUlang" className={cn(TOMBOL_BAWAH, "h-8 px-2.5 text-xs font-medium")} onClick={() => (order ? setModal("pilihorder") : bukaPilih("ulang"))}>
+              <Button type="button" variant="outline" size="default" data-vb="cCetakUlang" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={() => (order ? setModal("pilihorder") : bukaPilih("ulang"))}>
                 <span>Cetak Ulang</span>
               </Button>
               {!jual && (
                 <>
-                  <Button type="button" variant="outline" size="default" data-vb="cStokMin" className={cn(TOMBOL_BAWAH, "h-8 px-2.5 text-xs font-medium")} onClick={stokMin}>
+                  <Button type="button" variant="outline" size="default" data-vb="cStokMin" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={stokMin}>
                     <span>Stok Menipis</span>
                     <Kbd className={KBD_BAWAH}>F6</Kbd>
                   </Button>
                   {!order && (
-                    <Button type="button" variant="outline" size="default" data-vb="cEditBarang" className={cn(TOMBOL_BAWAH, "h-8 px-2.5 text-xs font-medium")} onClick={editBarang}>
+                    <Button type="button" variant="outline" size="default" data-vb="cEditBarang" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={editBarang}>
                       <span>Edit Barang</span>
                     </Button>
                   )}
@@ -1779,9 +1857,9 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
               )}
               {jual && !order && (
                 <>
-                  <Separator orientation="vertical" className="mx-0.5 h-5 bg-foreground/20 data-vertical:self-center" />
+                  <Separator orientation="vertical" className="h-5 bg-foreground/20 data-vertical:self-center" />
                   <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button type="button" variant="outline" size="default" data-vb="cLainnya" className={cn(TOMBOL_BAWAH, "h-8 gap-1 px-2.5 text-xs font-medium")} />}>
+                    <DropdownMenuTrigger render={<Button type="button" variant="outline" size="default" data-vb="cLainnya" className={cn(TOMBOL_BAWAH, "h-8 gap-1 px-2 text-xs font-medium")} />}>
                       Lainnya <ChevronDownIcon className="size-3.5" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" side="top" className="w-44">
@@ -1792,20 +1870,20 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
                 </>
               )}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               {!kotakScan && (
-                <span className="flex items-center gap-1 text-xs text-muted-foreground select-none" title="Tekan F10 untuk mencari barang">
+                <span className="flex items-center gap-1 text-xs text-muted-foreground select-none max-[1120px]:hidden" title="Tekan F10 untuk mencari barang">
                   <Kbd className={KBD_BAWAH}>F10</Kbd>
                   <span>Cari barang</span>
                 </span>
               )}
-              <Button type="button" variant="outline" size="default" data-vb="cTutup" className={cn(TOMBOL_BAWAH, "h-8 px-2.5 text-xs font-medium")} onClick={tutupLayar}>
+              <Button type="button" variant="outline" size="default" data-vb="cTutup" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={tutupLayar}>
                 <span>Tutup</span>
                 <Kbd className={KBD_BAWAH}>Esc</Kbd>
               </Button>
-              <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-semibold shadow-xs" onClick={bayar}>
+              <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-bold shadow-xs" onClick={bayar}>
                 <span>{order ? "Simpan" : "Bayar"}</span>
-                <Kbd className="border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground">F4</Kbd>
+                <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">F4</Kbd>
               </Button>
             </div>
           </div>
@@ -1813,6 +1891,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
 
       {modal === "cari" && (
         <CariBarang initial={cariAwal} showBeli={!jual} kasir={jual && !order} onClose={() => { setModal(null); setGantiKey(null); setTimeout(fokusKembali, 0); }}
+          onDaftar={!jual && cepat.boleh ? (k) => { const key = gantiKey ?? undefined; setModal(null); setGantiKey(null); setScan(""); cepat.buka(k, /^\d+$/.test(k) ? "kode" : "nama", key); } : undefined}
           onPick={(b) => {
             if (gantiKey != null) {
               update(gantiKey, { b, units: unitsOf(b), ui: 0, manual: false });
@@ -1870,10 +1949,16 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       {modal === "pending" && <CariDataDialog jenis="pending" onClose={() => setModal(null)} onAmbil={(n) => void ambilPending(n)} />}
       {msg && (
         <Modal title={formCaption(formName)} onClose={() => setMsg(null)}
-          footer={<Button autoFocus onClick={() => setMsg(null)}>Tutup</Button>}>
+          footer={
+            <>
+              {tawar?.pesan === msg && <Button variant="outline" onClick={() => { setMsg(null); cepat.buka(tawar.kode, "kode", tawar.key); }}>{TEKS_DAFTARKAN}</Button>}
+              <Button autoFocus onClick={() => setMsg(null)}>Tutup</Button>
+            </>
+          }>
           <Alert kind="info">{msg}</Alert>
         </Modal>
       )}
+      {cepat.node}
       {modal === "poin" && <PoinMember kode={kontak} onClose={() => { setModal(null); setTimeout(fokusKembali, 0); }} />}
       {modal === "editbarang" && (() => {
         const l = lines.find((x) => x.key === selected);
@@ -1970,12 +2055,13 @@ function DokumenGudang({ dok, setting }: { dok: { jenis: "sj" | "spk"; header: R
   );
 }
 
-export function NumInput(props: { value: number; onChange: (v: number) => void; className?: string; autoFocus?: boolean }) {
+export function NumInput(props: { value: number; onChange: (v: number) => void; label: string; className?: string; autoFocus?: boolean }) {
   const [text, setText] = useState(String(props.value));
   const [focus, setFocus] = useState(false);
   useEffect(() => { if (!focus) setText(String(props.value)); }, [props.value, focus]);
   return (
     <Input
+      aria-label={props.label}
       inputMode="decimal"
       autoFocus={props.autoFocus}
       value={focus ? text : new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(props.value)}
@@ -2226,7 +2312,8 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
   useEffect(() => { setTimeout(() => fokusSetelah(-1), 0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [enterKurang, setEnterKurang] = useState(false);
-  const onEnter = (ev: React.KeyboardEvent) => {
+  const onEnter = (ev: React.KeyboardEvent<HTMLElement>) => {
+    putarTab(ev);
     if (ev.key !== "Enter" || ev.target instanceof HTMLButtonElement) return;
     ev.preventDefault();
     const el = ev.target as HTMLElement;
@@ -2294,7 +2381,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
     jual && dp > 0 && `Uang muka −Rp ${rp(dp)}`,
     jual && bayarNt > 0 && `${jenis || "Non tunai"} −Rp ${rp(bayarNt)}`,
   ].filter(Boolean) as string[];
-  const kotak = "rounded-md border border-foreground/20 bg-background focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30";
+  const kotak = "rounded-md border border-isian bg-background focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30";
   const hasilBayar = sisa < -0.005
     ? { label: "Kembalian", nilai: -sisa, cls: "bg-success text-success-foreground" }
     : sisa > 0.005
@@ -2338,15 +2425,15 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
                         variant={metode === m ? "default" : "outline"}
                         className={cn("font-semibold", metode !== m && "border-foreground/20 text-foreground")}
                         onClick={() => pilihMetode(m)}>
-                        {nama} <Kbd className={metode === m ? "bg-primary-foreground/20 text-primary-foreground" : "border border-border bg-background text-foreground"}>{pintas}</Kbd>
+                        {nama} <Kbd className={metode === m ? "border border-primary-foreground/45 bg-transparent text-primary-foreground" : "border border-border bg-background text-foreground"}>{pintas}</Kbd>
                       </Button>
                     ))}
                   </div>
                   {metode !== "tunai" && (
                     <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-x-3 text-sm">
                       <Label className="font-medium text-foreground">No. referensi</Label>
-                      <Input data-f="tNoRefNonTunai" value={noref} onChange={(e) => setNoref(e.target.value)} placeholder="Nomor dari struk EDC atau QRIS"
-                        className="h-9 border-foreground/20 text-foreground" />
+                      <Input aria-label="No. referensi" data-f="tNoRefNonTunai" value={noref} onChange={(e) => setNoref(e.target.value)} placeholder="Nomor dari struk EDC atau QRIS"
+                        className="h-9 border-isian text-foreground" />
                     </div>
                   )}
                 </div>
@@ -2383,8 +2470,8 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
               {sisa > 0.005 && (props.kontak ? (
                 <div className="grid grid-cols-[1fr_12rem] items-center gap-3">
                   <Label className="text-sm font-medium text-foreground">Kekurangannya jadi {jual ? "piutang" : "hutang"}, jatuh tempo</Label>
-                  <InputTanggal data-f="dtJthTempo" value={tempo} onChange={(e) => e.target.value && setTempo(e.target.value)}
-                    className="h-9 border-foreground/20 text-foreground tabular-nums" />
+                  <InputTanggal aria-label="Tanggal jatuh tempo" data-f="dtJthTempo" value={tempo} onChange={(e) => e.target.value && setTempo(e.target.value)}
+                    className="h-9 border-isian text-foreground tabular-nums" />
                 </div>
               ) : jual && diterima > 0 && (
                 <p className="text-xs text-muted-foreground">Pelanggan Tunai harus membayar lunas. Untuk piutang, pilih dulu nama pelanggannya.</p>
@@ -2446,7 +2533,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
           </div>
 
           <footer className="flex flex-none items-center gap-2 border-t bg-muted/30 px-5 py-3">
-            <label data-slot="label" className="flex flex-1 cursor-pointer items-center gap-2 text-sm text-foreground select-none">
+            <label data-slot="label" className="flex min-h-6 flex-1 cursor-pointer items-center gap-2 text-sm text-foreground select-none">
               <input type="checkbox" data-slot="checkbox-native" className="size-4 accent-primary disabled:opacity-50" checked={preview} disabled={previewMati} onChange={(e) => setPreview(e.target.checked)} />
               Lihat struk dulu <span className="text-xs text-muted-foreground">Alt+P</span>
             </label>
@@ -2454,7 +2541,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
               Tutup <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
             </Button>
             <Button type="button" data-f="cSimpan" size="lg" className="h-10 min-w-36 px-6 text-base font-semibold" disabled={busy} onClick={() => void simpan()}>
-              {busy ? "Menyimpan…" : "Simpan"} <Kbd className="bg-primary-foreground/20 text-primary-foreground">Enter</Kbd>
+              {busy ? "Menyimpan…" : "Simpan"} <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
             </Button>
           </footer>
           {err && <div className="absolute"><Modal title="Pembayaran" onClose={() => setErr("")}

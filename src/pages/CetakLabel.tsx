@@ -210,7 +210,7 @@ export function CetakLabel({ mode }: { mode: LabelMode }) {
           <td className="nm">{it.nama}</td>
           <td className="r">{rp(it.hrgjual)}</td>
           <td className="r">{cur ? (
-            <NumInput className="r" value={it.jml} onChange={(v) => setItems((xs) => xs.map((x) => (x === it ? { ...x, jml: v } : x)))} />
+            <NumInput label="Jumlah label" className="r" value={it.jml} onChange={(v) => setItems((xs) => xs.map((x) => (x === it ? { ...x, jml: v } : x)))} />
           ) : qty(it.jml)}</td>
         </tr>,
       );
@@ -241,17 +241,17 @@ export function CetakLabel({ mode }: { mode: LabelMode }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-display px-3.5 py-2 text-display-foreground">
         <div className="flex items-center gap-4">
           <div className="flex flex-col" data-vb="lblJudul">
-            <span className="text-[11px] font-medium tracking-wider text-display-foreground/65 uppercase">Layar</span>
+            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">Layar</span>
             <span className="text-xl leading-none font-bold tracking-tight uppercase">{tag ? "Cetak Price Tag" : "Cetak Barcode"}</span>
           </div>
           <div className="h-7 w-px bg-display-foreground/15" />
           <div className="flex flex-col">
-            <span className="text-[11px] font-medium tracking-wider text-display-foreground/65 uppercase">Jenis Barang</span>
+            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">Jenis Barang</span>
             <span className="text-xl leading-none font-bold tabular-nums">{items.length}</span>
           </div>
           <div className="h-7 w-px bg-display-foreground/15" />
           <div className="flex flex-col">
-            <span className="text-[11px] font-medium tracking-wider text-display-foreground/65 uppercase">Total Label</span>
+            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">Total Label</span>
             <span className="text-xl leading-none font-bold tabular-nums">{totalLabel}</span>
           </div>
         </div>
@@ -269,7 +269,7 @@ export function CetakLabel({ mode }: { mode: LabelMode }) {
           {!tag && (
             <div className="flex items-center gap-1.5 pr-1" data-vb="cKode">
               <Label className="text-xs font-medium text-foreground">Sumber Barcode</Label>
-              <NativeSelect value={kodeJenis} onChange={(e) => setKodeJenis(e.target.value)} className="w-36">
+              <NativeSelect aria-label="Sumber Barcode" value={kodeJenis} onChange={(e) => setKodeJenis(e.target.value)} className="w-36">
                 <NativeSelectOption value={KODE_BARANG}>{KODE_BARANG}</NativeSelectOption>
                 <NativeSelectOption value={BARCODE}>{BARCODE}</NativeSelectOption>
               </NativeSelect>

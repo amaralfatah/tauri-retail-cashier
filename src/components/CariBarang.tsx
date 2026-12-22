@@ -16,7 +16,9 @@ import { Alert } from "./Modal";
  */
 export function CariBarang(props: { initial?: string; onPick: (b: Row) => void; onClose: () => void; showBeli?: boolean; kasir?: boolean;
   /** Mode stok minimum: hanya barang dengan `stokakhir<=stokmin`. */
-  stokMin?: boolean }) {
+  stokMin?: boolean;
+  /** Barang yang dicari belum ada: tawarkan mendaftarkannya. Menerima kata yang diketik. */
+  onDaftar?: (kata: string) => void }) {
   const auto = getLocal("autoLoad") === "1";
   const msg = useMsgBox();
   const [q, setQ] = useState(props.initial ?? "");
@@ -99,7 +101,7 @@ export function CariBarang(props: { initial?: string; onPick: (b: Row) => void; 
         <div className="flex items-center gap-2">
           <Label className="shrink-0 text-xs font-medium text-foreground">Cari</Label>
           <div className="flex-1" data-vb="tData">
-            <Input
+            <Input aria-label="Cari"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={auto ? "Ketik nama, kode, atau barcode..." : "Ketik nama, kode, atau barcode, lalu Enter"}
@@ -120,8 +122,11 @@ export function CariBarang(props: { initial?: string; onPick: (b: Row) => void; 
         <div className="relative min-h-0 flex-1" data-vb="lsData">
           <VbGrid cols={cols} rows={list} rowKey={(r) => r.kodebarang} selected={sel} onSelect={setSel} onOpen={ambil} />
           {selesai && list.length === 0 && (
-            <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
+            <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-sm text-muted-foreground">
               Barang tidak ditemukan. Coba kata lain.
+              {props.onDaftar && (
+                <Button type="button" variant="outline" className="pointer-events-auto h-8 text-xs" onClick={() => props.onDaftar?.(q.trim())}>Daftarkan barang baru</Button>
+              )}
             </div>
           )}
         </div>
@@ -135,7 +140,7 @@ export function CariBarang(props: { initial?: string; onPick: (b: Row) => void; 
             </Button>
             <Button type="button" variant="default" size="default" data-vb="cAmbil" className="h-8 gap-1.5 px-3.5 text-xs font-semibold" onClick={() => ambil()}>
               <span>Ambil</span>
-              <Kbd className="border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground">Enter</Kbd>
+              <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
             </Button>
           </div>
         </div>

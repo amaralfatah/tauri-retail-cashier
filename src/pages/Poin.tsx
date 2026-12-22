@@ -53,7 +53,7 @@ export function PoinMember(props: { kode?: string; onClose?: () => void }) {
       await poinApi.tukar(member.kodepelanggan, tukarN, catatan);
       batal();
       await muat(member.kodepelanggan);
-      msg.alert("Penukaran poin tersimpan.");
+      msg.kabar("Penukaran poin tersimpan.");
     } catch (e) { msg.alert(errText(e)); }
   };
 
@@ -79,7 +79,7 @@ export function PoinMember(props: { kode?: string; onClose?: () => void }) {
       <div className="grid grid-cols-1 gap-2.5 rounded-md border border-border bg-card p-3 sm:grid-cols-3">
         <div className="flex flex-col gap-1" data-vb="tPelangganKode">
           <Label className="text-xs font-medium text-foreground">Kode Pelanggan</Label>
-          <Input
+          <Input aria-label="Kode Pelanggan"
             value={kode}
             readOnly={!!props.kode}
             placeholder="Ketik kode lalu Enter..."
@@ -90,16 +90,16 @@ export function PoinMember(props: { kode?: string; onClose?: () => void }) {
         </div>
         <div className="flex flex-col gap-1" data-vb="tPelangganNama">
           <Label className="text-xs font-medium text-foreground">Nama Pelanggan</Label>
-          <Input readOnly value={member?.namapelanggan ?? ""} className="h-8 bg-muted text-xs font-medium" />
+          <Input aria-label="Nama Pelanggan" readOnly value={member?.namapelanggan ?? ""} className="h-8 bg-muted text-xs font-medium" />
         </div>
         <div className="flex flex-col gap-1" data-vb="tPoinJml">
           <Label className="text-xs font-medium text-foreground">Jumlah Poin Saat Ini</Label>
-          <Input readOnly value={member ? rp(poin) : ""} className="h-8 bg-display text-right text-sm font-bold text-display-foreground tabular-nums" />
+          <Input aria-label="Jumlah Poin Saat Ini" readOnly value={member ? rp(poin) : ""} className="h-8 bg-display text-right text-sm font-bold text-display-foreground tabular-nums" />
         </div>
 
         <div className="flex flex-col gap-1" data-vb="tPoinPenukaran">
           <Label className="text-xs font-medium text-foreground">Poin Ditukarkan</Label>
-          <Input
+          <Input aria-label="Poin Ditukarkan"
             value={tukar}
             disabled={!member}
             onChange={(e) => setTukar(e.target.value)}
@@ -109,7 +109,7 @@ export function PoinMember(props: { kode?: string; onClose?: () => void }) {
         </div>
         <div className="flex flex-col gap-1" data-vb="tPoinCatatan">
           <Label className="text-xs font-medium text-foreground">Catatan Penukaran</Label>
-          <Input
+          <Input aria-label="Catatan Penukaran"
             value={catatan}
             disabled={!member}
             onChange={(e) => setCatatan(e.target.value)}
@@ -119,7 +119,7 @@ export function PoinMember(props: { kode?: string; onClose?: () => void }) {
         </div>
         <div className="flex flex-col gap-1" data-vb="tPoinSisa">
           <Label className="text-xs font-medium text-foreground">Sisa Poin</Label>
-          <Input readOnly value={member ? rp(lebih ? poin : poin - tukarN) : ""} className="h-8 bg-muted text-right text-xs font-bold tabular-nums" />
+          <Input aria-label="Sisa Poin" readOnly value={member ? rp(lebih ? poin : poin - tukarN) : ""} className="h-8 bg-muted text-right text-xs font-bold tabular-nums" />
         </div>
       </div>
 
@@ -130,7 +130,7 @@ export function PoinMember(props: { kode?: string; onClose?: () => void }) {
         <div className="flex items-center gap-1.5">
           <Label className="text-xs text-muted-foreground">Tampilkan</Label>
           <div data-vb="tJmlData">
-            <Input value={jml} onChange={(e) => setJml(e.target.value)} className="h-8 w-16 text-right text-xs tabular-nums" />
+            <Input aria-label="Tampilkan" value={jml} onChange={(e) => setJml(e.target.value)} className="h-8 w-16 text-right text-xs tabular-nums" />
           </div>
           <Button
             type="button"
@@ -202,11 +202,11 @@ function KoreksiPoin(props: { kode: string; poin: number; onClose: () => void; o
       <div className="flex flex-col gap-3.5 p-4 font-sans text-xs text-foreground" data-form="FrmTransPoinKoreksi">
         <div className="flex flex-col gap-1" data-vb="tPoinJml">
           <Label className="text-xs font-medium text-muted-foreground">Jumlah Poin Sekarang</Label>
-          <Input readOnly value={rp(props.poin)} className="h-8 bg-muted text-right text-xs font-bold tabular-nums" />
+          <Input aria-label="Jumlah Poin Sekarang" readOnly value={rp(props.poin)} className="h-8 bg-muted text-right text-xs font-bold tabular-nums" />
         </div>
         <div className="flex flex-col gap-1" data-vb="tPoinPenukaran">
           <Label className="text-xs font-medium text-foreground">Jumlah Poin Baru</Label>
-          <Input value={baru} onChange={(e) => setBaru(e.target.value)} className="h-8 text-right text-xs font-bold tabular-nums" />
+          <Input aria-label="Jumlah Poin Baru" value={baru} onChange={(e) => setBaru(e.target.value)} className="h-8 text-right text-xs font-bold tabular-nums" />
         </div>
         <div className="flex justify-end gap-2 border-t border-border pt-3">
           <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={props.onClose}>

@@ -8,12 +8,12 @@ import { TriangleAlertIcon, XIcon } from "lucide-react";
 const TAMPIL_MS = 8000;
 
 /**
- * Jendela pemberitahuan kecil di kanan bawah (frmNotification). Dicek satu kali saat jendela utama terbuka
+ * Jendela pemberitahuan kecil di kanan bawah (frmNotification), di atas bilah tombol supaya tidak menutupi Tutup, Simpan, atau Bayar,
+ * dan di bawah dialog yang sedang terbuka. Dicek satu kali saat jendela utama terbuka
  * setelah masuk, dan satu kali lagi tiap tombol Notification di Dashboard ditekan. Kalau tidak ada piutang jatuh tempo, tidak ada yang tampil (seperti aslinya). Tidak ada pengecekan berkala.
  * Isinya: piutang yang sudah jatuh tempo. Klik jendelanya untuk membuka Pelunasan Piutang.
  */
-/** `diKasir`: popup dinaikkan supaya tidak menutupi tombol Bayar di bilah bawah layar kasir. */
-export function Notifikasi(props: { aktif: boolean; onBuka: () => void; diKasir?: boolean }) {
+export function Notifikasi(props: { aktif: boolean; onBuka: () => void }) {
   const [jml, setJml] = useState(0);
   const [naik, setNaik] = useState(false);
   const [ada, setAda] = useState(false);
@@ -47,7 +47,7 @@ export function Notifikasi(props: { aktif: boolean; onBuka: () => void; diKasir?
   if (!props.aktif || !ada) return null;
   return (
     <div
-      className={`no-print fixed right-3 ${props.diKasir ? "bottom-24" : "bottom-12"} z-50 flex w-80 cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-card p-3 font-sans text-xs text-card-foreground shadow-xl transition-transform duration-500 ease-out hover:bg-muted/60 ${naik ? "translate-y-0" : "translate-y-[calc(100%+40px)]"}`}
+      className={`no-print fixed right-3 bottom-24 z-40 flex w-88 cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-card p-3 font-sans text-sm text-card-foreground shadow-xl transition-transform duration-500 ease-out hover:bg-muted/60 ${naik ? "translate-y-0" : "translate-y-[calc(100%+6rem)]"}`}
       role="status"
       onTransitionEnd={() => !naik && setAda(false)}
       onClick={() => { setNaik(false); if (jml > 0) props.onBuka(); }}

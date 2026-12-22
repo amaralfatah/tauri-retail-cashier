@@ -58,7 +58,7 @@ export function PilihanPeran(props: {
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="pusat-nama" className="text-xs font-medium text-foreground">Nama komputer Pusat</Label>
                   <Input id="pusat-nama" value={nilai.nama} disabled={props.disabled} placeholder="Nama komputer atau alamatnya"
-                    onChange={(e) => onUbah({ ...nilai, nama: e.target.value })} className="h-8 border-foreground/25 bg-background text-xs" />
+                    onChange={(e) => onUbah({ ...nilai, nama: e.target.value })} className="h-8 border-isian bg-background text-xs" />
                   <p className="text-xs text-muted-foreground">
                     Ketik nama komputer Pusat atau alamatnya, sama seperti di Toko Pro lama.
                     {props.dariLama && nilai.nama ? " Diisi dari pengaturan Toko Pro lama di komputer ini." : ""}
@@ -67,7 +67,7 @@ export function PilihanPeran(props: {
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="pusat-kode" className="text-xs font-medium text-foreground">Kode sambung</Label>
                   <Input id="pusat-kode" value={nilai.kode} disabled={props.disabled} placeholder="6 angka" inputMode="numeric" maxLength={8} autoComplete="off"
-                    onChange={(e) => onUbah({ ...nilai, kode: e.target.value })} className="h-8 w-40 border-foreground/25 bg-background text-xs tabular-nums" />
+                    onChange={(e) => onUbah({ ...nilai, kode: e.target.value })} className="h-8 w-40 border-isian bg-background text-xs tabular-nums" />
                   <p className="text-xs text-muted-foreground">Kode sambung tampil di layar Komputer Pusat.</p>
                 </div>
               </div>

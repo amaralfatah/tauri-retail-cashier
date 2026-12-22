@@ -17,7 +17,7 @@ import { formCaption } from "../vb/VbForm";
 import { GridCol, ModalFrame, useMsgBox, useTopEscape, VbGrid } from "../vb/VbGrid";
 import { berkasApi } from "../api/berkas";
 import { AlamatFoto, simpanFoto, useFotoBarang } from "./fotoBarang";
-import { distinct, GridKosong, HAPUS_MERAH, KEYS, kodeUrut, loadAll, q2, useList } from "./masterLib";
+import { distinct, GridKosong, HAPUS_MERAH, KEYS, kodeBarangBerikut, kodeUrut, loadAll, q2, useList } from "./masterLib";
 
 /** Angka dari isian: angka dipakai apa adanya; teks memakai aturan Indonesia (titik pemisah ribuan, koma desimal). */
 const n = (v: unknown): number => (typeof v === "number" ? v : Number(String(v ?? "").replace(/\./g, "").replace(",", ".")) || 0);
@@ -76,15 +76,7 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
   });
   const rapikan = (k: string) => () => setV((x) => ({ ...x, [k]: n(x[k]) }));
 
-  /** Kode berikutnya: kode kelompok + kode kategori + 5 angka; mulai dari 00001 kalau belum ada (AutoNumber 0x728). */
-  const autoNomor = async (): Promise<string> => {
-    const awalan = s(v.kodekelompok) + s(v.kodekategori);
-    const ada = (await loadAll("mdbarang", {})).filter((r) => s(r.kodebarang).slice(0, awalan.length) === awalan);
-    if (!ada.length) return awalan + "00001";
-    const akhir = ada.reduce((a, b) => (Number(b.bid) > Number(a.bid) ? b : a));
-    const urut = (parseInt(s(akhir.kodebarang).slice(awalan.length), 10) || 0) + 1;
-    return awalan + String(urut).padStart(5, "0");
-  };
+  const autoNomor = async (): Promise<string> => kodeBarangBerikut(await loadAll("mdbarang", {}), s(v.kodekelompok) + s(v.kodekategori));
   const isiKode = async () => {
     try { set("kodebarang", await autoNomor()); } catch (e) { msg.alert(errText(e)); }
   };
@@ -111,7 +103,7 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
       setV((x) => ({ ...x, ...data, stokakhir: orig ? x.stokakhir : data.stokawal }));
       props.onChanged(data.kodebarang);
       muatSemua();
-      msg.alert("Data sudah tersimpan.", "Informasi");
+      msg.kabar("Data sudah tersimpan.", "Informasi");
     } catch (e) {
       const t = errText(e);
       msg.alert(/UNIQUE|constraint/i.test(t) ? "Kode barang sudah digunakan pada item barang lain, gunakan kode yang lain." : t, "Informasi");
@@ -127,7 +119,7 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
         setV(newBarang());
         props.onChanged(null);
         muatSemua();
-        msg.alert("Data sudah dihapus.", "Informasi");
+        msg.kabar("Data sudah dihapus.", "Informasi");
       } catch (e) {
         msg.alert(errText(e));
       }
@@ -280,7 +272,7 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
 
           {/* Harga & Margin */}
           <div className="rounded-md border border-border bg-muted/25 p-3">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Harga & Margin</div>
+            <div className="mb-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Harga & Margin</div>
             <div className="grid grid-cols-4 gap-2.5">
               <div className="flex flex-col gap-1">
                 <Label htmlFor="brg-hbeli" className="text-xs text-muted-foreground">Harga Beli</Label>
@@ -512,19 +504,19 @@ function BarangSub(props: { kind: Sub; v: Row; orig: string | null; satuan: Row[
                   {kind === "satuan" && (
                     <>
                       <TableCell className="py-1.5">
-                        <NativeSelect size="sm" data-vb={`cSatuan${i}`} className="w-28" value={s(w[`satuan${i}`])} onChange={(e) => set(`satuan${i}`, e.target.value)}>
+                        <NativeSelect size="sm" aria-label={`Satuan ${i}`} data-vb={`cSatuan${i}`} className="w-28" value={s(w[`satuan${i}`])} onChange={(e) => set(`satuan${i}`, e.target.value)}>
                           <NativeSelectOption value="">—</NativeSelectOption>
                           {props.satuan.map((r) => <NativeSelectOption key={r.kodesatuan} value={r.kodesatuan}>{r.kodesatuan}</NativeSelectOption>)}
                         </NativeSelect>
                       </TableCell>
                       <TableCell className="py-1.5">
-                        <Input data-vb={`tKonversi${i}`} className="h-8 text-right text-xs tabular-nums" value={fmtNum(w[`konversi${i}`])} onChange={(e) => set(`konversi${i}`, e.target.value)} onBlur={blurKonv(i)} />
+                        <Input aria-label={`Isi satuan ${i}`} data-vb={`tKonversi${i}`} className="h-8 text-right text-xs tabular-nums" value={fmtNum(w[`konversi${i}`])} onChange={(e) => set(`konversi${i}`, e.target.value)} onBlur={blurKonv(i)} />
                       </TableCell>
                       <TableCell className="py-1.5">
-                        <Input data-vb={`tHrgSatuan${i}`} className="h-8 text-right text-xs tabular-nums" value={fmtNum(w[`hrgsatuan${i}`], true)} onChange={(e) => set(`hrgsatuan${i}`, e.target.value)} onBlur={blurPer(i)} />
+                        <Input aria-label={`Harga per satuan ${i}`} data-vb={`tHrgSatuan${i}`} className="h-8 text-right text-xs tabular-nums" value={fmtNum(w[`hrgsatuan${i}`], true)} onChange={(e) => set(`hrgsatuan${i}`, e.target.value)} onBlur={blurPer(i)} />
                       </TableCell>
                       <TableCell className="py-1.5">
-                        <Input data-vb={`tHrgMulti${i}`} className="h-8 text-right text-xs font-semibold tabular-nums" value={fmtNum(w[`hrgmultisatuan${i}`], true)} onChange={(e) => set(`hrgmultisatuan${i}`, e.target.value)} onBlur={blurMulti(i)} />
+                        <Input aria-label={`Harga jual satuan ${i}`} data-vb={`tHrgMulti${i}`} className="h-8 text-right text-xs font-semibold tabular-nums" value={fmtNum(w[`hrgmultisatuan${i}`], true)} onChange={(e) => set(`hrgmultisatuan${i}`, e.target.value)} onBlur={blurMulti(i)} />
                       </TableCell>
                     </>
                   )}
@@ -532,17 +524,17 @@ function BarangSub(props: { kind: Sub; v: Row; orig: string | null; satuan: Row[
                     <>
                       <TableCell className="py-1.5 text-xs font-medium">Level {i}</TableCell>
                       <TableCell className="py-1.5">
-                        <Input data-vb={`tHrgLevel${i}`} className="h-8 text-right text-xs font-semibold tabular-nums" value={fmtNum(w[`hrglevel${i}`], true)} onChange={(e) => set(`hrglevel${i}`, e.target.value)} onBlur={bulat(`hrglevel${i}`)} />
+                        <Input aria-label={`Harga level ${i}`} data-vb={`tHrgLevel${i}`} className="h-8 text-right text-xs font-semibold tabular-nums" value={fmtNum(w[`hrglevel${i}`], true)} onChange={(e) => set(`hrglevel${i}`, e.target.value)} onBlur={bulat(`hrglevel${i}`)} />
                       </TableCell>
                     </>
                   )}
                   {kind === "tingkat" && (
                     <>
                       <TableCell className="py-1.5">
-                        <Input data-vb={`tMinTingkat${i}`} className="h-8 text-right text-xs tabular-nums" value={fmtNum(w[`minhrg${i}`], true)} onChange={(e) => set(`minhrg${i}`, e.target.value)} onBlur={bulat(`minhrg${i}`)} />
+                        <Input aria-label={`Jumlah minimal tingkat ${i}`} data-vb={`tMinTingkat${i}`} className="h-8 text-right text-xs tabular-nums" value={fmtNum(w[`minhrg${i}`], true)} onChange={(e) => set(`minhrg${i}`, e.target.value)} onBlur={bulat(`minhrg${i}`)} />
                       </TableCell>
                       <TableCell className="py-1.5">
-                        <Input data-vb={`tHrgTingkat${i}`} className="h-8 text-right text-xs font-semibold tabular-nums" value={fmtNum(w[`hrgtingkat${i}`], true)} onChange={(e) => set(`hrgtingkat${i}`, e.target.value)} onBlur={bulat(`hrgtingkat${i}`)} />
+                        <Input aria-label={`Harga tingkat ${i}`} data-vb={`tHrgTingkat${i}`} className="h-8 text-right text-xs font-semibold tabular-nums" value={fmtNum(w[`hrgtingkat${i}`], true)} onChange={(e) => set(`hrgtingkat${i}`, e.target.value)} onBlur={bulat(`hrgtingkat${i}`)} />
                       </TableCell>
                     </>
                   )}
@@ -607,7 +599,7 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
       props.onChanged(kode);
       setOrig(null);
       setV(blank());
-      msg.alert("Data sudah tersimpan.", "Informasi");
+      msg.kabar("Data sudah tersimpan.", "Informasi");
     } catch (e) {
       msg.alert(errText(e));
     }
@@ -621,7 +613,7 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
         setOrig(null);
         setV(blank());
         props.onChanged(null);
-        msg.alert("Data sudah dihapus.", "Informasi");
+        msg.kabar("Data sudah dihapus.", "Informasi");
       } catch (e) {
         msg.alert(errText(e));
       }
@@ -837,7 +829,7 @@ export function SimpleEdit(props: {
       props.onChanged(kode);
       setOrig(null);
       setV(table === "mdkategori" && v.kodekelompok ? { kodekelompok: v.kodekelompok } : {});
-      msg.alert("Data sudah tersimpan.", "Informasi");
+      msg.kabar("Data sudah tersimpan.", "Informasi");
     } catch (e) {
       msg.alert(errText(e));
     }
@@ -853,7 +845,7 @@ export function SimpleEdit(props: {
         setOrig(null);
         setV({});
         props.onChanged(null);
-        msg.alert("Data sudah dihapus.", "Informasi");
+        msg.kabar("Data sudah dihapus.", "Informasi");
       } catch (e) {
         msg.alert(errText(e));
       }
@@ -1006,7 +998,7 @@ function SimpleBody(props: { table: Simple; onClose?: () => void }) {
     try {
       await api.masterSave(table, data, ada ? s(ada[key]) : null);
       load();
-      msg.alert("Data sudah tersimpan.", "Informasi");
+      msg.kabar("Data sudah tersimpan.", "Informasi");
       if (table === "mdkategori") kosongkan();
     } catch (e) {
       msg.alert(errText(e));
@@ -1022,7 +1014,7 @@ function SimpleBody(props: { table: Simple; onClose?: () => void }) {
         await api.masterDelete(table, kode);
         kosongkan();
         load();
-        msg.alert("Data sudah dihapus.", "Informasi");
+        msg.kabar("Data sudah dihapus.", "Informasi");
       } catch (e) {
         msg.alert(errText(e));
       }
@@ -1047,14 +1039,14 @@ function SimpleBody(props: { table: Simple; onClose?: () => void }) {
           <div className="grid grid-cols-[1fr_90px_auto] items-end gap-2">
             <div className="flex flex-col gap-1" data-vb="cKeloimpokNama">
               <Label className="text-xs font-medium text-foreground">Kelompok</Label>
-              <NativeSelect value={s(v.kodekelompok)} onChange={(e) => set("kodekelompok", e.target.value)} className="w-full">
+              <NativeSelect aria-label="Kelompok" value={s(v.kodekelompok)} onChange={(e) => set("kodekelompok", e.target.value)} className="w-full">
                 <NativeSelectOption value="">— Pilih Kelompok —</NativeSelectOption>
                 {kel.rows.map((r) => <NativeSelectOption key={r.kodekelompok} value={r.kodekelompok}>{r.namakelompok}</NativeSelectOption>)}
               </NativeSelect>
             </div>
             <div className="flex flex-col gap-1" data-vb="cKelompokKode">
               <Label className="text-xs font-medium text-foreground">Kode</Label>
-              <NativeSelect value={s(v.kodekelompok)} onChange={(e) => set("kodekelompok", e.target.value)} className="w-full">
+              <NativeSelect aria-label="Kode" value={s(v.kodekelompok)} onChange={(e) => set("kodekelompok", e.target.value)} className="w-full">
                 <NativeSelectOption value="">—</NativeSelectOption>
                 {kel.rows.map((r) => <NativeSelectOption key={r.kodekelompok} value={r.kodekelompok}>{r.kodekelompok}</NativeSelectOption>)}
               </NativeSelect>
@@ -1067,7 +1059,7 @@ function SimpleBody(props: { table: Simple; onClose?: () => void }) {
         <div className={`grid items-end gap-2 ${SIMPLE_LEBAR[table] > 0 ? "grid-cols-[140px_auto_1fr]" : "grid-cols-[140px_1fr]"}`}>
           <div className="flex flex-col gap-1" data-vb="tKode">
             <Label className="text-xs font-medium text-foreground">Kode <span className="text-destructive">*</span></Label>
-            <Input value={s(v[key])} readOnly={false} onChange={(e) => set(key, e.target.value)} className="h-8 bg-background text-xs" />
+            <Input aria-label="Kode" value={s(v[key])} readOnly={false} onChange={(e) => set(key, e.target.value)} className="h-8 bg-background text-xs" />
           </div>
           {SIMPLE_LEBAR[table] > 0 ? (
             <Button type="button" variant="outline" size="default" data-vb="cAutoKode" className="h-8 px-2.5 text-xs font-medium" onClick={autoKode}>
@@ -1076,7 +1068,7 @@ function SimpleBody(props: { table: Simple; onClose?: () => void }) {
           ) : null}
           <div className="flex flex-col gap-1" data-vb="tNama">
             <Label className="text-xs font-medium text-foreground">Nama <span className="text-destructive">*</span></Label>
-            <Input value={s(v[name])} readOnly={false} onChange={(e) => set(name, e.target.value)} className="h-8 bg-background text-xs" />
+            <Input aria-label="Nama" value={s(v[name])} readOnly={false} onChange={(e) => set(name, e.target.value)} className="h-8 bg-background text-xs" />
           </div>
         </div>
       </div>

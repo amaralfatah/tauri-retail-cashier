@@ -51,7 +51,7 @@ const BAGIAN: Bagian[] = [
       { p: "Buka Penjualan, lalu Transaksi Penjualan. Kursor sudah ada di kolom Scan Barcode." },
       { p: "Scan barcode barang, atau ketik kode barangnya, lalu tekan Enter. Barang masuk ke tabel. Scan barang yang sama lagi untuk menambah jumlahnya." },
       { p: "Untuk langsung mengisi jumlah, ketik jumlah, tanda bintang, lalu kode. Contohnya 3*A001 memasukkan 3 barang dengan kode A001." },
-      { p: "Kalau kode tidak ditemukan, atau kolom scan kosong lalu Anda tekan Enter, daftar barang terbuka untuk dicari." },
+      { p: "Kalau kolom scan kosong lalu Anda tekan Enter, daftar barang terbuka untuk dicari." },
       { p: "Klik baris di tabel untuk mengubah jumlah atau harga. Pilih barang lalu tekan Delete untuk menghapusnya dari tabel." },
       { p: "Pilih kasir, pelanggan, sales, dan isi catatan kalau perlu. Klik ikon kaca pembesar di samping kolomnya untuk membuka daftar." },
       { p: "Tombol keyboard di layar ini:" },
@@ -61,7 +61,7 @@ const BAGIAN: Bagian[] = [
           ["F1", "Kembali ke kolom Scan Barcode"],
           ["F3", "Ambil Order: memakai order penjualan yang sudah dibuat"],
           ["F4", "Bayar"],
-          ["F6", "Batal: mengosongkan semua barang di tabel"],
+          ["F6", "Batal: mengosongkan semua barang di tabel. Kalau tertekan tanpa sengaja, tekan Ctrl+Z"],
           ["F7", "Tunda: simpan transaksi dulu, bayar nanti"],
           ["F8", "Buka Tundaan: lanjutkan transaksi yang ditunda"],
           ["F9", "Cek Poin pelanggan (kalau poin member aktif)"],
@@ -76,6 +76,7 @@ const BAGIAN: Bagian[] = [
           ["Alt + 5", "Ke kolom Catatan"],
         ],
       },
+      { p: "Barang yang belum dibayar disimpan di komputer ini. Kalau listrik padam atau Anda ganti pengguna, buka lagi layar ini dengan akun yang sama, lalu klik Lanjutkan di bagian bawah tabel. Klik Buang kalau tidak dipakai lagi. Isian pembelian, order, retur, stok awal, dan stok opname juga disimpan seperti ini, selama 7 hari." },
       { p: "Tekan Bayar (F4) kalau semua barang sudah masuk. Jendela Pembayaran terbuka dan menampilkan total belanja." },
       { ul: [
         "Pilih cara bayar: Tunai (Alt+1), QRIS (Alt+2), atau Debit/Kartu (Alt+3). Untuk QRIS dan Debit, isi nomor referensi dari struk EDC atau QRIS.",
@@ -111,6 +112,7 @@ const BAGIAN: Bagian[] = [
         "F10: Cari barang.",
       ] },
       { p: "Klik Edit Barang kalau data barang yang dipilih perlu diperbaiki, misalnya harga jual." },
+      { p: "Kalau barang yang Anda scan belum terdaftar, klik Daftarkan barang ini. Isi nama dan harganya, lalu klik Simpan. Barangnya langsung masuk ke tabel. Tombol yang sama ada di Stok Awal dan Stok Opname. Akun Kasir tidak melihat tombol ini." },
       { p: "Di jendela Pembayaran, isi Jml. Bayar. Kalau yang Anda bayar kurang dari total, sisanya dicatat sebagai hutang ke supplier. Atur Jatuh Tempo di jendela itu." },
       { p: "Dua pengaturan memengaruhi pembelian: Update harga beli saat pembelian, dan Update harga jual dari margin saat pembelian. Keduanya ada di Pengaturan Program, tab Pembelian dan Kas." },
       { p: "Order Pembelian ada di menu yang sama. Isinya sama seperti pembelian, tetapi stok belum bertambah sampai barangnya diambil lewat Ambil Order [F3]." },
@@ -179,6 +181,8 @@ const BAGIAN: Bagian[] = [
       { p: "Buka menu Laporan, pilih kelompoknya (Data Penjualan, Data Pembelian, atau Data Inventori), lalu pilih laporan. Laba Rugi langsung ada di menu Laporan. Laporannya langsung tampil untuk hari ini, dengan rincian yang terakhir Anda pakai." },
       { p: "Di bawah tombol ada kotak Laporan, Rincian, Tanggal, dan Kasir. Ganti isinya, dan laporan langsung berubah tanpa perlu menutupnya. Pilih Rincian untuk mengganti cara penyajian, misalnya Detil, Harian, atau Bulanan untuk laporan Penjualan. Klik Filter untuk membatasi pelanggan, sales, cara bayar, atau barang." },
       { p: "Klik dua kali pada baris tanggal atau nota untuk melihat rinciannya. Klik Kembali (Alt+←) untuk ke laporan sebelumnya." },
+      { p: "Kalau ada nota yang salah, Manager bisa membatalkannya. Buka notanya di laporan Penjualan atau Pembelian dengan klik dua kali pada nomornya, klik Batalkan Nota, lalu isi alasannya. Stok, kas, dan piutang atau hutangnya kembali seperti sebelum nota itu dibuat. Nota yang sudah diretur, atau yang piutang atau hutangnya sudah pernah dibayar, tidak bisa dibatalkan." },
+      { p: "Laporan Nota Dibatalkan menunjukkan siapa yang membatalkan nota, kapan, dan alasannya." },
       { p: "Klik Cetak (Ctrl+P) untuk mencetak. Layar pindah ke kertas cetak dan tetap di sana; klik Tampilan Tabel untuk kembali ke tabel. Klik Pratinjau Cetak untuk melihat hasilnya dulu. Kertas yang dipakai adalah A4. Laporan stok lengkap dicetak mendatar. Kolom judul tabel diulang di setiap halaman, dan nomor halaman ada di bawah." },
       { p: "Kasir hanya bisa membuka laporan penjualan dan stok." },
     ],
@@ -233,7 +237,7 @@ const BAGIAN: Bagian[] = [
         "Pilih tab Backup Data.",
         "Cek folder tujuannya, lalu klik Backup.",
       ] },
-      { p: "Di Pengaturan Database, centang Auto Backup saat keluar aplikasi supaya program membuat salinan setiap Anda menutupnya. Klik Simpan setelah mencentang." },
+      { p: "KasirJet juga membuat salinan sendiri setiap kali Anda menutupnya, dan menyimpan 10 salinan terakhir. Untuk mematikannya, buka Pengaturan Database, hapus centang Auto Backup saat keluar aplikasi, lalu klik Simpan." },
       { p: "Restore mengembalikan data dari salinan. Buka Alat Bantu Program, pilih tab Restore Data, pilih file backup, lalu klik Restore. Data Anda saat ini diganti dengan isi file itu, jadi program membuat salinan dari data sekarang lebih dulu." },
       { p: "Tab Hapus Data, SQL Editor, dan Hapus Transaksi di Alat Bantu Program tertulis merah dan ada di ujung kanan, karena ketiganya mengubah atau menghapus data secara langsung. Tab Perbaiki Data dan Import Data juga mengubah data. Pakai hanya kalau Anda paham akibatnya, dan lakukan backup dulu. Impor dari Excel ada di Impor Data Excel dan juga sebaiknya didahului backup." },
     ],
@@ -375,7 +379,7 @@ export function Panduan() {
           ))}
         </ul>
       </nav>
-      <div className="pnd-area min-w-0 flex-1 overflow-auto rounded-md border border-border bg-card px-6 pt-4 pb-12 text-[13px] leading-relaxed" ref={area}>
+      <div className="pnd-area min-w-0 flex-1 overflow-auto rounded-md border border-border bg-card px-6 pt-4 pb-12 text-sm leading-relaxed" ref={area}>
         <h1 className="text-lg font-bold text-foreground">Panduan Penggunaan</h1>
         <p className="pnd-awal mt-1 text-xs text-muted-foreground">Panduan ini untuk pemilik toko dan kasir. Klik judul di daftar isi untuk membuka bagian yang Anda perlukan.</p>
         <VersiAplikasi />

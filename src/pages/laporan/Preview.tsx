@@ -74,12 +74,15 @@ function perNota(rows: Row[], mode: "jual" | "beli" | "lr"): Built {
   const N = cols.length;
   const out: Def[] = [];
   let grand = 0;
-  for (const [no, ls] of groupBy(rows, (r) => String(r.notrans))) {
+  const perNo = groupBy(rows, (r) => String(r.notrans));
+  for (const [no, ls] of perNo) {
     const h = ls[0];
     const split = lr ? 5 : 4;
     out.push({ cls: "spasi", cells: [c("", N)] });
     // Susunan seperti layout lama: kiri No. Transaksi, Tanggal, Kasir; kanan Sales (hanya penjualan), Pelanggan/Supplier, Catatan.
-    out.push(infoRow(lr && h.kode === "RJ" ? "No. Retur" : "No. Transaksi", no, jual ? "Sales" : "", h.namasales as string, N, split));
+    // Klik dua kali pada nomornya membuka nota itu saja (di sana ada tombol Batalkan Nota).
+    const buka = !lr && perNo.length > 1 ? bukaNota(jual ? "mnLapPenjualanDetil" : "mnLapPembelianDetil", h) : undefined;
+    out.push({ ...infoRow(lr && h.kode === "RJ" ? "No. Retur" : "No. Transaksi", no, jual ? "Sales" : "", h.namasales as string, N, split), buka });
     out.push(infoRow("Tanggal", tglBln(h.tgltrans), jual ? "Pelanggan" : "Supplier", (jual ? h.namapelanggan : h.namapemasok) as string, N, split));
     out.push(infoRow("Kasir", h.namakasir as string, "Catatan", h.catatan as string, N, split));
     out.push({ cls: "head", cells: lr
@@ -384,6 +387,14 @@ function komparatif(rows: Row[]): Built {
   return { cols, rows: out };
 }
 
+/* ---- Nota yang dibatalkan lewat tombol Batalkan Nota ---- */
+function notaBatal(rows: Row[]): Built {
+  const cols: Col[] = [{ w: 5, a: "r" }, { w: 17 }, { w: 15 }, { w: 45 }, { w: 18 }];
+  const out: Def[] = [{ cls: "head", cells: ["No", "Dibatalkan", "No. Transaksi", "Keterangan", "Oleh"] }];
+  rows.forEach((r, i) => out.push({ cls: "row", cells: [i + 1, `${tglID(r.tgl)} ${String(r.jam ?? "").slice(0, 5)}`, r.notrans as string, r.keterangan as string, r.namakaryawan as string] }));
+  return { cols, rows: out };
+}
+
 export function build(kind: Kind, rows: Row[], ctx: StokCtx): Built {
   switch (kind) {
     case "jual_detil": return perNota(rows, "jual");
@@ -412,6 +423,7 @@ export function build(kind: Kind, rows: Row[], ctx: StokCtx): Built {
     case "terlaris": return peringkat(rows, false);
     case "omset": return peringkat(rows, true);
     case "opname": return opname(rows);
+    case "nota_batal": return notaBatal(rows);
   }
 }
 
@@ -589,6 +601,8 @@ export function ringkasan(kind: Kind, rows: Row[]): Ringkasan | null {
         lain: [{ label: "Jumlah Barang", nilai: rp(rows.length) }, { label: "Nilai Beli", nilai: uang(sum(rows, (r) => n(r.stokakhir) * n(r.hrgbeli))) }],
         utama: { label: "Nilai Jual", nilai: uang(sum(rows, (r) => n(r.stokakhir) * n(r.hrgjual))) },
       };
+    case "nota_batal":
+      return { lain: [], utama: { label: "Jumlah Nota", nilai: rp(rows.length) } };
     case "stok_max": case "stok_min":
       return { lain: [], utama: { label: "Jumlah Barang", nilai: rp(rows.length) } };
     case "terlaris":

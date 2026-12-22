@@ -55,7 +55,7 @@ export function Keuangan() {
       await kasApi.hapus(idkas, tanda);
       setSel(null);
       load();
-      msg.alert("Data kas sudah terhapus.");
+      msg.kabar("Data kas sudah terhapus.");
     } catch (e) { msg.alert(errText(e)); }
   };
 
@@ -98,12 +98,12 @@ export function Keuangan() {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-display px-4 py-2 text-display-foreground">
         <div className="flex flex-wrap items-center gap-5">
           <div className="flex flex-col">
-            <span className="text-[11px] font-medium text-display-foreground/65">Total Pemasukan</span>
+            <span className="text-xs font-medium text-display-foreground/65">Total Pemasukan</span>
             <span className="text-base font-bold text-display-foreground tabular-nums">{uang(data.masuk)}</span>
           </div>
           <div className="h-7 w-px bg-display-foreground/15" />
           <div className="flex flex-col">
-            <span className="text-[11px] font-medium text-display-foreground/65">Total Pengeluaran</span>
+            <span className="text-xs font-medium text-display-foreground/65">Total Pengeluaran</span>
             <span className="text-base font-bold text-display-foreground tabular-nums">{uang(data.keluar)}</span>
           </div>
         </div>
@@ -190,7 +190,7 @@ function KasAdd(props: { onClose: () => void; onSaved: () => void }) {
       });
       props.onSaved();
       batal();
-      msg.alert("Data kas sudah tersimpan.");
+      msg.kabar("Data kas sudah tersimpan.");
     } catch (e) { msg.alert(errText(e)); } finally { simpanBusy.current = false; }
   };
 

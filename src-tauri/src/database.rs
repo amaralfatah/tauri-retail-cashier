@@ -103,13 +103,18 @@ const AWALAN_OTOMATIS: &str = "otomatis";
 /// Cadangan saat program ditutup. Hanya `simpan` file otomatis terbaru yang dipertahankan;
 /// cadangan buatan Anda sendiri dan cadangan pengaman tidak pernah dihapus.
 pub fn backup_otomatis_ke(conn: &Connection, folder: &Path, simpan: usize) -> Res<PathBuf> {
-    let file = backup_ke(conn, folder, AWALAN_OTOMATIS)?;
+    backup_bergilir(conn, folder, AWALAN_OTOMATIS, simpan)
+}
+
+/// Buat cadangan berawalan `awalan`, lalu hapus yang paling lama supaya tersisa `simpan` file berawalan sama.
+pub fn backup_bergilir(conn: &Connection, folder: &Path, awalan: &str, simpan: usize) -> Res<PathBuf> {
+    let file = backup_ke(conn, folder, awalan)?;
     let mut lama: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(folder)
         .map(|rd| {
             rd.flatten()
                 .filter(|f| {
                     let n = f.file_name().to_string_lossy().into_owned();
-                    n.starts_with(&format!("{AWALAN_OTOMATIS}-")) && n.ends_with(".db")
+                    n.starts_with(&format!("{awalan}-")) && n.ends_with(".db")
                 })
                 .filter_map(|f| Some((f.metadata().ok()?.modified().ok()?, f.path())))
                 .collect()

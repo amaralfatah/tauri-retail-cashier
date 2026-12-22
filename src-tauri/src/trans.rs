@@ -317,7 +317,7 @@ fn insert_bonus(tx: &Transaction, notrans: &str, mulai: i64, bonus: &[BonusBaris
 }
 
 /// Angka rupiah bulat dengan titik ribuan, untuk pesan.
-fn rupiah(n: f64) -> String {
+pub(crate) fn rupiah(n: f64) -> String {
     let s = format!("{:.0}", n.round());
     let mut out = String::new();
     for (i, c) in s.chars().rev().enumerate() {

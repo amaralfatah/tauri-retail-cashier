@@ -44,24 +44,24 @@ function Cabang(props: { node: MenuNode; akses: Set<string>; buka: Set<string>; 
   const sebagian = n > 0 && !penuh;
   return (
     <li>
-      <div className="hk-baris flex h-5 items-center">
+      <div className="hk-baris flex h-6 items-center">
         {anak.length ? (
           <button
             type="button"
             data-slot="tree-toggle"
-            className="hk-panah flex w-4 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-muted-foreground hover:text-foreground"
+            className="hk-panah flex size-6 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-muted-foreground hover:text-foreground"
             aria-label={`${buka.has(node.id) ? "Tutup" : "Buka"} ${node.caption}`}
             aria-expanded={buka.has(node.id)}
             onClick={() => props.lipat(node.id)}
           >
             {buka.has(node.id) ? <ChevronDownIcon className="size-3.5" /> : <ChevronRightIcon className="size-3.5" />}
           </button>
-        ) : <span className="hk-panah w-4" />}
-        <label data-slot="tree-label" className="flex cursor-pointer items-center gap-1.5 text-xs text-foreground">
+        ) : <span className="hk-panah w-6" />}
+        <label data-slot="tree-label" className="flex min-h-6 cursor-pointer items-center gap-1.5 text-xs text-foreground">
           <input
             data-slot="tree-check"
             type="checkbox"
-            className="size-3.5 accent-primary"
+            className="size-4 accent-primary"
             checked={penuh}
             disabled={disabled}
             ref={(el) => { if (el) el.indeterminate = sebagian; }}
@@ -143,7 +143,7 @@ export function Pengguna() {
         setBaru(false);
         setF({ iduser: hit.iduser, level: hit.level ?? "", kodekaryawan: hit.kodekaryawan ?? "", namakaryawan: hit.namakaryawan ?? "", password: "" });
       }
-      msg.alert("Data pengguna sudah tersimpan.");
+      msg.kabar("Data pengguna sudah tersimpan.");
     } catch (e) {
       msg.alert(errText(e));
     }
@@ -169,7 +169,7 @@ export function Pengguna() {
   };
   const sepBefore = new Set(["Filter", "Export", "Tutup"]);
   const sendiri = !baru && f.iduser === user.iduser;
-  const toolItems: ToolItem[] = ACTIONS.map((c) => ({ caption: c, onClick: handlers[c] ?? (() => undefined), sepBefore: sepBefore.has(c) }));
+  const toolItems: ToolItem[] = ACTIONS.map((c) => ({ caption: c, primary: false, onClick: handlers[c] ?? (() => undefined), sepBefore: sepBefore.has(c) }));
 
   return (
     <div className="vb-modern flex h-full min-h-0 flex-col bg-background font-sans text-foreground" data-form="FrmZPengguna">
@@ -198,10 +198,10 @@ export function Pengguna() {
             </Button>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className="flex flex-col gap-1" data-vb="cLevel">
               <Label className="text-xs font-medium text-foreground">Level</Label>
-              <NativeSelect
+              <NativeSelect aria-label="Level"
                 value={f.level}
                 disabled={sendiri}
                 onChange={(e) => {
@@ -218,26 +218,26 @@ export function Pengguna() {
 
             <div className="flex flex-col gap-1" data-vb="tNamaUser">
               <Label className="text-xs font-medium text-foreground">Nama Pengguna</Label>
-              <Input
+              <Input aria-label="Nama Pengguna"
                 value={f.iduser}
                 disabled={!baru}
                 onChange={(e) => setF((o) => ({ ...o, iduser: e.target.value }))}
                 placeholder="Nama untuk masuk"
-                className="h-8 border-foreground/25 bg-background text-xs"
+                className="h-8 border-isian bg-background text-xs"
               />
             </div>
 
-            <div className="flex flex-col gap-1" data-vb="tSandi">
+            <div className="flex flex-col gap-1 sm:col-span-2" data-vb="tSandi">
               <Label className="text-xs font-medium text-foreground">Kata Sandi</Label>
               <div className="flex items-center gap-1">
-                <Input
+                <Input aria-label="Kata Sandi"
                   type="password"
                   value={f.password}
                   disabled={sendiri}
                   autoComplete="new-password"
                   placeholder={baru ? "Sandi baru" : "(Tetap)"}
                   onChange={(e) => setF((o) => ({ ...o, password: e.target.value }))}
-                  className="h-8 flex-1 border-foreground/25 bg-background text-xs"
+                  className="h-8 flex-1 border-isian bg-background text-xs"
                 />
                 <Button
                   type="button"
@@ -318,17 +318,17 @@ function FilterPengguna(props: { value: { cari: string; level: string; status: s
       <div className="flex min-w-70 flex-col gap-3">
         <div className="flex flex-col gap-1.5">
           <Label className="text-xs font-medium text-foreground">Nama pengguna atau karyawan</Label>
-          <Input value={v.cari} onChange={(e) => setV({ ...v, cari: e.target.value })} autoFocus />
+          <Input aria-label="Nama pengguna atau karyawan" value={v.cari} onChange={(e) => setV({ ...v, cari: e.target.value })} autoFocus />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label className="text-xs font-medium text-foreground">Level</Label>
-          <NativeSelect className="w-full" value={v.level} onChange={(e) => setV({ ...v, level: e.target.value })}>
+          <NativeSelect aria-label="Level" className="w-full" value={v.level} onChange={(e) => setV({ ...v, level: e.target.value })}>
             <option value="">Semua</option>{LEVELS.map((x) => <option key={x} value={x}>{x}</option>)}
           </NativeSelect>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label className="text-xs font-medium text-foreground">Status</Label>
-          <NativeSelect className="w-full" value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })}>
+          <NativeSelect aria-label="Status" className="w-full" value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })}>
             <option value="">Semua</option>{["Aktif", "Nonaktif", "Belum ada kata sandi"].map((x) => <option key={x} value={x}>{x}</option>)}
           </NativeSelect>
         </div>

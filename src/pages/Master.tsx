@@ -209,7 +209,7 @@ function MdList({ table }: { table: MasterTable }) {
         await api.masterDelete(table, row[key]);
         setSel(null);
         load();
-        msg.alert("Data sudah dihapus.", "Informasi");
+        msg.kabar("Data sudah dihapus.", "Informasi");
       } catch (e) {
         msg.alert(errText(e));
       }
@@ -275,7 +275,7 @@ function MdList({ table }: { table: MasterTable }) {
         {(table === "mdbarang" || table === "mdkategori") && (
           <div className="flex items-center gap-1.5" data-vb="cKelompokNama">
             <Label className="text-xs font-semibold text-foreground">Kelompok</Label>
-            <NativeSelect value={kel} onChange={(e) => setKel(e.target.value)} className="w-40 xl:w-48">
+            <NativeSelect aria-label="Kelompok" value={kel} onChange={(e) => setKel(e.target.value)} className="w-40 xl:w-48">
               <NativeSelectOption value="">Semua Kelompok</NativeSelectOption>
               {kelompok.map((k) => <NativeSelectOption key={k.kodekelompok} value={k.kodekelompok}>{k.namakelompok}</NativeSelectOption>)}
             </NativeSelect>
@@ -285,14 +285,14 @@ function MdList({ table }: { table: MasterTable }) {
           <>
             <div className="flex items-center gap-1.5" data-vb="cKategoriNama">
               <Label className="text-xs font-semibold text-foreground">Kategori</Label>
-              <NativeSelect value={kat} onChange={(e) => setKat(e.target.value)} className="w-40 xl:w-48">
+              <NativeSelect aria-label="Kategori" value={kat} onChange={(e) => setKat(e.target.value)} className="w-40 xl:w-48">
                 <NativeSelectOption value="">Semua Kategori</NativeSelectOption>
                 {katList.map((k) => <NativeSelectOption key={k.kodekategori} value={k.kodekategori}>{k.namakategori}</NativeSelectOption>)}
               </NativeSelect>
             </div>
             <div className="flex items-center gap-1.5" data-vb="cmbUrut">
               <Label className="text-xs font-semibold text-foreground">Urutkan</Label>
-              <NativeSelect value={urut} onChange={(e) => setUrut(e.target.value)} className="w-36 xl:w-40">
+              <NativeSelect aria-label="Urutkan" value={urut} onChange={(e) => setUrut(e.target.value)} className="w-36 xl:w-40">
                 <NativeSelectOption value="">Urutan standar</NativeSelectOption>
                 {URUT.map((u) => <NativeSelectOption key={u[0]} value={u[0]}>{u[0]}</NativeSelectOption>)}
               </NativeSelect>

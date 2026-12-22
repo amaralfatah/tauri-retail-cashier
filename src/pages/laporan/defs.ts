@@ -5,7 +5,7 @@ export type Kind =
   | "lr_trans" | "lr_harian" | "lr_bulanan" | "kas" | "lr_komparatif"
   | "stok" | "stok_detil" | "stok_max" | "stok_min"
   | "order_jual" | "order_beli" | "jual_sales" | "retur_jual" | "retur_beli"
-  | "pelunasan_piutang" | "pelunasan_hutang" | "terlaris" | "omset" | "opname";
+  | "pelunasan_piutang" | "pelunasan_hutang" | "terlaris" | "omset" | "opname" | "nota_batal";
 
 export interface LapDef { kind: Kind; form: string; title: string; jenis?: string }
 
@@ -38,6 +38,8 @@ export const LAPORAN: Record<string, LapDef> = {
   mnLapLRPerTrans: { kind: "lr_trans", form: "FrmFilterLabaRugi", title: "Daftar Laba Rugi per Transaksi", jenis: "lr_detil" },
   mnLapLRHarian: { kind: "lr_harian", form: "FrmFilterLabaRugi", title: "Daftar Laba Rugi Harian", jenis: "lr_head" },
   mnLapLRBulanan: { kind: "lr_bulanan", form: "FrmFilterLabaRugi", title: "Daftar Laba Rugi per Bulan", jenis: "lr_head" },
+  // Baru di KasirJet (tidak ada di menu lama). Tanpa dialog filter: cukup rentang tanggal.
+  mnLapNotaBatal: { kind: "nota_batal", form: "", title: "Daftar Nota Dibatalkan", jenis: "nota_batal" },
   mnLapLRKas: { kind: "lr_komparatif", form: "", title: "LABA RUGI KOMPARATIF", jenis: "lr_komparatif" },
 };
 
@@ -76,6 +78,7 @@ export const SUSUNAN: KelompokLaporan[] = [
     { id: "retur_jual", judul: "Retur Penjualan", rincian: [{ menu: "mnLapPenjualanRetur", label: "Retur Penjualan" }] },
     { id: "piutang", judul: "Daftar Piutang", rincian: [{ menu: "mnLapPenjualanPiutang", label: "Daftar Piutang" }] },
     { id: "pelunasan_piutang", judul: "Daftar Pelunasan Piutang", rincian: [{ menu: "mnLapPenjualanPelunasan", label: "Daftar Pelunasan Piutang" }] },
+    { id: "nota_batal", judul: "Nota Dibatalkan", rincian: [{ menu: "mnLapNotaBatal", label: "Nota Dibatalkan" }] },
   ] },
   { judul: "Data Pembelian", laporan: [
     { id: "beli", judul: "Pembelian", rincian: [

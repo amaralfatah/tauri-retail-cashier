@@ -36,7 +36,7 @@ export function StrukPenjualan(props: { trans: { header: Row; detail: Row[] }; s
         <div className="flex size-full min-h-0 flex-col justify-between gap-3 p-3 font-sans text-xs text-foreground" data-form="FrmTransJualBayarCetak">
           <pre
             data-vb="tStruk"
-            className="tp-scroll-always m-0 min-h-0 flex-1 rounded-md border border-border bg-card p-3 font-mono text-[12px] leading-snug whitespace-pre-wrap text-foreground select-text"
+            className="tp-scroll-always m-0 min-h-0 flex-1 rounded-md border border-border bg-card p-3 font-mono text-xs leading-snug whitespace-pre-wrap text-foreground select-text"
           >
             {teks}
           </pre>
@@ -47,7 +47,7 @@ export function StrukPenjualan(props: { trans: { header: Row; detail: Row[] }; s
             </Button>
             <Button type="button" variant="default" size="default" data-vb="cCetak" className="h-8 gap-1.5 px-4 text-xs font-semibold" onClick={cetak}>
               <span>Cetak Struk</span>
-              <Kbd className="border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground">Alt+C</Kbd>
+              <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Alt+C</Kbd>
             </Button>
           </div>
         </div>

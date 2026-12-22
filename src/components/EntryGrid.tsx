@@ -1,6 +1,7 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SearchIcon } from "lucide-react";
 import { cn } from "cn";
+import { lebarSempit } from "../lib/lebarKolom";
 import { Button } from "./ui/button";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -48,7 +49,7 @@ export function GridSearchButton({ onClick, title }: { onClick?: () => void; tit
       title={title}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className="absolute top-1/2 right-0.5 size-4 -translate-y-1/2 rounded-xs text-ring hover:bg-accent hover:text-ring"
+      className="absolute top-1/2 right-0.5 size-4 -translate-y-1/2 rounded-xs text-ring after:absolute after:-inset-1 hover:bg-accent hover:text-ring"
     >
       <SearchIcon className="size-3" />
     </Button>
@@ -78,10 +79,11 @@ export function GridKodeInput({
       <input
         ref={inputRef}
         data-slot="grid-input"
+        aria-label="Kode atau barcode"
         autoComplete="off"
         {...rest}
         className={cn(
-          "h-full w-full border-0 bg-transparent px-1.5 py-0 text-[13px] text-foreground outline-none",
+          "h-full w-full border-0 bg-transparent px-1.5 py-0 text-sm text-foreground outline-none",
           tampilCari && "pr-6!",
           className,
         )}
@@ -199,6 +201,26 @@ export function EntryGrid({
   const [colWidths, setColWidths] = useState<number[]>(
     () => loadColWidths(persistKey, cols.length) ?? cols.map((c) => c.width),
   );
+  const [sempit, setSempit] = useState<number[] | null>(null);
+  useLayoutEffect(() => {
+    const el = localRef.current;
+    if (!el) return;
+    const ukur = () => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      const th = el.querySelector("thead th");
+      if (!ctx || !th) return;
+      const gaya = window.getComputedStyle(th);
+      ctx.font = `${gaya.fontWeight} ${gaya.fontSize} ${gaya.fontFamily}`;
+      // Kolom yang sengaja dipersempit pengguna dibiarkan sesuai pilihannya.
+      const min = cols.map((c, i) => (colWidths[i] < c.width - 0.5 ? 0 : Math.ceil(ctx.measureText(c.label).width) + 20));
+      setSempit(lebarSempit(colWidths, min, el.clientWidth));
+    };
+    ukur();
+    const ro = new ResizeObserver(ukur);
+    ro.observe(el);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetKey, colWidths]);
   const [activeCol, setActiveCol] = useState<number | null>(null);
   const activeTdRef = useRef<HTMLTableCellElement | null>(null);
   const initialValRef = useRef<{ el: HTMLInputElement; val: string } | null>(null);
@@ -461,10 +483,10 @@ export function EntryGrid({
         className,
       )}
     >
-      <Table className="table-fixed border-separate border-spacing-0">
+      <Table className="table-fixed border-separate border-spacing-0" style={sempit ? { minWidth: sempit.reduce((a, b) => a + b, 0) } : undefined}>
         <colgroup>
           {colWidths.map((c, i) => (
-            <col key={i} style={{ width: `${c}%` }} />
+            <col key={i} style={{ width: sempit ? sempit[i] : `${c}%` }} />
           ))}
         </colgroup>
         <TableHeader>

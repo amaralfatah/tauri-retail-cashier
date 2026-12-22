@@ -99,7 +99,7 @@ export function LupaPasswordDialog(props: { onSelesai: (u: User) => void; onTutu
         {daftar.length > 1 && (
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs font-medium text-foreground">Akun Manager yang lupa kata sandi</Label>
-            <NativeSelect className="w-full" value={iduser} onChange={(e) => setIduser(e.target.value)} disabled={busy}>
+            <NativeSelect aria-label="Akun Manager yang lupa kata sandi" className="w-full" value={iduser} onChange={(e) => setIduser(e.target.value)} disabled={busy}>
               <option value="">Pilih akun...</option>
               {daftar.map((a) => <option key={a.iduser} value={a.iduser}>{a.nama === a.iduser ? a.iduser : `${a.nama} (${a.iduser})`}</option>)}
             </NativeSelect>
@@ -127,23 +127,23 @@ export function LupaPasswordDialog(props: { onSelesai: (u: User) => void; onTutu
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5" data-vb="kodeReset">
                 <Label className="text-xs font-medium text-foreground">Kode reset dari pengembang</Label>
-                <Input
+                <Input aria-label="Kode reset dari pengembang"
                   value={kodeReset}
                   disabled={busy}
                   onChange={(e) => setKodeReset(e.target.value.toUpperCase())}
                   placeholder="XXXX-XXXX-XXXX"
                   autoComplete="off"
                   spellCheck={false}
-                  className="h-8 border-foreground/25 bg-background font-mono text-sm tracking-wider tabular-nums"
+                  className="h-8 border-isian bg-background font-mono text-sm tracking-wider tabular-nums"
                 />
               </div>
               <div className="flex flex-col gap-1.5" data-vb="baru">
                 <Label className="text-xs font-medium text-foreground">Kata Sandi Baru</Label>
-                <Input type="password" value={baru} disabled={busy} onChange={(e) => setBaru(e.target.value)} autoComplete="new-password" className="h-8 border-foreground/25 bg-background text-xs" />
+                <Input aria-label="Kata Sandi Baru" type="password" value={baru} disabled={busy} onChange={(e) => setBaru(e.target.value)} autoComplete="new-password" className="h-8 border-isian bg-background text-xs" />
               </div>
               <div className="flex flex-col gap-1.5" data-vb="ulang">
                 <Label className="text-xs font-medium text-foreground">Ulangi Kata Sandi</Label>
-                <Input type="password" value={ulang} disabled={busy} onChange={(e) => setUlang(e.target.value)} autoComplete="new-password" className="h-8 border-foreground/25 bg-background text-xs" />
+                <Input aria-label="Ulangi Kata Sandi" type="password" value={ulang} disabled={busy} onChange={(e) => setUlang(e.target.value)} autoComplete="new-password" className="h-8 border-isian bg-background text-xs" />
               </div>
             </div>
           </>
@@ -176,7 +176,7 @@ export function LupaPasswordDialog(props: { onSelesai: (u: User) => void; onTutu
             {kode && !diKasir && (
               <Button type="button" className="h-8 min-w-28 text-xs font-semibold" disabled={busy} onClick={simpan}>
                 <span>Ganti dan Masuk</span>
-                <Kbd className="bg-primary-foreground/20 text-primary-foreground">Enter</Kbd>
+                <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
               </Button>
             )}
           </div>

@@ -108,7 +108,7 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
         jenis, kode: kontak.kode, tgl, kodekaryawan: kasir.kode,
         mode: perTrans ? "transaksi" : "nominal", nominal, kartu: perTrans ? [...cek] : [],
       });
-      msg.alert("Data pelunasan sudah tersimpan.");
+      msg.kabar("Data pelunasan sudah tersimpan.");
       await muat(kontak);
     } catch (e) {
       msg.alert(errText(e));
@@ -148,6 +148,7 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
         const no = String(r.nopiutang);
         return (
           <Checkbox
+            aria-label={`Pilih ${no}`}
             checked={cek.has(no)}
             onCheckedChange={(v) => setCek((s) => { const t = new Set(s); if (v) t.add(no); else t.delete(no); return t; })}
           />
@@ -180,19 +181,19 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
     <div className="vb-modern flex size-full min-h-0 flex-col overflow-hidden bg-background font-sans text-foreground" data-form={FORM[jenis]}>
       <div className="grid grid-cols-2 items-end gap-3 border-b bg-background px-3 py-1.5 sm:grid-cols-4">
         <div className="flex flex-col gap-1" data-vb="dtTglTrans">
-          <Label className="flex items-center justify-between text-xs font-medium text-foreground">
+          <Label className="flex items-center justify-between text-xs leading-4 font-medium text-foreground">
             <span>Tanggal</span>
-            <span className="text-[11px] font-normal text-muted-foreground">Alt+1</span>
+            <span className="text-2xs font-normal text-muted-foreground/90">Alt+1</span>
           </Label>
-          <InputTanggal value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} className="border-foreground/20 bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0" />
+          <InputTanggal aria-label="Tanggal" value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} className="border-isian bg-background pr-1.5 text-foreground tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-datetime-edit]:p-0" />
         </div>
         <div className="flex flex-col gap-1" data-vb="tKasirNama">
-          <Label className="flex items-center justify-between text-xs font-medium text-foreground">
+          <Label className="flex items-center justify-between text-xs leading-4 font-medium text-foreground">
             <span>Kasir</span>
-            <span className="text-[11px] font-normal text-muted-foreground">Alt+2</span>
+            <span className="text-2xs font-normal text-muted-foreground/90">Alt+2</span>
           </Label>
-          <InputGroup className={isKasir ? "border-transparent bg-muted" : "border-foreground/20 bg-background"}>
-            <InputGroupInput readOnly value={kasir.nama} className="cursor-default font-medium text-foreground" />
+          <InputGroup className={isKasir ? "border-transparent bg-muted" : "border-isian bg-background"}>
+            <InputGroupInput aria-label="Kasir" readOnly value={kasir.nama} className="cursor-default font-medium text-foreground" />
             {!isKasir && (
               <InputGroupAddon align="inline-end">
                 <InputGroupButton size="icon-xs" aria-label="Pilih kasir" data-vb="cCariKasir" className="text-foreground/70 hover:bg-accent hover:text-primary" onClick={() => setCariKasir(true)}>
@@ -203,12 +204,12 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
           </InputGroup>
         </div>
         <div className="flex flex-col gap-1" data-vb={piutang ? "tPelangganNama" : "tPemasokNama"}>
-          <Label className="flex items-center justify-between text-xs font-medium text-foreground">
+          <Label className="flex items-center justify-between text-xs leading-4 font-medium text-foreground">
             <span>{piutang ? "Pelanggan" : "Supplier"}</span>
-            <span className="text-[11px] font-normal text-muted-foreground">Alt+3</span>
+            <span className="text-2xs font-normal text-muted-foreground/90">Alt+3</span>
           </Label>
-          <InputGroup className="border-foreground/20 bg-background">
-            <InputGroupInput readOnly value={kontak?.nama ?? ""} placeholder={piutang ? "Pilih pelanggan..." : "Pilih supplier..."} className="cursor-default font-medium text-foreground" />
+          <InputGroup className="border-isian bg-background">
+            <InputGroupInput aria-label={piutang ? "Pelanggan" : "Supplier"} readOnly value={kontak?.nama ?? ""} placeholder={piutang ? "Pilih pelanggan..." : "Pilih supplier..."} className="cursor-default font-medium text-foreground" />
             <InputGroupAddon align="inline-end">
               <InputGroupButton size="icon-xs" aria-label="Pilih kontak" data-vb={piutang ? "cCariPelanggan" : "cCariPemasok"} className="text-foreground/70 hover:bg-accent hover:text-primary" onClick={() => setCari(true)}>
                 <SearchIcon />
@@ -217,8 +218,8 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
           </InputGroup>
         </div>
         <div className="flex flex-col gap-1" data-vb="cModeBayar">
-          <Label className="text-xs font-medium text-foreground">Mode Pembayaran</Label>
-          <NativeSelect value={mode} onChange={(e) => setMode(e.target.value)} className="w-full">
+          <Label className="text-xs leading-4 font-medium text-foreground">Mode Pembayaran</Label>
+          <NativeSelect aria-label="Mode Pembayaran" value={mode} onChange={(e) => setMode(e.target.value)} className="w-full">
             {MODE.map((m) => <NativeSelectOption key={m} value={m}>{m}</NativeSelectOption>)}
           </NativeSelect>
         </div>
@@ -227,7 +228,7 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
       <div className="flex flex-wrap items-center justify-between gap-4 border-b bg-display px-4 py-2 text-display-foreground">
         <div className="flex items-center gap-4">
           <div className="flex flex-col">
-            <span className="text-[11px] font-medium tracking-wider text-display-foreground/65 uppercase">
+            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">
               {perTrans ? "Dipilih / Total" : "Jml. Kartu"}
             </span>
             <span className="text-2xl leading-none font-bold tabular-nums">
@@ -236,7 +237,7 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
           </div>
           <div className="h-8 w-px bg-display-foreground/15" />
           <div className="flex flex-col">
-            <span className="text-[11px] font-medium tracking-wider text-display-foreground/65 uppercase">
+            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">
               {piutang ? "Piutang Pelanggan" : "Hutang Supplier"}
             </span>
             <span className="text-sm font-semibold text-display-foreground/90">
@@ -283,23 +284,24 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
       <div className="grid grid-cols-1 gap-2.5 border-t border-border bg-card px-3 py-2 sm:grid-cols-3">
         <div className="flex flex-col gap-1" data-vb={perTrans ? "tTotal" : "tTotalPiutang"}>
           <Label className="text-xs font-medium text-muted-foreground">Total {jenis}</Label>
-          <Input readOnly value={rp(perTrans ? dicek : total)} className="h-8 bg-muted text-right text-sm font-bold tabular-nums" />
+          <Input aria-label={`Total ${jenis}`} readOnly value={rp(perTrans ? dicek : total)} className="h-8 bg-muted text-right text-sm font-bold tabular-nums" />
         </div>
         <div className="flex flex-col gap-1" data-vb={perTrans ? "tJmlBayar" : "tPelunasan"}>
-          <Label className="text-xs font-medium text-foreground">Jml. Pelunasan</Label>
+          <Label className="text-xs leading-4 font-medium text-foreground">Jml. Pelunasan</Label>
           {perTrans ? (
-            <Input readOnly value={rp(dicek)} className="h-8 bg-muted text-right text-sm font-bold tabular-nums" />
+            <Input aria-label="Jumlah pelunasan" readOnly value={rp(dicek)} className="h-8 bg-muted text-right text-sm font-bold tabular-nums" />
           ) : (
             <Input
+              aria-label="Jumlah pelunasan"
               value={rp(nominal)}
               onChange={(e) => setNominal(angka(e.target.value))}
-              className="h-8 border-foreground/25 bg-background text-right text-sm font-bold tabular-nums"
+              className="h-8 border-isian bg-background text-right text-sm font-bold tabular-nums"
             />
           )}
         </div>
         <div className="flex flex-col gap-1" data-vb={perTrans ? "tJmlSisa" : "tSisa"}>
           <Label className="text-xs font-medium text-muted-foreground">Kekurangan / Sisa</Label>
-          <Input readOnly value={perTrans ? "0" : rp(nominal - total)} className="h-8 bg-muted text-right text-sm font-bold tabular-nums" />
+          <Input aria-label="Kekurangan / Sisa" readOnly value={perTrans ? "0" : rp(nominal - total)} className="h-8 bg-muted text-right text-sm font-bold tabular-nums" />
         </div>
       </div>
 
@@ -317,7 +319,7 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
           </Button>
           <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-semibold shadow-xs" onClick={() => void simpan()}>
             <span>Simpan</span>
-            <Kbd className="border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground">F4</Kbd>
+            <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">F4</Kbd>
           </Button>
         </div>
       </div>

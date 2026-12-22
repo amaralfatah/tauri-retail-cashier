@@ -197,6 +197,7 @@ export function Alat() {
       title: "", width: 32, align: "center",
       render: (r) => (
         <Checkbox
+          aria-label={`Pilih ${kunciTrans(r)}`}
           checked={transPick.has(kunciTrans(r))}
           onCheckedChange={() => setTransPick((p) => { const n = new Set(p); const k = kunciTrans(r); n.has(k) ? n.delete(k) : n.add(k); return n; })}
         />
@@ -214,7 +215,7 @@ export function Alat() {
   return (
     <div className="vb-modern flex h-full min-h-0 flex-col justify-between bg-background p-3 font-sans text-xs text-foreground" data-form="FrmZAlat">
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-wrap gap-1 border-b border-border" data-vb="xTab">
+        <div className="flex flex-wrap gap-1 border-b border-border" data-vb="xTab" role="tablist" aria-label="Alat">
           {URUT_TAB.map((i) => {
             const t = TABS[i];
             const bahaya = TAB_BAHAYA.has(i);
@@ -222,6 +223,8 @@ export function Alat() {
             <button
               key={t}
               type="button"
+              role="tab"
+              aria-selected={i === tab}
               data-slot="tab-trigger"
               onClick={() => setTab(i)}
               className={`-mb-px rounded-t-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
@@ -245,12 +248,12 @@ export function Alat() {
             <div className="flex flex-col gap-3.5" data-vb="picTab(0)">
               <div className="flex flex-col gap-1.5" data-vb="tLokasiData">
                 <Label className="text-xs font-medium text-foreground">Lokasi Database</Label>
-                <Input readOnly value={lokasi} className="h-8 bg-muted font-mono text-xs" />
+                <Input aria-label="Lokasi Database" readOnly value={lokasi} className="h-8 bg-muted font-mono text-xs" />
               </div>
               <div className="flex flex-col gap-1.5" data-vb="tLokasiBackup">
                 <Label className="text-xs font-medium text-foreground">Lokasi Backup</Label>
                 <div className="flex gap-1.5">
-                  <Input value={folder} onChange={(e) => setFolder(e.target.value)} className="h-8 flex-1 font-mono text-xs" />
+                  <Input aria-label="Lokasi Backup" value={folder} onChange={(e) => setFolder(e.target.value)} className="h-8 flex-1 font-mono text-xs" />
                   <Button
                     type="button"
                     variant="outline"
@@ -283,12 +286,12 @@ export function Alat() {
             <div className="flex flex-col gap-3.5" data-vb="picTab(1)">
               <div className="flex flex-col gap-1.5" data-vb="tLokasiDataRestore">
                 <Label className="text-xs font-medium text-foreground">Lokasi Database</Label>
-                <Input readOnly value={lokasi} className="h-8 bg-muted font-mono text-xs" />
+                <Input aria-label="Lokasi Database" readOnly value={lokasi} className="h-8 bg-muted font-mono text-xs" />
               </div>
               <div className="flex flex-col gap-1.5" data-vb="tFileBackup">
                 <Label className="text-xs font-medium text-foreground">File Backup yang Akan Dipulihkan</Label>
                 <div className="flex gap-1.5">
-                  <Input value={fileRestore} onChange={(e) => setFileRestore(e.target.value)} placeholder="Pilih file backup..." className="h-8 flex-1 font-mono text-xs" />
+                  <Input aria-label="File Backup yang Akan Dipulihkan" value={fileRestore} onChange={(e) => setFileRestore(e.target.value)} placeholder="Pilih file backup..." className="h-8 flex-1 font-mono text-xs" />
                   <Button type="button" variant="outline" size="default" data-vb="cOpenBackup" className="h-8 px-2.5 text-xs" title="Pilih file backup" aria-label="Pilih file backup" onClick={() => void bukaDaftar()}>
                     ...
                   </Button>
@@ -359,7 +362,7 @@ export function Alat() {
           {!(kunci.terkunci && TAB_KHUSUS_PUSAT.has(tab)) && tab === 4 && (
             <div className="flex h-full flex-col gap-3" data-vb="picTab(4)">
               <div className="min-h-0 flex-1" data-vb="tSQL">
-                <Textarea
+                <Textarea aria-label="Perintah SQL"
                   value={sql}
                   onChange={(e) => setSql(e.target.value)}
                   placeholder="Ketik perintah SQL (mis. SELECT * FROM mdbarang LIMIT 20)..."
@@ -398,7 +401,7 @@ export function Alat() {
               <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1.2fr_1fr_auto]">
                 <div className="flex flex-col gap-1" data-vb="cmbJenisTrans">
                   <Label className="text-xs font-medium text-foreground">Jenis Transaksi</Label>
-                  <NativeSelect
+                  <NativeSelect aria-label="Jenis Transaksi"
                     value={jenisTrans}
                     onChange={(e) => { setJenisTrans(e.target.value); setTrans([]); setTransPick(new Set()); }}
                     className="w-full"
@@ -408,16 +411,16 @@ export function Alat() {
                 </div>
                 <div className="flex flex-col gap-1" data-vb="tNoTrans">
                   <Label className="text-xs font-medium text-foreground">No. Transaksi</Label>
-                  <Input value={noTrans} onChange={(e) => setNoTrans(e.target.value)} placeholder="Semua nomor" className="h-7 text-xs" />
+                  <Input aria-label="No. Transaksi" value={noTrans} onChange={(e) => setNoTrans(e.target.value)} placeholder="Semua nomor" className="h-7 text-xs" />
                 </div>
                 <div className="flex items-end gap-1.5">
                   <div className="flex flex-col gap-1" data-vb="dtTgl1">
                     <Label className="text-xs font-medium text-foreground">Dari</Label>
-                    <InputTanggal value={tgl1} onChange={(e) => e.target.value && setTgl1(e.target.value)} className="h-7 w-32 text-xs tabular-nums" />
+                    <InputTanggal aria-label="Dari" value={tgl1} onChange={(e) => e.target.value && setTgl1(e.target.value)} className="h-7 w-32 text-xs tabular-nums" />
                   </div>
                   <div className="flex flex-col gap-1" data-vb="dtTgl2">
                     <Label className="text-xs font-medium text-foreground">Sampai</Label>
-                    <InputTanggal value={tgl2} onChange={(e) => e.target.value && setTgl2(e.target.value)} className="h-7 w-32 text-xs tabular-nums" />
+                    <InputTanggal aria-label="Sampai" value={tgl2} onChange={(e) => e.target.value && setTgl2(e.target.value)} className="h-7 w-32 text-xs tabular-nums" />
                   </div>
                   <Button type="button" variant="outline" size="sm" data-vb="cTampil" className="h-7 px-3 text-xs font-medium" onClick={() => void tampil()}>
                     Tampilkan
@@ -470,11 +473,11 @@ export function Alat() {
             <div className="grid grid-cols-2 gap-2.5">
               <div className="flex flex-col gap-1" data-vb="dtTgl1">
                 <Label className="text-xs font-medium text-foreground">Dari Tanggal</Label>
-                <InputTanggal value={periode.dari} onChange={(e) => e.target.value && setPeriode((p) => p && { ...p, dari: e.target.value })} className="h-8 text-xs tabular-nums" />
+                <InputTanggal aria-label="Dari Tanggal" value={periode.dari} onChange={(e) => e.target.value && setPeriode((p) => p && { ...p, dari: e.target.value })} className="h-8 text-xs tabular-nums" />
               </div>
               <div className="flex flex-col gap-1" data-vb="dtTgl2">
                 <Label className="text-xs font-medium text-foreground">Sampai Tanggal</Label>
-                <InputTanggal value={periode.sampai} onChange={(e) => e.target.value && setPeriode((p) => p && { ...p, sampai: e.target.value })} className="h-8 text-xs tabular-nums" />
+                <InputTanggal aria-label="Sampai Tanggal" value={periode.sampai} onChange={(e) => e.target.value && setPeriode((p) => p && { ...p, sampai: e.target.value })} className="h-8 text-xs tabular-nums" />
               </div>
             </div>
             <div className="flex justify-end gap-2 border-t border-border pt-3">

@@ -680,6 +680,14 @@ mockIPC((cmdAsli, argsAsli) => {
       return { berubah: 0, cadangan: "/Users/tokopro/Backup/cadangan.db" };
     case "alat_sinkron_jual": case "alat_hapus_transaksi":
       return { dihapus: 0, cadangan: "/Users/tokopro/Backup/cadangan.db" };
+    case "batalkan_nota": {
+      const no = String(a.notrans).replace("TB", "TJ");
+      const r = NOTA_CONTOH.find((x) => x.notrans === no);
+      if (!r) throw `Nota ${a.notrans} tidak ditemukan. Mungkin sudah dibatalkan sebelumnya.`;
+      for (let i = NOTA_CONTOH.length - 1; i >= 0; i--) if (NOTA_CONTOH[i].notrans === no) NOTA_CONTOH.splice(i, 1);
+      notaBatal.push({ tgl: tglGeser(0), jam: "14:05:00", notrans: a.notrans, namakaryawan: user.namakaryawan, keterangan: `Penjualan ${String(r.tgltrans).split("-").reverse().join("/")}, Rp ${Number(r.totaltrans).toLocaleString("id-ID")}. Alasan: ${a.alasan}` });
+      return { notrans: a.notrans, cadangan: "/Users/tokopro/Backup/sebelum-batal-nota.db" };
+    }
     case "alat_daftar_transaksi":
       return [...transaksi.values()].map((t) => ({ ...t.header, kunci: t.header.notrans }));
     case "alat_hapus_data":
@@ -807,6 +815,8 @@ const NOTA_CONTOH: Row[] = (() => {
   return hasil;
 })();
 
+const notaBatal: Row[] = [];
+
 function contohLaporan(jenis: string, f: Record<string, string>): Row[] {
   const cocok = NOTA_CONTOH.filter((r) => (!f.dari || String(r.tgltrans) >= f.dari) && (!f.sampai || String(r.tgltrans) <= f.sampai)
     && (!f.kasir || r.kodekasir === f.kasir) && (!f.notrans || String(r.notrans).includes(f.notrans)));
@@ -816,6 +826,7 @@ function contohLaporan(jenis: string, f: Record<string, string>): Row[] {
     case "jual_head": case "jual_sales": case "lr_head": return perNota;
     case "beli_head": case "beli_detil":
       return (jenis === "beli_head" ? perNota : cocok).map((r) => ({ ...r, notrans: String(r.notrans).replace("TJ", "TB"), namapemasok: "CV Sumber Rejeki" }));
+    case "nota_batal": return notaBatal.filter((r) => (!f.dari || r.tgl >= f.dari) && (!f.sampai || r.tgl <= f.sampai));
     default: return [];
   }
 }

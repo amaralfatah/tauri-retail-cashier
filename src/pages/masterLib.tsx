@@ -60,6 +60,15 @@ export function kodeUrut(codes: unknown[], awalan: string, lebar: number): strin
   return awalan + String(angka + 1).padStart(lebar, "0");
 }
 
+/** Kode barang berikutnya: kode kelompok + kode kategori + 5 angka; mulai dari 00001 kalau belum ada (AutoNumber 0x728). */
+export function kodeBarangBerikut(semua: Row[], awalan: string): string {
+  const ada = semua.filter((r) => String(r.kodebarang ?? "").slice(0, awalan.length) === awalan);
+  if (!ada.length) return awalan + "00001";
+  const akhir = ada.reduce((a, b) => (Number(b.bid) > Number(a.bid) ? b : a));
+  const urut = (parseInt(String(akhir.kodebarang ?? "").slice(awalan.length), 10) || 0) + 1;
+  return awalan + String(urut).padStart(5, "0");
+}
+
 /* ---- Jendela daftar yang memenuhi ruang kerja ---- */
 const layouts = new Map<string, { anchor: Record<string, VbAnchor>; pos: Record<string, VbPos> }>();
 
@@ -135,7 +144,7 @@ export function labelRapi(def: VbFormDef | undefined, teks: Record<string, strin
         ? { text: <>{isi ?? String(lb.props.Caption ?? "").replace(/&(.)/g, "$1")}{bintang && <span className="text-destructive" aria-label="wajib diisi">*</span>}</> }
         : {}),
       // Hanya label ~AutoSize yang boleh melebar (kotak pembungkusnya tidak memotong); yang lain cukup dipusatkan.
-      className: lb.props["~AutoSize"] ? "flex items-center justify-end gap-0.5 text-[11px] whitespace-nowrap" : "flex items-center gap-0.5 text-[11px]",
+      className: lb.props["~AutoSize"] ? "flex items-center justify-end gap-0.5 text-xs whitespace-nowrap" : "flex items-center gap-0.5 text-xs",
       style: { ...(lb.props["~AutoSize"] ? { width: Math.max(8, k.l - 6 - a.l) } : {}), position: "relative", top: dy },
     };
   }

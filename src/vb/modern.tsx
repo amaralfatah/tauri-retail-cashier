@@ -67,7 +67,7 @@ function Caption({ text }: { text: ReactNode }) {
   return (
     <>
       {m[1] && <span className="truncate">{m[1]}</span>}
-      <Kbd className="h-4 min-w-0 shrink-0 bg-foreground/8 px-0.5 text-[0.5625rem] uppercase text-foreground/75 group-data-[variant=default]/button:bg-primary-foreground/20 group-data-[variant=default]/button:text-primary-foreground">{m[2]}</Kbd>
+      <Kbd className="h-4 min-w-0 shrink-0 bg-foreground/8 px-0.5 text-2xs uppercase text-foreground/75 group-data-[variant=default]/button:bg-transparent group-data-[variant=default]/button:text-primary-foreground">{m[2]}</Kbd>
     </>
   );
 }
@@ -233,7 +233,7 @@ export function renderModern(c: VbCtrl, b: BindObj, g: Geom): ReactNode {
   // ListView / tabel / OCX lain: kotak penampung.
   return (
     <div style={extra} className={cn("relative h-full w-full overflow-auto rounded-md border bg-card", b.className)}>
-      {b.children ?? <span className="absolute top-1 left-1.5 text-[10px] text-muted-foreground">{cls.split(".").pop()} · {c.name}</span>}
+      {b.children ?? <span className="absolute top-1 left-1.5 text-2xs text-muted-foreground">{cls.split(".").pop()} · {c.name}</span>}
     </div>
   );
 }

@@ -94,7 +94,7 @@ export function CariMaster(props: { table: Extract<MasterTable, "mdpelanggan" | 
               Tutup <Kbd>Esc</Kbd>
             </Button>
             <Button type="button" className="h-8 text-xs" data-vb="cAmbil" disabled={!sel} onClick={() => ambil()}>
-              Ambil <Kbd className="bg-primary-foreground/15 text-primary-foreground">Enter</Kbd>
+              Ambil <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
             </Button>
           </>
         }

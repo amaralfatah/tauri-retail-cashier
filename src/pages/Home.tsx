@@ -8,6 +8,7 @@ import { orderApi } from "../api/order";
 import { addDays, rp, today } from "../format";
 import { useApp } from "../appContext";
 import { getLocal } from "./localSettings";
+import { GAMBAR_MENU } from "../vb/ikonMenu";
 import { captionTombol } from "../vb/shell";
 import { Dashboard } from "./Dashboard";
 import { PindahLama, pindahLamaDitutup, tutupPindahLama } from "./PindahLama";
@@ -70,9 +71,10 @@ export function Home() {
 
   const isKasir = user.level === "Kasir";
   type QuickItem = { title: string; meta: string; page: Parameters<typeof go>[0]; show: boolean };
-  const groups: { title: string; items: QuickItem[] }[] = [
+  const groups: { title: string; gambar: string; items: QuickItem[] }[] = [
     {
       title: "Transaksi & Kasir",
+      gambar: GAMBAR_MENU.jual,
       items: ([
         { title: "Transaksi Penjualan", meta: "Layar kasir: scan barang lalu bayar", page: "jual", show: true },
         { title: "Order Penjualan", meta: "Pesanan pelanggan & uang muka (DP)", page: "orderjual", show: !isKasir },
@@ -82,6 +84,7 @@ export function Home() {
     },
     {
       title: `${captionTombol("inv")} & Pembelian`,
+      gambar: GAMBAR_MENU.inv,
       items: ([
         { title: "Katalog & Cek Harga", meta: "Cek harga jual, rak, dan stok barang", page: "katalog", show: true },
         { title: "Data Barang", meta: "Nama, harga, barcode, dan satuan barang", page: "master", show: !isKasir },
@@ -91,6 +94,7 @@ export function Home() {
     },
     {
       title: "Keuangan & Laporan",
+      gambar: GAMBAR_MENU.keu,
       items: ([
         { title: "Transaksi Kas", meta: "Uang masuk, uang keluar, dan saldo kas", page: "keuangan", show: !isKasir },
         { title: "Laporan Toko", meta: "Penjualan, stok, piutang, dan laba rugi", page: "laporan", show: true },
@@ -118,7 +122,7 @@ export function Home() {
             <p className="text-sm font-medium text-foreground">Versi baru {versiBaru.versi} tersedia.</p>
             <div className="flex items-center gap-2">
               <Button type="button" variant="outline" size="default" className="h-8 bg-background px-3 text-xs font-medium" onClick={tutupNotice}>Nanti saja</Button>
-              <Button type="button" variant="default" size="default" className="h-8 px-3.5 text-xs font-semibold" onClick={bukaPembaruan}>Perbarui Sekarang</Button>
+              <Button type="button" variant="outline" size="default" className="h-8 bg-background px-3.5 text-xs font-semibold" onClick={bukaPembaruan}>Perbarui Sekarang</Button>
             </div>
           </div>
         )}
@@ -127,7 +131,7 @@ export function Home() {
             <p className="text-sm font-medium text-foreground">Sebelumnya memakai Toko Pro lama? Pindahkan data Anda ke KasirJet.</p>
             <div className="flex items-center gap-2">
               <Button type="button" variant="outline" size="default" className="h-8 bg-background px-3 text-xs font-medium" onClick={() => { tutupPindahLama(); setAjakPindah(false); }}>Nanti saja</Button>
-              <Button type="button" variant="default" size="default" className="h-8 px-3.5 text-xs font-semibold" onClick={() => setBukaPindah(true)}>Pindahkan Data</Button>
+              <Button type="button" variant="outline" size="default" className="h-8 bg-background px-3.5 text-xs font-semibold" onClick={() => setBukaPindah(true)}>Pindahkan Data</Button>
             </div>
           </div>
         )}
@@ -162,7 +166,8 @@ export function Home() {
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           {groups.map((g) => (
             <div key={g.title} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5">
-              <div className="border-b border-border pb-2 text-xs font-semibold text-foreground">
+              <div className="flex items-center gap-2 border-b border-border pb-2 text-sm font-semibold text-foreground">
+                <img src={g.gambar} alt="" draggable={false} data-slot="gambar-menu" className="size-6 shrink-0" />
                 {g.title}
               </div>
               <div className="flex flex-col gap-2">
@@ -177,7 +182,7 @@ export function Home() {
                   >
                     <div>
                       <div className="text-xs font-semibold">{c.title}</div>
-                      <div className="mt-0.5 text-[11px] text-muted-foreground">{c.meta}</div>
+                      <div className="mt-0.5 text-xs text-muted-foreground">{c.meta}</div>
                     </div>
                     <span className="text-xs text-muted-foreground">→</span>
                   </button>
@@ -196,7 +201,7 @@ export function Home() {
                   className="flex flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:cursor-pointer">
                   <span className="text-xs font-semibold text-foreground">{k.judul}</span>
                   <span className={`text-2xl font-bold tracking-tight tabular-nums ${k.tegas ? "text-destructive" : "text-foreground"}`}>{k.nilai}</span>
-                  <span className="text-[11px] text-muted-foreground">{k.ket}</span>
+                  <span className="text-xs text-muted-foreground">{k.ket}</span>
                 </button>
               </Card>
             ))}

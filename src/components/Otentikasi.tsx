@@ -68,11 +68,11 @@ export function Otentikasi(props: { alasan?: string; onOk: (tanda: string) => vo
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-col gap-1" data-vb="tNamaUser">
             <Label className="text-xs font-medium text-foreground">Nama User</Label>
-            <Input value={nama} disabled={busy} onChange={(e) => setNama(e.target.value)} placeholder="Nama user supervisor / admin" className="h-8 text-xs" />
+            <Input aria-label="Nama User" value={nama} disabled={busy} onChange={(e) => setNama(e.target.value)} placeholder="Nama user supervisor / admin" className="h-8 text-xs" />
           </div>
           <div className="flex flex-col gap-1" data-vb="tSandi">
             <Label className="text-xs font-medium text-foreground">Kata Sandi</Label>
-            <Input type="password" value={sandi} disabled={busy} onChange={(e) => setSandi(e.target.value)} placeholder="Kata sandi" className="h-8 text-xs" />
+            <Input aria-label="Kata Sandi" type="password" value={sandi} disabled={busy} onChange={(e) => setSandi(e.target.value)} placeholder="Kata sandi" className="h-8 text-xs" />
           </div>
         </div>
         {err && <Alert>{err}</Alert>}
@@ -83,7 +83,7 @@ export function Otentikasi(props: { alasan?: string; onOk: (tanda: string) => vo
           </Button>
           <Button type="button" variant="default" size="default" data-vb="cLogin" disabled={busy} className="h-8 gap-1.5 px-3.5 text-xs font-semibold" onClick={() => void login()}>
             <span>Login</span>
-            <Kbd className="border border-primary-foreground/30 bg-primary-foreground/20 text-primary-foreground">Enter</Kbd>
+            <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
           </Button>
         </div>
       </div>

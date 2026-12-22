@@ -51,6 +51,8 @@ export const alatApi = {
   daftarTransaksi: (jenis: string, no: string, dari: string, sampai: string) =>
     invoke<Row[]>("alat_daftar_transaksi", { jenis, no, dari, sampai }),
   hapusTransaksi: (daftar: string[], folder?: string) => invoke<{ dihapus: number; cadangan: string }>("alat_hapus_transaksi", { daftar, folder: folder || null }),
+  /** Batalkan satu nota dari layar Laporan. Siapa, kapan, dan alasannya tercatat di laporan Nota Dibatalkan. */
+  batalkanNota: (notrans: string, alasan: string) => invoke<{ notrans: string; cadangan: string }>("batalkan_nota", { notrans, alasan }),
   hapusData: (item: string[], dari: string, sampai: string, folder?: string) =>
     invoke<{ dihapus: Record<string, number>; cadangan: string }>("alat_hapus_data", { input: { item, dari, sampai, folder: folder || null } }),
   sql: (sql: string, folder?: string) => invoke<HasilSql>("alat_sql", { sql, folder: folder || null }),

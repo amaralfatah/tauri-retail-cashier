@@ -1,6 +1,6 @@
 import { pilihGambar } from "../api/dialog";
 import { ChevronRightIcon, CircleHelpIcon, LockIcon, MonitorIcon, TriangleAlertIcon } from "lucide-react";
-import { ReactNode, useEffect, useState } from "react";
+import { cloneElement, isValidElement, ReactNode, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -43,11 +43,15 @@ function Bagian(p: { judul: string; children: ReactNode; className?: string }) {
 
 /** Label di atas kotak isian, dengan keterangan kecil di bawahnya bila perlu. */
 function Isian(p: { vb?: string; label: string; htmlFor?: string; ket?: string; children: ReactNode; className?: string }) {
+  const id = useId();
+  // Isian tanpa id sendiri diberi id di sini, supaya labelnya terhubung: klik label memindahkan kursor ke kotaknya.
+  const anak = !p.htmlFor && isValidElement<{ id?: string }>(p.children) && typeof p.children.type !== "string" ? cloneElement(p.children, { id }) : p.children;
+  const untuk = p.htmlFor ?? (anak === p.children ? undefined : id);
   return (
     <div className={cn("flex flex-col gap-1", p.className)} data-vb={p.vb}>
-      <Label htmlFor={p.htmlFor} className="text-xs font-medium text-foreground">{p.label}</Label>
-      {p.children}
-      {p.ket && <p className="text-[11px] text-muted-foreground">{p.ket}</p>}
+      <Label htmlFor={untuk} className="text-xs font-medium text-foreground">{p.label}</Label>
+      {anak}
+      {p.ket && <p className="text-xs text-muted-foreground">{p.ket}</p>}
     </div>
   );
 }
@@ -59,7 +63,7 @@ function CheckRow(p: { vb: string; label: string; checked: boolean; onChange: (o
         <Checkbox checked={p.checked} disabled={p.disabled} onCheckedChange={(val) => p.onChange(!!val)} />
         <span>{p.label}</span>
       </Label>
-      {p.ket && <p className="pl-6 text-[11px] text-muted-foreground">{p.ket}</p>}
+      {p.ket && <p className="pl-6 text-xs text-muted-foreground">{p.ket}</p>}
     </div>
   );
 }
@@ -233,7 +237,7 @@ export function Pengaturan() {
                   <Isian vb="tWeb" label="Website">{teks("website")}</Isian>
                   <Isian vb="tLogo" label="File logo" className="sm:col-span-2" ket="Logo hanya berlaku untuk komputer ini.">
                     <div className="flex gap-1">
-                      <Input value={l.logo} onChange={(e) => setLocalVal("logo", e.target.value)} className="h-8 flex-1 text-xs" />
+                      <Input aria-label="File logo" value={l.logo} onChange={(e) => setLocalVal("logo", e.target.value)} className="h-8 flex-1 text-xs" />
                       <Button type="button" variant="outline" size="sm" data-vb="cOpenLogo" title="Pilih file logo" aria-label="Pilih file logo" className="h-8 px-2" onClick={() => void pilihLogo()}>...</Button>
                     </div>
                   </Isian>
@@ -485,7 +489,7 @@ function Profil({ onClose }: { onClose: () => void }) {
     try {
       await api.changePassword("", sandi);
       setSandi("");
-      msg.alert("Kata sandi Anda sudah diganti.");
+      msg.kabar("Kata sandi Anda sudah diganti.");
     } catch (e) {
       msg.alert(errText(e));
     }
@@ -496,22 +500,22 @@ function Profil({ onClose }: { onClose: () => void }) {
       <div className="flex flex-col gap-3.5 p-4 font-sans text-xs text-foreground" data-form="FrmZEditProfil">
         <div className="grid grid-cols-2 gap-2 rounded-md border border-border bg-muted/40 p-2.5">
           <div>
-            <div className="text-[11px] text-muted-foreground">Kode Karyawan</div>
+            <div className="text-xs text-muted-foreground">Kode Karyawan</div>
             <div className="font-semibold text-foreground" data-vb="lblKode">{user.kodekaryawan || "-"}</div>
           </div>
           <div>
-            <div className="text-[11px] text-muted-foreground">Nama Karyawan</div>
+            <div className="text-xs text-muted-foreground">Nama Karyawan</div>
             <div className="font-semibold text-foreground" data-vb="lblNama">{user.namakaryawan || "-"}</div>
           </div>
         </div>
         <div className="flex flex-col gap-1" data-vb="tNamaUser">
           <Label className="text-xs font-medium text-foreground">Nama Pengguna</Label>
-          <Input readOnly value={user.iduser} className="h-8 bg-muted text-xs" />
+          <Input aria-label="Nama Pengguna" readOnly value={user.iduser} className="h-8 bg-muted text-xs" />
         </div>
         <div className="flex flex-col gap-1" data-vb="tSandi">
           <Label className="text-xs font-medium text-foreground">Kata Sandi Baru</Label>
           <div className="flex gap-1.5">
-            <Input
+            <Input aria-label="Kata Sandi Baru"
               type="password"
               value={sandi}
               autoComplete="new-password"

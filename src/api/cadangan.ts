@@ -1,11 +1,11 @@
 import { invoke } from "@/lib/panggil";
 import { folderBackup } from "./keuangan";
 
-/** Pilihan "Auto Backup saat keluar aplikasi". Disimpan per komputer, seperti di aplikasi lama. */
+/** Pilihan "Auto Backup saat keluar aplikasi", per komputer. Menyala kecuali pengguna mematikannya ("0"). */
 const KEY_AUTO = "tokopro.autoBackup";
 export const autoBackup = {
-  get: (): boolean => { try { return localStorage.getItem(KEY_AUTO) === "1"; } catch { return false; } },
-  set: (v: boolean) => { try { if (v) localStorage.setItem(KEY_AUTO, "1"); else localStorage.removeItem(KEY_AUTO); } catch { /* penyimpanan tidak tersedia */ } },
+  get: (): boolean => { try { return localStorage.getItem(KEY_AUTO) !== "0"; } catch { return true; } },
+  set: (v: boolean) => { try { localStorage.setItem(KEY_AUTO, v ? "1" : "0"); } catch { /* penyimpanan tidak tersedia */ } },
 };
 
 /**

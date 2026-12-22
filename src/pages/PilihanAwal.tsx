@@ -279,7 +279,7 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
           kaki={<>
             <Button type="button" variant="outline" className="h-8 text-xs font-semibold" onClick={() => keAturSendiri()}>Atur sendiri</Button>
             <Button type="button" autoFocus className="h-8 min-w-28 text-xs font-semibold" onClick={() => void mulaiPusat(l.folder)}>
-              <span>Mulai</span><Kbd className="bg-primary-foreground/20 text-primary-foreground">Enter</Kbd>
+              <span>Mulai</span><Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
             </Button>
           </>}>
           <p>Komputer ini adalah tempat data toko Anda. KasirJet akan mengambil data barang, transaksi, pelanggan, dan pengguna dari Toko Pro lama, lalu menyiapkan komputer ini sebagai Pusat untuk komputer kasir lain.</p>
@@ -295,7 +295,7 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
         kaki={<>
           <Button type="button" variant="outline" className="h-8 text-xs font-semibold" disabled={sibuk} onClick={() => keAturSendiri(namaPusat)}>Atur sendiri</Button>
           <Button type="button" autoFocus className="h-8 min-w-28 text-xs font-semibold" disabled={sibuk} onClick={() => void mulaiKasir(namaPusat)}>
-            <span>Sambungkan</span><Kbd className="bg-primary-foreground/20 text-primary-foreground">Enter</Kbd>
+            <span>Sambungkan</span><Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
           </Button>
         </>}>
         <p>Komputer ini adalah komputer kasir yang tersambung ke <strong>{namaPusat}</strong>. KasirJet akan tersambung ke komputer yang sama, dan memakai pengaturan struk dan kasir yang sama dengan Toko Pro lama.</p>
@@ -330,7 +330,7 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
     const { hasil, sisa, pengaturan } = layar;
     return (
       <Kartu judul="Komputer ini sudah jadi Pusat" atas={props.namaUsaha}
-        kaki={<Button type="button" autoFocus className="h-8 min-w-28 text-xs font-semibold" onClick={props.onSelesai}><span>Mulai pakai</span><Kbd className="bg-primary-foreground/20 text-primary-foreground">Enter</Kbd></Button>}>
+        kaki={<Button type="button" autoFocus className="h-8 min-w-28 text-xs font-semibold" onClick={props.onSelesai}><span>Mulai pakai</span><Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd></Button>}>
         <p>
           Data dari Toko Pro lama sudah pindah: {angka(hasil.barang)} barang, {angka(hasil.transaksi)} transaksi, dan {angka(hasil.pelanggan)} pelanggan.
           {hasil.foto.tersalin > 0 ? ` ${angka(hasil.foto.tersalin)} foto barang ikut pindah.` : ""}
@@ -380,7 +380,7 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
     const { pusat: namaPusat, sisa, pengaturan } = layar;
     return (
       <Kartu judul={`Komputer ini sudah tersambung ke ${namaPusat}`} atas={props.namaUsaha}
-        kaki={<Button type="button" autoFocus className="h-8 min-w-28 text-xs font-semibold" onClick={props.onSelesai}><span>Mulai pakai</span><Kbd className="bg-primary-foreground/20 text-primary-foreground">Enter</Kbd></Button>}>
+        kaki={<Button type="button" autoFocus className="h-8 min-w-28 text-xs font-semibold" onClick={props.onSelesai}><span>Mulai pakai</span><Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd></Button>}>
         <p>{kalimatPengaturan(pengaturan)}</p>
         {sisa.length > 0 && (
           <div className="flex flex-col gap-2">
@@ -397,7 +397,7 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
       kaki={
         <Button type="button" variant="default" size="default" disabled={sibuk} className="h-8 min-w-28 text-xs font-semibold" onClick={() => void lanjut()}>
           <span>{n.mode === "kasir" ? "Sambungkan" : "Lanjut"}</span>
-          <Kbd className="bg-primary-foreground/20 text-primary-foreground">Enter</Kbd>
+          <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
         </Button>
       }>
       <PilihanPeran nilai={n} onUbah={setN} dariLama={dariLama} disabled={sibuk} onEnter={() => void lanjut()} autoFocus />
