@@ -127,6 +127,11 @@ jobs:
           # Bagian "Yang baru" tampil sebagai catatan di dialog pembaruan di aplikasi (latest.json memakai isi ini).
           releaseBody: |
             ### Yang baru
+            - Menu di bilah atas memakai gambar berwarna yang lebih besar, dan tulisan di seluruh aplikasi lebih mudah dibaca.
+            - Barang yang belum sempat dibayar atau disimpan tidak hilang kalau listrik padam atau Anda ganti pengguna. Buka lagi layarnya, lalu klik Lanjutkan.
+            - Nota yang salah bisa dibatalkan Manager dari laporan Penjualan atau Pembelian. Stok, kas, dan piutang atau hutangnya kembali seperti semula.
+            - Barang yang belum terdaftar bisa langsung didaftarkan saat mencatat pembelian, stok awal, atau stok opname.
+            - Kotak isian lebih jelas, dan semua tabel serta dialog bisa dipakai penuh dengan keyboard.
             - Struk penjualan kembali dicetak seperti Toko Pro lama: printer struk USB langsung ke printer bawaan Windows dengan huruf printer, dan faktur (A4, A5, atau lewat jendela cetak) memakai susunan faktur lama.
             - Riwayat Stok per barang di Data Barang.
             - Menu di bilah atas disusun menurut pekerjaan, dan Pengaturan Program menurut topik.
@@ -135,13 +140,11 @@ jobs:
             - Garis putus-putus pada faktur tercetak utuh.
 
             ### Pasang manual
-            Installer aplikasi desktop **KasirJet v__VERSION__** untuk Windows dan macOS.
+            Installer aplikasi desktop **KasirJet v__VERSION__** untuk Windows.
 
             ### Pilih file yang sesuai
             - **Windows 64-bit:** `KasirJet_..._x64-setup.exe`
             - **Windows 32-bit:** `KasirJet_..._x86-setup.exe`
-            - **macOS (Apple Silicon, M1 ke atas):** `..._aarch64.dmg`
-            - **macOS (Intel):** `..._x64.dmg`
 
             Butuh Windows 10 atau lebih baru. Windows 7 dan 8 tidak bisa menjalankan aplikasi ini.
 
