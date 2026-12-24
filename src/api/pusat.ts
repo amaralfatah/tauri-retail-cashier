@@ -98,6 +98,12 @@ export const kasir = {
   mintaIzin: (mulai: boolean) => perintahTauri<HasilMintaIzin>("kasir_minta_izin", { mulai }),
   /** Sambungkan dengan kode dari komputer Pusat. Kode kosong hanya diterima saat Pusat membuka masa terima komputer baru. */
   sambung: (kode?: string) => perintahTauri<SambunganKasir>("kasir_sambung", { kode: kode ?? null }),
+  /** Tuju Pusat lagi dari layar Login (tanpa login), lalu lanjutkan dengan `mintaIzin` atau `sambung`. Sambungan lama baru diganti setelah berhasil. */
+  sambungUlang: (pusat: string, alamat?: string) => perintahTauri<void>("kasir_sambung_ulang", { pusat, alamat: alamat ?? null }),
+  /** Kembalikan sambungan sebelum `sambungUlang` yang gagal atau dibatalkan. */
+  batalSambungUlang: () => perintahTauri<void>("kasir_batal_sambung_ulang"),
+  /** Berhenti memakai Pusat dan mulai dari pilihan awal. Ditolak bila Pusat masih bisa dipakai login. Aplikasi perlu dibuka ulang sesudahnya. */
+  aturUlang: () => perintahTauri<void>("kasir_atur_ulang"),
   /** Nama komputer Pusat dari Toko Pro lama di komputer ini (untuk isian awal), atau null. */
   namaLama: () => perintahTauri<string | null>("kasir_nama_lama"),
   /** Pantau perubahan status sambungan. */

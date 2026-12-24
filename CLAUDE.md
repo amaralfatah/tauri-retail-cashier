@@ -248,6 +248,7 @@ Aturan:
 
 ## Pembaruan otomatis
 
+- Komputer kasir yang tidak bisa login punya jalan keluar di layar Login (`src/components/SambungUlang.tsx`, rancangan 5.7). Jangan menaruh perbaikan sambungan hanya di layar yang butuh login.
 Plugin updater Tauri (`src/lib/pembaruan.ts`, dialog `src/components/PembaruanDialog.tsx`). Cek diam-diam 8 detik setelah dibuka,
 hanya di aplikasi terpasang (bukan `tauri dev`); gagal hanya dicatat di console. Indikator di header, pemberitahuan di Home, tombol Cek Update di Panduan.
 Hanya Manager yang bisa memasang. Di browser dev, buka `http://localhost:1420/?simulasiUpdate=1` (atau `=gagal`) untuk melihat tampilannya.

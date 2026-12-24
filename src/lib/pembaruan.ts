@@ -84,7 +84,7 @@ export async function cekPembaruan(): Promise<HasilCek> {
           if (new URLSearchParams(window.location.search).get("simulasiUpdate") === "gagal") throw new Error("simulasi gagal");
         },
       };
-      ubah({ baru: { versi: "9.9.9", sekarang: sekarang || "0.1.0", catatan: "• Tampilan kasir lebih cepat.\n• Laporan penjualan bisa dicetak per hari.\n• Perbaikan kecil lainnya." } });
+      ubah({ kasir: await modeKasir(), baru: { versi: "9.9.9", sekarang: sekarang || "0.1.0", catatan: "• Tampilan kasir lebih cepat.\n• Laporan penjualan bisa dicetak per hari.\n• Perbaikan kecil lainnya." } });
       return "ada";
     }
     if (!diJendelaTauri()) return "terbaru";
@@ -129,6 +129,14 @@ export const bukaPembaruan = () => ubah({ dialog: true });
 export const tutupPembaruan = () => ubah({ dialog: false });
 export const tutupNotice = () => { if (status.baru) ubah({ noticeDitutup: status.baru.versi }); };
 
+/** Tutup lalu buka lagi KasirJet. `false` di browser dev, yang tidak bisa membuka ulang aplikasi. */
+export async function bukaUlangAplikasi(): Promise<boolean> {
+  if (!diJendelaTauri()) return false;
+  const { relaunch } = await import("@tauri-apps/plugin-process");
+  await relaunch();
+  return true;
+}
+
 /** Unduh, pasang, lalu buka ulang aplikasi. Melempar error kalau unduhan atau pemasangan gagal. */
 export async function pasangPembaruan(onKemajuan: (k: Kemajuan) => void): Promise<void> {
   if (!tertunda) throw new Error("tidak ada pembaruan");
@@ -139,6 +147,5 @@ export async function pasangPembaruan(onKemajuan: (k: Kemajuan) => void): Promis
     else if (e.event === "Progress") { unduh += e.data.chunkLength; onKemajuan({ unduh, total }); }
   });
   if (simulasi()) return;
-  const { relaunch } = await import("@tauri-apps/plugin-process");
-  await relaunch();
+  await bukaUlangAplikasi();
 }

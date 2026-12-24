@@ -285,7 +285,11 @@ function IsiKasir(props: { k: StatusKomputer; manager: boolean }) {
           </div>
         </Bagian>
       ) : (
-        <p className="text-xs text-muted-foreground">Minta akun Manager untuk mengubah Pusat yang dituju.</p>
+        <p className="text-xs text-foreground">
+          {k.kasir.status === "ditolak"
+            ? "Untuk menyambungkan komputer ini lagi, tekan Ganti Pengguna. Di layar login, pilih Sambungkan ulang ke Pusat."
+            : "Minta akun Manager untuk mengubah Pusat yang dituju."}
+        </p>
       )}
     </div>
   );

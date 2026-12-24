@@ -283,6 +283,13 @@ const BAGIAN: Bagian[] = [
         "Kalau muncul jendela Coba Lagi, klik Coba Lagi setelah Pusat menyala. KasirJet memeriksa dulu apakah transaksinya sudah tersimpan. Kalau Anda menutup jendela itu, lihat dulu daftar transaksi sebelum menyimpan lagi.",
         "Selama Pusat mati, komputer kasir tidak bisa menyimpan transaksi baru. KasirJet tidak menyimpan transaksi sementara di komputer kasir. Kalau Pusat harus dimatikan, tutup KasirJet di komputer kasir lebih dulu. KasirJet menanyakan dulu sebelum menutup Pusat yang masih punya komputer kasir tersambung.",
       ] },
+      { p: "Kalau komputer kasir tidak bisa login, misalnya setelah KasirJet di Pusat dipasang ulang:" },
+      { ol: [
+        "Di Pusat, buka KasirJet dan masuk sebagai Manager. Pastikan komputer itu sudah dijadikan Pusat, dan izin Windows sudah diberikan di tab Komputer Pusat.",
+        "Di layar login komputer kasir, klik Sambungkan ulang ke Pusat. Tombol ini muncul saat komputer kasir tidak bisa memakai Pusat.",
+        "Pilih komputer Pusat toko Anda, lalu klik Sambungkan. Di Pusat, pastikan 4 angkanya sama, lalu klik Izinkan.",
+      ] },
+      { p: "Kalau toko Anda tidak memakai Pusat itu lagi, klik Atur ulang komputer ini di jendela yang sama. KasirJet terbuka lagi seperti baru dipasang, dan Anda bisa memilih lagi cara memakainya. Data di Pusat tidak terhapus. Kalau versi KasirJet di komputer kasir lebih lama dari Pusat, layar login menampilkan tombol Perbarui KasirJet." },
       { p: "Kalau tab Komputer Pusat menampilkan pesan bahwa jalur dipakai program lain, tutup program itu, lalu buka lagi KasirJet. Kalau KasirJet dipindah ke folder lain atau dipasang ulang, izin Windows yang lama tidak berlaku lagi. Klik Beri izin sekali lagi. Kalau muncul tombol Perbarui izin, klik tombol itu supaya Pusat juga muncul di komputer kasir yang disambung kabel langsung. Izin ikut terhapus saat KasirJet dihapus dari komputer." },
     ],
   },

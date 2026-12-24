@@ -330,13 +330,20 @@ export default function App() {
     return <><BilahGeser /><PilihanAwal namaUsaha={setting.namausaha} onSelesai={() => { setAwalBuka(false); setReady(false); setMulaiKe((n) => n + 1); }} /></>;
   }
   if (!user) {
-    return <><BilahGeser /><Login namaUsaha={setting.namausaha} lupaAwal={lupaAwal} onLogin={(u) => { setLupaAwal(false); setUser(u); open("home"); }} /></>;
+    return <><BilahGeser /><Login namaUsaha={setting.namausaha} lupaAwal={lupaAwal} onSambungUlang={() => { setReady(false); setMulaiKe((n) => n + 1); }}
+      onLogin={(u) => { setLupaAwal(false); setUser(u); open("home"); }} /></>;
   }
   if (user.must_change) return <><BilahGeser /><GantiPassword wajib onDone={() => setUser({ ...user, must_change: false })} /></>;
 
   const isKasir = user.level === "Kasir";
   const bilahMac = document.documentElement.dataset.bilah === "mac";
-  const logout = async () => { await api.logout(); setUser(null); setDialogs([]); open("home"); };
+  const logout = async () => {
+    try { await api.logout(); } catch (e) {
+      // Pusat sudah tidak mengenali komputer kasir ini, jadi sesinya memang sudah berakhir. Tombol sambung ulang ada di layar Login.
+      if ((await muatStatusPusat())?.kasir.status !== "ditolak") throw e;
+    }
+    setUser(null); setDialogs([]); open("home");
+  };
   const lepasKasir = (k: Kasir) => { delete isiKasir.current[k]; setHidup((h) => { const n = { ...h }; delete n[k]; return n; }); };
   const ada = (k: Kasir) => !!hidup[k] || page === k;
   const kasirBelumBayar = () => (["jual", "beli"] as const).some((k) => (isiKasir.current[k] ?? 0) > 0);

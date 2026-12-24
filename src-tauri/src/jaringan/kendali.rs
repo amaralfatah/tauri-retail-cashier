@@ -114,6 +114,19 @@ impl Kendali {
         Ok(())
     }
 
+    /// Lupakan peran komputer ini, seperti baru dipasang: `pusat.json` diganti namanya menjadi `pusat-lama.json`. Data toko tidak disentuh.
+    /// Berlaku penuh setelah aplikasi dibuka ulang: layar pilihan awal muncul, atau mode Tunggal bila komputer ini sudah punya data sendiri.
+    pub fn lupakan_peran(&self) -> Res<()> {
+        let mut p = kunci(&self.pengaturan);
+        match std::fs::rename(&self.berkas, self.berkas.with_file_name("pusat-lama.json")) {
+            Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("Pengaturan komputer ini belum bisa diatur ulang. Tutup KasirJet, buka lagi, lalu coba sekali lagi. ({err})"));
+            }
+            _ => *p = Pengaturan::default(),
+        }
+        Ok(())
+    }
+
     pub fn mode(&self) -> Mode {
         kunci(&self.pengaturan).mode
     }

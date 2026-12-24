@@ -71,6 +71,8 @@ Toko dengan lebih dari satu komputer kasir bisa menjadikan satu komputer sebagai
 
 **Jaringan.** Kabel RJ45 langsung tanpa router, switch, router, dan Wi-Fi sama-sama bisa dipakai. Pada kabel langsung, Windows memberi alamat `169.254.x.x` yang bisa berubah setelah komputer dinyalakan ulang. Pakai nama komputer, atau pasang IP tetap. Wi-Fi tamu dan isolasi klien di router memblokir sambungan antarkomputer. Port bisa diubah lewat `TOKOPRO_PORT` saat pengembangan.
 
+**Bila komputer kasir tidak bisa login** (mis. KasirJet di Pusat dipasang ulang, sehingga Pusat tidak mengenalinya lagi). Layar login komputer kasir menampilkan sebabnya dan tombol "Sambungkan ulang ke Pusat". Manager menekan "Izinkan" di Pusat seperti saat pertama kali menyambungkan. Kalau toko tidak memakai Pusat itu lagi, "Atur ulang komputer ini" di jendela yang sama mengembalikan komputer kasir ke layar pilihan awal. Pengguna tidak perlu mengganti nama atau menghapus folder data.
+
 **Bila Pusat mati.** Komputer kasir menampilkan status Terputus, isian transaksi tetap ada, dan tombol Coba Lagi menyimpan ulang setelah Pusat menyala, dan Pusat memeriksa dulu apakah transaksinya sudah tersimpan. Tidak ada antrean simpan di komputer kasir.
 
 Panduan untuk pengguna toko ada di aplikasi: Bantuan, Panduan Penggunaan, bab "Komputer Pusat dan komputer kasir".

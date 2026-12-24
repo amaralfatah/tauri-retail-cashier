@@ -187,7 +187,7 @@ const pendings = new Map<string, { header: Row; detail: Row[] }>();
 /* ---- Komputer Pusat (Tahap 7) ----
  * `?simulasiPusat=` memilih keadaan awal: pusat, tersambung, menyambung, terputus, versi-beda, perawatan, ditolak,
  * belum-sambung, awal (layar pilihan awal), belum-pasti (simpan pertama hasilnya belum pasti). Tanpa parameter: mode Tunggal.
- * `&terimaOtomatis=1` (pada `pusat`) membuka masa terima tanpa kode. `&jamBeda=1` menambah peringatan jam berbeda 5 menit. Pada `pusat`: `&izinBelum=1` atau `&izinBeda=1` menampilkan izin Windows belum ada (tombol Beri izin), `&izinTolak=1` membuat Beri izin gagal. `&minta=1` (pada `pusat`) menampilkan komputer kasir yang menunggu izin, `&izinCari=1` izin Windows lama tanpa pencarian. Di layar Sambungkan ke Pusat: `&temu=0` tidak menemukan Pusat, `&temu=2` menemukan dua, `&tolak=1` izinnya ditolak. Pada `terputus`, simpan gagal dua kali lalu berhasil (untuk Coba Lagi). */
+ * `&terimaOtomatis=1` (pada `pusat`) membuka masa terima tanpa kode. `&jamBeda=1` menambah peringatan jam berbeda 5 menit. Pada `pusat`: `&izinBelum=1` atau `&izinBeda=1` menampilkan izin Windows belum ada (tombol Beri izin), `&izinTolak=1` membuat Beri izin gagal. `&minta=1` (pada `pusat`) menampilkan komputer kasir yang menunggu izin, `&izinCari=1` izin Windows lama tanpa pencarian. Di layar Sambungkan ke Pusat: `&temu=0` tidak menemukan Pusat, `&temu=2` menemukan dua, `&tolak=1` izinnya ditolak. Tambahkan `&tanpaLogin=1` untuk melihat layar Login komputer kasir (kotak masalah dan Sambungkan ulang ke Pusat). Pada `terputus`, simpan gagal dua kali lalu berhasil (untuk Coba Lagi). */
 const simPusat = new URLSearchParams(window.location.search).get("simulasiPusat") ?? "";
 const KASIR_STATUS: Record<string, string> = { tersambung: "tersambung", "belum-pasti": "tersambung", menyambung: "menyambung", terputus: "terputus", "versi-beda": "versi-beda", perawatan: "perawatan", ditolak: "ditolak", "belum-sambung": "belum-sambung" };
 const pusatKomputer = {
@@ -227,6 +227,8 @@ let perangkatMock: Row[] = [
 let lamaTerbuka = new URLSearchParams(window.location.search).has("terbuka") ? 2 : 0;
 let lamaTunggu = 0;
 let mintaKe = 0;
+/** Sambungan sebelum `kasir_sambung_ulang`, dikembalikan bila dibatalkan. */
+let sebelumUlang: Row | null = null;
 let gagalSimpan = simPusat === "terputus" ? 2 : simPusat === "belum-pasti" ? 1 : 0;
 const PERINTAH_SIMPAN = /^(save_|delete_|master_save|master_delete|kas_save|kas_delete|poin_tukar|poin_koreksi|promo_save|promo_delete|nt_(jenis|item)_(save|delete)|alat_(hapus|hitung|sinkron)_)/;
 const statusKomputer = () => ({ ...pusatKomputer, kasirTersambung: perangkatMock.length, kasir: { ...pusatKomputer.kasir } });
@@ -289,13 +291,25 @@ mockIPC((cmdAsli, argsAsli) => {
       pusatKomputer.mode = "kasir"; pusatKomputer.berjalan = false;
       pusatKomputer.kasir.pusat = String(a.pusat ?? "");
       return { ...pusatKomputer.kasir, cadangan: null };
+    case "kasir_sambung_ulang":
+      sebelumUlang ??= { ...pusatKomputer.kasir };
+      Object.assign(pusatKomputer.kasir, { pusat: String(a.pusat ?? ""), namaPusat: null });
+      ubahKasir("belum-sambung");
+      return null;
+    case "kasir_batal_sambung_ulang":
+      if (sebelumUlang) { Object.assign(pusatKomputer.kasir, sebelumUlang); sebelumUlang = null; ubahKasir(pusatKomputer.kasir.status as string, pusatKomputer.kasir.pesan as string | null); }
+      return null;
+    case "kasir_atur_ulang":
+      if (pusatKomputer.kasir.status === "tersambung") throw "Komputer ini sudah tersambung ke Pusat. Silakan login.";
+      pusatKomputer.mode = "tunggal"; pusatKomputer.perluPilihan = true;
+      return null;
     case "kasir_sambung": {
       const kode = String(a.kode ?? "");
       if (kode === "000000") throw "[pusat] Kode sambung salah atau sudah tidak berlaku. Buat kode baru di komputer Pusat.";
       if (!kode && !pusatKomputer.kasir.sudahDisambung) throw "[pusat] Komputer ini belum disambungkan ke Pusat. Sambungkan dulu dengan kode dari komputer Pusat.";
       pusatKomputer.kasir.namaPusat = String(pusatKomputer.kasir.pusat || "TOKO-PC").toUpperCase();
       pusatKomputer.kasir.sudahDisambung = true;
-      pusatKomputer.perluPilihan = false;
+      pusatKomputer.perluPilihan = false; sebelumUlang = null;
       ubahKasir("tersambung");
       return { ...pusatKomputer.kasir };
     }
@@ -329,7 +343,7 @@ mockIPC((cmdAsli, argsAsli) => {
       if (mintaKe < 4) return { status: "menunggu", angka: "4821" };
       if (new URLSearchParams(window.location.search).has("tolak")) return { status: "ditolak", pesan: "Permintaan komputer ini ditolak di Pusat. Kalau itu tidak sengaja, tunggu 1 menit, lalu coba lagi." };
       pusatKomputer.kasir.namaPusat = String(pusatKomputer.kasir.pusat || "TOKO-PC").toUpperCase();
-      pusatKomputer.kasir.sudahDisambung = true; pusatKomputer.perluPilihan = false; ubahKasir("tersambung");
+      pusatKomputer.kasir.sudahDisambung = true; pusatKomputer.perluPilihan = false; sebelumUlang = null; ubahKasir("tersambung");
       return { status: "tersambung" };
     }
     case "pusat_jawab_permintaan": {

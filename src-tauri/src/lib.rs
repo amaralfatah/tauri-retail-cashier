@@ -378,6 +378,44 @@ async fn kasir_sambung(kendali: tauri::State<'_, jaringan::kendali::Kendali>, kl
     Ok(klien.status_json())
 }
 
+/// Tuju Pusat lagi dari layar Login, sebelum ada yang masuk: dipakai saat Pusat tidak mengenali komputer ini lagi, mis. karena
+/// KasirJet di Pusat dipasang ulang. Setelah ini `kasir_minta_izin` atau `kasir_sambung`; Pusat tetap menentukan boleh tidaknya.
+#[tauri::command]
+async fn kasir_sambung_ulang(klien: tauri::State<'_, std::sync::Arc<jaringan::klien::Klien>>, pusat: String, alamat: Option<std::net::IpAddr>) -> Result<(), String> {
+    klien.inner().sambung_ulang(&pusat, alamat)
+}
+
+/// Batalkan `kasir_sambung_ulang` yang belum berhasil: sambungan lama dipakai lagi.
+#[tauri::command]
+async fn kasir_batal_sambung_ulang(klien: tauri::State<'_, std::sync::Arc<jaringan::klien::Klien>>) -> Result<(), String> {
+    klien.inner().batal_sambung_ulang();
+    Ok(())
+}
+
+/// Berhenti menjadi komputer kasir dan mulai dari pilihan awal, tanpa login. Hanya bila Pusat memang tidak bisa dipakai masuk;
+/// selain itu Manager yang mengubahnya di layar Komputer Pusat. Tampilan membuka ulang aplikasi sesudahnya.
+#[tauri::command]
+async fn kasir_atur_ulang(kendali: tauri::State<'_, jaringan::kendali::Kendali>, klien: tauri::State<'_, std::sync::Arc<jaringan::klien::Klien>>) -> Result<(), String> {
+    kasir_atur_ulang_di(&kendali, &klien).await
+}
+
+pub(crate) async fn kasir_atur_ulang_di(kendali: &jaringan::kendali::Kendali, klien: &std::sync::Arc<jaringan::klien::Klien>) -> Result<(), String> {
+    use jaringan::klien::Status;
+    if kendali.mode() != jaringan::mode::Mode::Kasir {
+        return Err("Komputer ini belum diatur sebagai komputer kasir.".into());
+    }
+    klien.batal_sambung_ulang();
+    klien.periksa().await;
+    match klien.status() {
+        Status::Tersambung => return Err("Komputer ini sudah tersambung ke Pusat. Silakan login. Kalau tetap ingin mengaturnya ulang, minta Manager mengubahnya di Pengaturan, Alat Bantu, Komputer Pusat.".into()),
+        Status::Perawatan => return Err("Pusat sedang memulihkan data. Tunggu sebentar, lalu login lagi.".into()),
+        _ => {}
+    }
+    kendali.lupakan_peran()?;
+    klien.selaraskan();
+    Ok(())
+}
+
 /// Komputer Pusat yang ditemukan di jaringan toko, untuk dipilih di layar Sambungkan ke Pusat (rancangan 5.6).
 #[tauri::command]
 async fn kasir_cari_pusat(kendali: tauri::State<'_, jaringan::kendali::Kendali>) -> Result<Vec<jaringan::temu::PusatDitemukan>, String> {
@@ -515,7 +553,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![jalankan, kasir_atur, kasir_sambung, kasir_cari_pusat, kasir_minta_izin, kasir_nama_lama, kasir_tunggu_pusat, pindah_otomatis::lama_deteksi, pindah_otomatis::lama_terbuka, pindah_otomatis::lama_pusat_mulai, awal_pilih, pusat_status, jam_pusat, pusat_atur_mode, pusat_beri_izin, pusat_kode_baru, pusat_jawab_permintaan, pusat_terima_otomatis, pusat_perangkat, pusat_putuskan, pembaruan_pusat::pembaruan_pusat_cek, pembaruan_pusat::pembaruan_pusat_pasang])
+        .invoke_handler(tauri::generate_handler![jalankan, kasir_atur, kasir_sambung, kasir_sambung_ulang, kasir_batal_sambung_ulang, kasir_atur_ulang, kasir_cari_pusat, kasir_minta_izin, kasir_nama_lama, kasir_tunggu_pusat, pindah_otomatis::lama_deteksi, pindah_otomatis::lama_terbuka, pindah_otomatis::lama_pusat_mulai, awal_pilih, pusat_status, jam_pusat, pusat_atur_mode, pusat_beri_izin, pusat_kode_baru, pusat_jawab_permintaan, pusat_terima_otomatis, pusat_perangkat, pusat_putuskan, pembaruan_pusat::pembaruan_pusat_cek, pembaruan_pusat::pembaruan_pusat_pasang])
         .run(tauri::generate_context!())
         .expect("gagal menjalankan aplikasi");
 }

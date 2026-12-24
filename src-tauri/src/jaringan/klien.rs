@@ -108,6 +108,9 @@ pub struct Klien {
     kunci_minta: Mutex<Option<String>>,
     /// Pencari Pusat di jaringan, dipakai saat alamat Pusat berubah.
     pencari: Option<Pencari>,
+    /// Sambungan lama (dan apakah Pusat sudah menolaknya) selama komputer ini disambungkan ulang dari layar Login.
+    /// Dikembalikan oleh `batal_sambung_ulang`, dibuang begitu sambungan baru berhasil.
+    sebelum: Mutex<Option<(Option<Sambungan>, bool)>>,
 }
 
 /// Selisih jam Pusat terhadap jam komputer ini, dihitung dari `jamDinding` di jawaban `/halo` (rancangan 4.3).
@@ -205,6 +208,7 @@ impl Klien {
             selisih_jam: Mutex::new(None),
             kunci_minta: Mutex::new(None),
             pencari: None,
+            sebelum: Mutex::new(None),
         }
     }
 
@@ -236,6 +240,10 @@ impl Klien {
 
     fn ubah(&self, f: impl FnOnce(&mut Sambungan)) -> Res<()> {
         let mut p = kunci(&self.pengaturan);
+        // Pemeriksaan yang masih berjalan saat komputer berhenti menjadi Kasir tidak boleh menulis `pusat.json` lagi.
+        if p.mode != Mode::Kasir {
+            return Ok(());
+        }
         let s = p.kasir.get_or_insert_with(Sambungan::default);
         f(s);
         p.simpan(&self.berkas)
@@ -270,7 +278,8 @@ impl Klien {
             "namaPusat": s.as_ref().and_then(|s| s.nama_pusat.clone()),
             "alamat": kunci(&self.alamat).map(|a| a.to_string()),
             "versiPusat": k.versi_pusat,
-            "sudahDisambung": s.as_ref().is_some_and(|s| s.token.is_some()),
+            // Selama menyambungkan ulang, komputer ini tetap komputer kasir yang sudah pernah tersambung (bukan pilihan awal).
+            "sudahDisambung": s.as_ref().is_some_and(|s| s.token.is_some()) || kunci(&self.sebelum).is_some(),
         })
     }
 
@@ -322,6 +331,54 @@ impl Klien {
         let ada_token = self.sambungan().is_some_and(|s| s.token.is_some());
         self.set_status(if ada_token { Status::Terputus } else { Status::BelumSambung }, None);
         Ok(())
+    }
+
+    /// Tuju Pusat lagi dari awal, tanpa token dan nama lama, untuk komputer kasir yang tidak bisa masuk (mis. KasirJet di Pusat
+    /// dipasang ulang). Hanya di memori: `pusat.json` baru berubah setelah sambungan baru berhasil, jadi percobaan yang gagal,
+    /// dibatalkan, atau terputus karena aplikasi ditutup tidak menghilangkan sambungan lama.
+    pub fn sambung_ulang(self: &Arc<Self>, pusat: &str, alamat: Option<IpAddr>) -> Res<()> {
+        let pusat = pusat.trim().to_string();
+        if pusat.is_empty() {
+            return Err("Nama komputer Pusat belum diisi.".into());
+        }
+        {
+            let mut p = kunci(&self.pengaturan);
+            if p.mode != Mode::Kasir {
+                return Err("Komputer ini belum diatur sebagai komputer kasir.".into());
+            }
+            kunci(&self.sebelum).get_or_insert_with(|| (p.kasir.clone(), self.ditolak.load(Ordering::SeqCst)));
+            p.kasir = Some(Sambungan {
+                nama_pusat: alamat.map(|_| pusat.clone()),
+                ip_terakhir: alamat.map(|a| a.to_string()),
+                pusat,
+                ..Default::default()
+            });
+        }
+        *kunci(&self.alamat) = None;
+        self.ditolak.store(false, Ordering::SeqCst);
+        self.selaraskan();
+        self.set_status(Status::BelumSambung, None);
+        Ok(())
+    }
+
+    /// Kembalikan sambungan sebelum `sambung_ulang`. Tidak melakukan apa-apa bila sambungan baru sudah berhasil.
+    pub fn batal_sambung_ulang(self: &Arc<Self>) {
+        let (ada_token, ditolak) = {
+            let mut p = kunci(&self.pengaturan);
+            let Some((lama, ditolak)) = kunci(&self.sebelum).take() else { return };
+            p.kasir = lama;
+            (p.kasir.as_ref().is_some_and(|s| s.token.is_some()), ditolak)
+        };
+        *kunci(&self.alamat) = None;
+        self.ditolak.store(ditolak, Ordering::SeqCst);
+        if ditolak {
+            self.set_status(Status::Ditolak, Some(PESAN_DITOLAK.into()));
+        } else if ada_token {
+            self.set_status(Status::Terputus, Some(self.pesan_tidak_terjangkau()));
+        } else {
+            self.set_status(Status::BelumSambung, None);
+        }
+        self.selaraskan();
     }
 
     /* ---- mencari Pusat ---- */
@@ -566,6 +623,7 @@ impl Klien {
             s.nama_pusat = nama.filter(|n| !n.is_empty());
             s.ip_terakhir = Some(ip);
         })?;
+        *kunci(&self.sebelum) = None;
         self.ditolak.store(false, Ordering::SeqCst);
         *kunci(&self.alamat) = Some(a);
         let (st, pesan) = self.status_dari_halo(halo);

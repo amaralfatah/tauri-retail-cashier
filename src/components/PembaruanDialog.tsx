@@ -1,23 +1,24 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import { useApp } from "../appContext";
+import { AppCtx } from "../appContext";
 import { pasangPembaruan, tutupPembaruan, usePembaruan, type Kemajuan } from "../lib/pembaruan";
 import { ModalFrame } from "../vb/VbGrid";
 
 const mb = (n: number) => `${(n / 1048576).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 const JUDUL = "Versi Baru KasirJet";
 
-/** Dialog pembaruan: menjelaskan, mengunduh dengan kemajuan, lalu memasang dan membuka ulang aplikasi. Dipasang sekali di App. */
+/** Dialog pembaruan: menjelaskan, mengunduh dengan kemajuan, lalu memasang dan membuka ulang aplikasi. Dipasang di App dan di layar Login. */
 export function PembaruanDialog() {
   const { baru, dialog, kasir } = usePembaruan();
-  const { user } = useApp();
+  // Kosong di layar Login: di sana hanya komputer kasir yang bisa membuka dialog ini.
+  const user = useContext(AppCtx)?.user;
   const [fase, setFase] = useState<"tanya" | "unduh" | "gagal">("tanya");
   const [k, setK] = useState<Kemajuan>({ unduh: 0, total: null });
   const sedang = useRef(false);
   if (!dialog || !baru) return null;
 
-  const manager = user.level === "Manager" || kasir; // Komputer Kasir hanya bisa naik ke versi Pusat, jadi semua akun boleh.
+  const manager = user?.level === "Manager" || kasir; // Komputer Kasir hanya bisa naik ke versi Pusat, jadi semua akun boleh.
   const tutup = () => { setFase("tanya"); tutupPembaruan(); };
   const mulai = async () => {
     if (sedang.current) return;

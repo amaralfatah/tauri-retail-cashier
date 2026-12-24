@@ -8,6 +8,10 @@ import { Label } from "@/components/ui/label";
 import { api, errText, User } from "../api";
 import { Alert } from "../components/Modal";
 import { LupaPasswordDialog } from "../components/LupaPasswordDialog";
+import { MasalahPusat, masalahLogin, SambungUlang } from "../components/SambungUlang";
+import { PembaruanDialog } from "../components/PembaruanDialog";
+import { dariPusat } from "../api/pusat";
+import { useStatusPusat } from "../lib/statusPusat";
 import { formCaption } from "../vb/VbForm";
 
 /** Pindah fokus ke kontrol bernama `name` di dalam wadah. */
@@ -34,18 +38,24 @@ function Dialog(props: { title: string; width: number; children: React.ReactNode
   );
 }
 
-export function Login(props: { namaUsaha?: string; lupaAwal?: boolean; onLogin: (u: User) => void }) {
+export function Login(props: { namaUsaha?: string; lupaAwal?: boolean; onLogin: (u: User) => void; onSambungUlang: () => void }) {
   const [iduser, setIduser] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Pesan `err` berasal dari sambungan ke Pusat, jadi tidak diulang bila sebabnya sudah tampil di kartu. */
+  const [errPusat, setErrPusat] = useState(false);
   const [lupa, setLupa] = useState(!!props.lupaAwal);
+  const [sambungUlang, setSambungUlang] = useState(false);
+  const { komputer } = useStatusPusat();
+  const masalah = masalahLogin(komputer);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (!lupa) focusCtl(root.current, "tNamaUser"); }, [lupa]);
 
   const masuk = async () => {
     if (busy) return;
+    setErrPusat(false);
     if (!iduser.trim()) { setErr("Nama user belum diisi."); focusCtl(root.current, "tNamaUser"); return; }
     setBusy(true);
     setErr("");
@@ -53,6 +63,7 @@ export function Login(props: { namaUsaha?: string; lupaAwal?: boolean; onLogin: 
       props.onLogin(await api.login(iduser, password));
     } catch (e) {
       setErr(errText(e));
+      setErrPusat(typeof e === "string" && dariPusat(e));
       setPassword("");
       focusCtl(root.current, "tSandi");
     } finally {
@@ -75,6 +86,7 @@ export function Login(props: { namaUsaha?: string; lupaAwal?: boolean; onLogin: 
   if (lupa) return <LupaPasswordDialog onTutup={() => setLupa(false)} onSelesai={props.onLogin} />;
 
   return (
+    <>
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-2.5 bg-muted/60" ref={root} onKeyDown={onKey}>
       <Dialog title={formCaption("FrmZLogin")} width={400} onClose={batal}>
         <div className="flex flex-col gap-4 p-5 font-sans text-xs text-foreground" data-form="FrmZLogin">
@@ -82,6 +94,8 @@ export function Login(props: { namaUsaha?: string; lupaAwal?: boolean; onLogin: 
             <div className="text-base font-bold text-foreground" data-vb="lblNama">{props.namaUsaha || "KasirJet"}</div>
             <div className="mt-0.5 text-xs text-muted-foreground">Masukkan Nama User dan Kata Sandi untuk melanjutkan</div>
           </div>
+
+          {komputer && <MasalahPusat k={komputer} onSambungUlang={() => setSambungUlang(true)} />}
 
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5" data-vb="tNamaUser">
@@ -128,8 +142,12 @@ export function Login(props: { namaUsaha?: string; lupaAwal?: boolean; onLogin: 
           </div>
         </div>
       </Dialog>
-      {err && <div className="w-[400px] max-w-[95vw]"><Alert>{err}</Alert></div>}
+      {err && !(errPusat && masalah) && <div className="w-[400px] max-w-[95vw]"><Alert>{err}</Alert></div>}
     </div>
+    {/* Di luar latar Login, supaya Enter dan Esc di dialog tidak ikut ditangani layar Login. */}
+    {sambungUlang && komputer && <SambungUlang k={komputer} onTutup={() => setSambungUlang(false)} onSelesai={props.onSambungUlang} />}
+    <PembaruanDialog />
+    </>
   );
 }
 

@@ -230,3 +230,112 @@ fn alamat_pusat_berubah_ditemukan_lagi_menurut_namanya() {
     assert!(tunggu(|| baru.status() == Status::Tersambung, 30), "{:?}", baru.status());
     assert_eq!(kasir.pengaturan.lock().unwrap().kasir.as_ref().unwrap().ip_terakhir.as_deref(), Some("127.0.0.1"));
 }
+
+/* ---- menyambungkan ulang dari layar Login ---- */
+
+fn di_berkas(kasir: &crate::tests_klien::Kasir) -> crate::jaringan::mode::Sambungan {
+    crate::jaringan::mode::Pengaturan::muat(&kasir.klien_berkas()).kasir.unwrap()
+}
+
+/// KasirJet di Pusat dipasang ulang (database baru): kasir ditolak, lalu disambungkan ulang tanpa login.
+#[test]
+fn kasir_disambungkan_ulang_setelah_pusat_dipasang_ulang() {
+    let lama = data_pusat();
+    let mut server = nyalakan(&lama, 0);
+    let port = server.alamat.port();
+    let kasir = kasir_baru(port);
+    let (kode, _) = server.pusat.kode_baru().unwrap();
+    jalan(kasir.klien.sambung(Some(kode))).unwrap();
+    let token_lama = di_berkas(&kasir).token;
+    assert!(token_lama.is_some());
+    server.henti();
+    assert!(tunggu(|| std::net::TcpStream::connect(("127.0.0.1", port)).is_err(), 5));
+
+    let baru = data_pusat();
+    let server = nyalakan(&baru, port);
+    let login = || kasir.perintah("login", json!({ "iduser": "kasir1", "password": "rahasia" }));
+    assert!(login().is_err());
+    assert_eq!(kasir.klien.status(), Status::Ditolak);
+
+    // Percobaan yang dibatalkan mengembalikan keadaan semula, dan pusat.json tidak pernah kehilangan sambungan lama.
+    kasir.klien.sambung_ulang("PUSAT-UJI", Some(ip("127.0.0.1"))).unwrap();
+    assert_eq!(jalan(kasir.klien.minta_izin(true)).unwrap()["status"], "menunggu");
+    assert_eq!(kasir.klien.status_json()["sudahDisambung"], true, "layar pilihan awal tidak boleh muncul selama menunggu");
+    assert_eq!(di_berkas(&kasir).token, token_lama);
+    kasir.klien.batal_sambung_ulang();
+    assert_eq!(kasir.klien.status(), Status::Ditolak);
+    assert_eq!(kasir.pengaturan.lock().unwrap().kasir.as_ref().unwrap().token, token_lama);
+
+    // Salah pilih Pusat dulu, lalu yang benar: yang diingat tetap sambungan awal.
+    kasir.klien.sambung_ulang("SALAH", Some(ip("127.0.0.1"))).unwrap();
+    assert_eq!(jalan(kasir.klien.minta_izin(true)).unwrap()["status"], "tidak-terjangkau");
+    kasir.klien.sambung_ulang("PUSAT-UJI", Some(ip("127.0.0.1"))).unwrap();
+    assert_eq!(jalan(kasir.klien.minta_izin(true)).unwrap()["status"], "menunggu");
+    for p in server.pusat.permintaan.daftar(Instant::now()) {
+        let _ = server.pusat.permintaan.jawab(p["id"].as_u64().unwrap(), true, Instant::now());
+    }
+    assert_eq!(jalan(kasir.klien.minta_izin(false)).unwrap()["status"], "tersambung");
+    login().unwrap();
+    let token_baru = di_berkas(&kasir).token;
+    assert!(token_baru.is_some() && token_baru != token_lama);
+
+    // Batal yang datang terlambat tidak merusak sambungan baru.
+    kasir.klien.batal_sambung_ulang();
+    assert_eq!(kasir.klien.status(), Status::Tersambung);
+    assert_eq!(di_berkas(&kasir).token, token_baru);
+}
+
+/// Pusat memang hanya sedang mati: mencoba menyambungkan ulang tidak membuat kasir perlu izin lagi.
+#[test]
+fn sambung_ulang_yang_gagal_tidak_menghilangkan_sambungan_yang_masih_sah() {
+    let data = data_pusat();
+    let mut server = nyalakan(&data, 0);
+    let port = server.alamat.port();
+    let kasir = kasir_baru(port);
+    let (kode, _) = server.pusat.kode_baru().unwrap();
+    jalan(kasir.klien.sambung(Some(kode))).unwrap();
+    server.henti();
+    assert!(tunggu(|| kasir.klien.status() == Status::Terputus, 5));
+    kasir.klien.sambung_ulang("127.0.0.1", None).unwrap();
+    assert_eq!(jalan(kasir.klien.minta_izin(true)).unwrap()["status"], "tidak-terjangkau");
+    kasir.klien.batal_sambung_ulang();
+    let _server = nyalakan(&data, port);
+    assert!(tunggu(|| kasir.klien.status() == Status::Tersambung, 5));
+    kasir.perintah("login", json!({ "iduser": "kasir1", "password": "rahasia" })).unwrap();
+}
+
+/// Atur ulang dari layar Login: hanya saat Pusat tidak bisa dipakai masuk, dan data toko di komputer ini tidak disentuh.
+#[test]
+fn atur_ulang_kasir_hanya_saat_tidak_bisa_masuk() {
+    use crate::jaringan::{kendali::Kendali, klien::Klien, mode::Mode};
+    let data = data_pusat();
+    let mut server = nyalakan(&data, 0);
+    let port = server.alamat.port();
+    let folder = std::env::temp_dir().join(format!("kasirjet-atur-ulang-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let berkas = folder.join("pusat.json");
+    std::fs::write(folder.join("tokopro.db"), "data lama").unwrap();
+
+    let kendali = Kendali::baru(berkas.clone());
+    let (b, p) = kendali.bersama();
+    let klien = std::sync::Arc::new(Klien::baru(b, p, "KASIR-UJI".into(), std::sync::Arc::new(|_| {}), Default::default()));
+    assert!(jalan(crate::kasir_atur_ulang_di(&kendali, &klien)).is_err(), "bukan komputer kasir");
+    klien.atur_pusat("127.0.0.1", Some(port)).unwrap();
+    let (kode, _) = server.pusat.kode_baru().unwrap();
+    jalan(klien.sambung(Some(kode))).unwrap();
+
+    let err = jalan(crate::kasir_atur_ulang_di(&kendali, &klien)).unwrap_err();
+    assert!(err.contains("sudah tersambung") && berkas.exists() && kendali.mode() == Mode::Kasir, "{err}");
+
+    server.henti();
+    assert!(tunggu(|| std::net::TcpStream::connect(("127.0.0.1", port)).is_err(), 5));
+    jalan(crate::kasir_atur_ulang_di(&kendali, &klien)).unwrap();
+    assert!(!kendali.ada_berkas() && kendali.mode() == Mode::Tunggal);
+    assert!(folder.join("pusat-lama.json").exists());
+    assert_eq!(std::fs::read_to_string(folder.join("tokopro.db")).unwrap(), "data lama");
+    // Pemeriksaan yang tertinggal tidak menulis pusat.json lagi, jadi pilihan awal tetap muncul saat dibuka ulang.
+    jalan(klien.periksa());
+    assert!(!berkas.exists());
+    let _ = std::fs::remove_dir_all(&folder);
+}

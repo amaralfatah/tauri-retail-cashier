@@ -588,6 +588,29 @@ Ini bukan mDNS yang ditolak di 5.1: tidak bergantung pada layanan mDNS Windows, 
 **Belum diuji di Windows:** sahutan UDP pada kabel langsung dengan profil Public, dan apakah membuka jalur UDP memunculkan pertanyaan firewall di komputer kasir. Bila pertanyaan itu muncul dan dijawab
 Batal, pencarian lewat TCP dan isian nama tetap berfungsi. Tes otomatisnya ada di `tests_pilih_pusat.rs`.
 
+### 5.7 Komputer kasir yang tidak bisa login
+
+Permintaan pemilik proyek (25-12-2026): KasirJet di Pusat di-uninstall lalu dipasang ulang, sehingga token semua komputer kasir tidak dikenal lagi. Kasir tertahan di layar Login, karena
+tombol menyambung ulang hanya ada di layar Komputer Pusat (sesudah login). Memasang ulang KasirJet di kasir tidak menolong, karena `pusat.json` tetap ada. Satu-satunya jalan waktu itu
+adalah mengganti nama folder data di `%APPDATA%`.
+
+Sekarang layar Login komputer kasir (`src/components/SambungUlang.tsx`) menampilkan sebabnya dan jalan keluarnya:
+
+| Status | Yang tampil |
+|---|---|
+| `ditolak`, `terputus` | Sebab, dan tombol "Sambungkan ulang ke Pusat" |
+| `versi-beda` | Pesan versi, tombol "Perbarui KasirJet" (bila Pusat lebih baru), dan "Sambungkan ulang ke Pusat" |
+| `perawatan` | Pesan saja |
+
+- **Sambungkan ulang** (`kasir_sambung_ulang`, lalu `kasir_minta_izin` atau `kasir_sambung`) tidak butuh login di kasir, karena Manager di Pusat yang mengizinkan (5.6). Token, nama, dan alamat lama tidak dipakai,
+  jadi Pusat yang berganti nama di alamat yang sama tetap diterima. Sambungan lama disimpan di memori (`Klien::sebelum`), dan `pusat.json` baru ditulis setelah berhasil. Percobaan yang gagal,
+  dibatalkan (`kasir_batal_sambung_ulang`), atau terputus karena aplikasi ditutup tidak menghilangkan sambungan lama.
+- **Atur ulang komputer ini** (`kasir_atur_ulang`) mengganti nama `pusat.json` menjadi `pusat-lama.json`, lalu aplikasi dibuka ulang. Layar pilihan awal muncul, atau mode Tunggal bila `tokopro.db` di komputer itu
+  sudah berisi data. Database tidak disentuh. Ditolak bila Pusat ternyata bisa dipakai login; di keadaan itu Manager mengubahnya di layar Komputer Pusat.
+- **Ganti Pengguna** di kasir yang berstatus `ditolak` tetap kembali ke layar Login walau Pusat menolak perintah `logout`.
+
+Tesnya di `tests_pilih_pusat.rs`. Lihat tampilannya di browser dev: `?simulasiPusat=ditolak&tanpaLogin=1` (juga `terputus` dan `versi-beda`).
+
 ## 6. Fitur yang perlu perlakuan khusus
 
 ### 6.1 Backup, restore, dan auto-backup saat keluar
