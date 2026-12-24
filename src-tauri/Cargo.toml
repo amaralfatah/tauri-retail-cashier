@@ -32,7 +32,7 @@ perintah-macro = { path = "perintah-macro" }
 sha2 = "0.11"
 getrandom = "0.3"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
-tokio = { version = "1", features = ["net", "sync", "time"] }
+tokio = { version = "1", features = ["macros", "net", "sync", "time"] }
 if-addrs = "0.15"
 # reqwest datang lewat plugin updater, dibangun dengan rustls tanpa penyedia kripto, dan `Client::new()` gagal
 # (panik) tanpa penyedia, juga untuk http biasa. `jaringan::klien::klien_http` memasang penyedia ring (sudah ada di Cargo.lock) sekali.

@@ -4,6 +4,7 @@
 //! |---|---|---|
 //! | `GET /halo` | tidak | nama toko, nama komputer Pusat, versi, `user_version`, jam, status |
 //! | `POST /sambung` | tidak (kode sambung, atau masa terima otomatis) | tukar kode dengan token perangkat dan token sesi |
+//! | `POST /minta` | tidak (izin Manager di Pusat) | minta izin tanpa kode, lalu tanya berulang sampai dijawab |
 //! | `POST /sesi` | ya | token sesi baru untuk perangkat ini (bila sesi lama sudah dihapus) |
 //! | `POST /jalankan` | ya | jalankan satu perintah data dengan sesi si pengirim |
 //!
@@ -14,6 +15,8 @@
 use super::batas::{Pembatas, LAMA_KUNCI, MAKS_SALAH};
 use super::golongan::{golongan, perintah_simpan, Golongan};
 use super::perangkat;
+use super::permintaan::{DaftarPermintaan, Jawaban};
+use super::temu;
 use crate::db::{e, Db, Res};
 use crate::dispatch;
 use crate::konteks::Konteks;
@@ -131,6 +134,8 @@ pub struct Pusat {
     antarmuka: Antarmuka,
     kode: Mutex<Option<KodeSambung>>,
     terima_otomatis: Mutex<Option<MasaTerima>>,
+    /// Komputer kasir yang menunggu Manager menekan Izinkan (rancangan 5.6).
+    pub permintaan: DaftarPermintaan,
     pembatas_kode: Pembatas<IpAddr>,
     /// Percobaan kata sandi dihitung per perangkat dan per alamat pengirim, supaya perangkat baru dari alamat yang sama
     /// tidak memulai hitungan dari nol.
@@ -162,6 +167,7 @@ impl Pusat {
             antarmuka,
             kode: Mutex::new(None),
             terima_otomatis: Mutex::new(None),
+            permintaan: DaftarPermintaan::default(),
             pembatas_kode: Pembatas::baru(MAKS_SALAH, LAMA_KUNCI),
             pembatas_login: Pembatas::baru(MAKS_SALAH, LAMA_KUNCI),
             pembatas_login_ip: Pembatas::baru(MAKS_SALAH, LAMA_KUNCI),
@@ -313,13 +319,13 @@ impl Pusat {
 pub struct ServerJalan {
     pub pusat: Arc<Pusat>,
     pub alamat: SocketAddr,
-    henti: Option<tokio::sync::oneshot::Sender<()>>,
+    henti: Option<tokio::sync::watch::Sender<bool>>,
 }
 
 impl ServerJalan {
     pub fn henti(&mut self) {
         if let Some(h) = self.henti.take() {
-            let _ = h.send(());
+            let _ = h.send(true);
         }
     }
 }
@@ -343,15 +349,28 @@ pub fn mulai(data: Arc<dyn Data>, ip: IpAddr, port: u16, nama_komputer: String, 
     })?;
     soket.set_nonblocking(true).map_err(e)?;
     let alamat = soket.local_addr().map_err(e)?;
+    // Penyahut panggilan kasir (UDP) memakai nomor port yang sama. Gagal membukanya tidak menghalangi kasir tersambung.
+    let soket_udp = std::net::UdpSocket::bind((ip, alamat.port())).and_then(|s| s.set_nonblocking(true).map(|()| s)).ok();
+    let antarmuka_udp = antarmuka.clone();
     let pusat = Arc::new(Pusat::baru(data, nama_komputer, antarmuka));
     pusat.bersihkan_permintaan_lama();
-    let (henti, tunggu) = tokio::sync::oneshot::channel::<()>();
+    let (henti, mut tunggu) = tokio::sync::watch::channel(false);
+    let mut tunggu_udp = tunggu.clone();
+    if let Some(s) = soket_udp {
+        tauri::async_runtime::spawn(async move {
+            let Ok(s) = tokio::net::UdpSocket::from_std(s) else { return };
+            tokio::select! {
+                _ = tunggu_udp.changed() => {}
+                _ = temu::sahuti(s, antarmuka_udp) => {}
+            }
+        });
+    }
     let rute = rute(pusat.clone());
     tauri::async_runtime::spawn(async move {
         let Ok(listener) = tokio::net::TcpListener::from_std(soket) else { return };
         let _ = axum::serve(listener, rute.into_make_service_with_connect_info::<SocketAddr>())
             .with_graceful_shutdown(async move {
-                let _ = tunggu.await;
+                let _ = tunggu.changed().await;
             })
             .await;
     });
@@ -362,6 +381,7 @@ fn rute(pusat: Arc<Pusat>) -> Router {
     Router::new()
         .route("/api/v1/halo", get(halo))
         .route("/api/v1/sambung", post(sambung))
+        .route("/api/v1/minta", post(minta))
         .route("/api/v1/sesi", post(sesi_baru))
         .route("/api/v1/jalankan", post(jalankan))
         .with_state(pusat)
@@ -533,6 +553,66 @@ async fn sambung(State(p): State<Arc<Pusat>>, ConnectInfo(dari): ConnectInfo<Soc
     match hasil {
         Ok(Ok(Some(v))) => ok(v),
         Ok(Ok(None)) => perlu_kode(),
+        Ok(Err(err)) => galat_dalam(err),
+        Err(r) => r,
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PermintaanIzin {
+    nama_komputer: String,
+    kunci: String,
+}
+
+/// Komputer kasir memilih Pusat ini dari daftar: tunggu Manager menekan Izinkan (rancangan 5.6). Dipanggil berulang dengan `kunci`
+/// yang sama. Selama menunggu jawabannya `status: "menunggu"` dan `angka` untuk dicocokkan; sesudah diizinkan, token perangkat.
+async fn minta(State(p): State<Arc<Pusat>>, ConnectInfo(dari): ConnectInfo<SocketAddr>, headers: HeaderMap, badan: Body) -> Response {
+    let ip = ip_pengirim(dari, &headers);
+    if !satu_subnet(ip, &(p.antarmuka)()) {
+        return tolak(StatusCode::FORBIDDEN, "perlu-kode", "Komputer ini ada di jaringan lain, jadi Pusat meminta kode sambung. Ketik kode yang tampil di layar komputer Pusat.");
+    }
+    if p.perawatan.load(Ordering::SeqCst) {
+        return tolak(StatusCode::SERVICE_UNAVAILABLE, "perawatan", "Pusat sedang memulihkan data. Tunggu sebentar.");
+    }
+    let bytes = match baca_badan(&headers, badan, BATAS_BADAN_KECIL).await {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    let req: PermintaanIzin = match urai(&bytes) {
+        Ok(r) => r,
+        Err(r) => return r,
+    };
+    let nama = req.nama_komputer.trim().to_string();
+    if nama.is_empty() || nama.chars().count() > 64 {
+        return tolak(StatusCode::BAD_REQUEST, "nama", "Nama komputer kosong atau terlalu panjang.");
+    }
+    if !(32..=128).contains(&req.kunci.len()) {
+        return tolak(StatusCode::BAD_REQUEST, "badan-salah", "Permintaan ini tidak bisa dibaca. Coba lagi.");
+    }
+    let id = match p.permintaan.tanya(&nama, ip, &req.kunci, Instant::now()) {
+        Jawaban::Menunggu { angka } => return ok(json!({ "status": "menunggu", "angka": angka })),
+        Jawaban::Ditolak => return tolak(StatusCode::FORBIDDEN, "ditolak", "Permintaan komputer ini ditolak di Pusat. Kalau itu tidak sengaja, tunggu 1 menit, lalu coba lagi."),
+        Jawaban::Penuh => return tolak(StatusCode::TOO_MANY_REQUESTS, "penuh", "Terlalu banyak komputer yang sedang menunggu izin di Pusat. Jawab dulu permintaan lain di sana, lalu coba lagi."),
+        Jawaban::Diizinkan { id } => id,
+    };
+    let pusat = p.clone();
+    let hasil = di_thread(move || {
+        pusat.permintaan.terima(id, |lama| {
+            let conn = pusat.data.db().lock()?;
+            let (perangkat, token) = perangkat::tambah(&conn, &nama, false)?;
+            let sesi = pusat.data.sesi().buat(&conn, &perangkat.to_string())?;
+            // Jawaban sebelumnya tidak sampai: perangkat yang tokennya hilang dicabut.
+            if let Some(lama) = lama {
+                perangkat::putuskan(&conn, pusat.data.sesi(), lama)?;
+            }
+            Ok((perangkat, json!({ "status": "diizinkan", "token": token, "sesi": sesi, "idPerangkat": perangkat })))
+        })
+    })
+    .await;
+    match hasil {
+        Ok(Ok(Some(v))) => ok(v),
+        Ok(Ok(None)) => tolak(StatusCode::CONFLICT, "kedaluwarsa", "Permintaan ini sudah tidak berlaku. Coba sambungkan lagi."),
         Ok(Err(err)) => galat_dalam(err),
         Err(r) => r,
     }

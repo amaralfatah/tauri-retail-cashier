@@ -388,6 +388,7 @@ Keputusan:
 - Layar Sambungkan ke Pusat hanya punya **satu isian "Nama komputer Pusat"** yang menerima nama komputer atau alamat IP,
   persis seperti `tNamaKomputer`. Tidak ada tautan atau isian IP terpisah. Port tidak ditanyakan (bawaan 47210, lihat 5.2).
 - Pengguna **tidak pernah ditanya jenis jaringannya** (kabel langsung, router, atau Wi-Fi). Aplikasi tidak perlu tahu.
+- **Diganti sebagian oleh 5.6 (24-12-2026):** komputer kasir sekarang memilih Pusat dari daftar. Isian nama tetap ada sebagai cadangan.
 - **Pencarian otomatis (mDNS) dihapus** dari rancangan. Aplikasi lama tidak punya fitur ini, pengguna lama tidak membutuhkannya,
   dan mDNS di jaringan tanpa router dengan profil Public sering tidak menjawab, sehingga hanya menambah satu jalur yang gagal
   tanpa menggantikan isian manual.
@@ -552,6 +553,40 @@ Tanpa pengamanan sama sekali: siapa pun di Wi-Fi toko (termasuk Wi-Fi tamu yang 
 - Perintah Tauri: `kasir_atur(pusat, port?)` (Manager yang masuk, atau komputer yang sudah Kasir), `kasir_sambung(kode?)`, `kasir_nama_lama()`, dan `pusat_status` kini memuat `kasir`.
   `pusat_atur_mode` menerima `kasir`, tetapi tidak mengisi nama Pusat. Pembungkusnya di `src/api/pusat.ts`; tampilannya Tahap 7.
 - `TOKOPRO_DATA_DIR` (hanya build debug) sekarang dibaca: folder data aplikasi, tempat `pusat.json`, `foto/`, dan `tokopro.db` bila `TOKOPRO_DB` kosong.
+
+### 5.6 Memilih Pusat dari daftar dan izin Manager
+
+Permintaan klien: menyambungkan komputer kasir harus semudah "menunjuk folder" di Toko Pro lama. Sejak 24-12-2026, kasir memilih Pusat dari daftar dan
+Manager menekan Izinkan di Pusat. Tidak ada yang perlu diketik. Isian nama atau alamat, kode sambung, dan masa terima otomatis (8.5) tetap berlaku.
+
+**Kenapa bukan folder bersama.** `_data` lama dibuka lewat server Firebird (`NamaKomputer:LokasiData`), bukan lewat berbagi file. SQLite di folder
+jaringan bisa rusak bila beberapa komputer menulis bersamaan.
+
+**Mencari Pusat** (`jaringan/temu.rs`, perintah `kasir_cari_pusat`):
+
+1. Setiap alamat di jaringan lokal (10.x, 172.16-31.x, 192.168.x) disentuh lewat TCP di port Pusat, lalu `GET /halo`. Jaringan sampai /22 diperiksa semua;
+   yang lebih besar hanya /24 di sekitar alamat komputer ini. Jalurnya sama dengan jalur menyambung, jadi aturan firewall yang sudah ada cukup.
+2. Bila tidak ada yang ketemu atau jaringannya tidak terperiksa seluruhnya (`169.254.0.0/16` pada kabel langsung), kasir memanggil lewat UDP broadcast ke port yang sama.
+   Pusat menyahut dengan teks tetap tanpa data toko, hanya ke subnet yang sama.
+
+Ini bukan mDNS yang ditolak di 5.1: tidak bergantung pada layanan mDNS Windows, dan langkah 1 tidak butuh izin baru.
+
+**Firewall.** Aturan "KasirJet Pusat" sekarang dua (TCP dan UDP) dengan nama yang sama, jadi penghapusannya tidak berubah. Pusat yang izinnya dibuat sebelum ini berstatus
+`tanpa-pencarian`: kasir tetap tersambung, dan layar Komputer Pusat menawarkan tombol "Perbarui izin".
+
+**Meminta izin** (`jaringan/permintaan.rs`, `POST /minta`, perintah `kasir_minta_izin` dan `pusat_jawab_permintaan`):
+
+- Kasir membuat `kunci` acak dan bertanya tiap 2 detik. Pusat menampilkan nama komputer, alamat, dan 4 angka yang diturunkan dari `kunci`; angka yang sama tampil di kasir.
+- Izin terikat pada `kunci`, bukan pada nama atau alamat. Permintaan lain dengan nama yang sama mulai dari menunggu lagi.
+- Token perangkat baru dibuat setelah diizinkan. Bila jawabannya hilang di jalan, perangkat sebelumnya dicabut saat kasir bertanya lagi.
+- Hanya Manager yang bisa menjawab. Hanya subnet yang sama yang bisa meminta. Satu permintaan per alamat, paling banyak 10 menunggu. Permintaan hilang setelah 15 detik tanpa pertanyaan,
+  dan alamat yang ditolak menunggu 1 menit. Semuanya hanya di memori.
+
+**Alamat Pusat berubah.** Klien mengingat alamat dari daftar (`ipTerakhir`). Bila Pusat tidak ditemukan pada percobaan ke-3, lalu sekitar tiap 2 menit, `Klien::cari_ulang` mencari komputer dengan
+`namaPusat` yang sama. Risikonya sama dengan pencarian nama Windows: komputer yang mengaku bernama sama bisa menerima token perangkat, karena lalu lintasnya belum terenkripsi (5.4).
+
+**Belum diuji di Windows:** sahutan UDP pada kabel langsung dengan profil Public, dan apakah membuka jalur UDP memunculkan pertanyaan firewall di komputer kasir. Bila pertanyaan itu muncul dan dijawab
+Batal, pencarian lewat TCP dan isian nama tetap berfungsi. Tes otomatisnya ada di `tests_pilih_pusat.rs`.
 
 ## 6. Fitur yang perlu perlakuan khusus
 

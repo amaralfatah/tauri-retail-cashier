@@ -38,14 +38,29 @@ export interface StatusKomputer {
   terimaOtomatisDiterima: number | null;
   terimaOtomatisMaks: number | null;
   alamatIp: string[];
-  /** Izin firewall Windows untuk port Pusat: "ada", "belum", "berbeda" (lokasi program atau port berubah), atau "tidak-perlu" (bukan Pusat, atau bukan Windows). */
-  izinFirewall: "ada" | "belum" | "berbeda" | "tidak-perlu";
+  /** Komputer kasir yang menunggu Manager menekan Izinkan (hanya di Pusat). */
+  permintaan?: PermintaanSambung[];
+  /** Izin firewall Windows untuk port Pusat: "ada", "belum", "berbeda" (lokasi program atau port berubah), "tanpa-pencarian" (kasir bisa tersambung, tetapi Pusat tidak ditemukan lewat kabel langsung), atau "tidak-perlu" (bukan Pusat, atau bukan Windows). */
+  izinFirewall: "ada" | "tanpa-pencarian" | "belum" | "berbeda" | "tidak-perlu";
   kasir: SambunganKasir;
   /** Instalasi baru yang belum memilih peran: tampilkan layar pilihan awal. */
   perluPilihan: boolean;
   /** Jumlah komputer kasir yang tersambung (hanya di Pusat). */
   kasirTersambung?: number;
   cadangan?: string | null;
+}
+
+/** Komputer Pusat yang ditemukan di jaringan toko. */
+export interface PusatDitemukan { namaToko: string; namaKomputer: string; alamat: string }
+
+/** Komputer kasir yang meminta tersambung. `angka` tampil sama di layar komputer kasir itu. */
+export interface PermintaanSambung { id: number; namaKomputer: string; alamat: string; angka: string }
+
+/** Jawaban satu langkah `kasir_minta_izin`. `angka` ada saat menunggu, `pesan` saat belum berhasil. */
+export interface HasilMintaIzin {
+  status: "tersambung" | "menunggu" | "perawatan" | "tidak-terjangkau" | "ditolak" | "perlu-kode";
+  angka?: string;
+  pesan?: string;
 }
 
 export interface PerangkatKasir {
@@ -60,12 +75,14 @@ export interface PerangkatKasir {
 export const pusat = {
   status: () => perintahTauri<StatusKomputer>("pusat_status"),
   /** Pilihan peran saat pertama dibuka (sebelum ada yang masuk). Hanya diterima sekali. */
-  awalPilih: (mode: ModePusat, namaPusat?: string) => perintahTauri<StatusKomputer>("awal_pilih", { mode, pusat: namaPusat ?? null }),
+  awalPilih: (mode: ModePusat, namaPusat?: string, alamat?: string) => perintahTauri<StatusKomputer>("awal_pilih", { mode, pusat: namaPusat ?? null, alamat: alamat ?? null }),
   /** Ganti peran komputer ini. Hanya Manager yang masuk. Untuk Kasir pakai `kasir.atur`. */
   aturMode: (mode: ModePusat) => perintahTauri<StatusKomputer>("pusat_atur_mode", { mode, port: null }),
   /** Minta izin firewall Windows untuk port Pusat. Windows menampilkan dialog izin administrator. */
   beriIzin: () => perintahTauri<StatusKomputer>("pusat_beri_izin"),
   kodeBaru: () => perintahTauri<{ kode: string; berlakuDetik: number }>("pusat_kode_baru"),
+  /** Izinkan atau tolak komputer kasir yang meminta tersambung. Hanya Manager. */
+  jawabPermintaan: (id: number, izinkan: boolean) => perintahTauri<void>("pusat_jawab_permintaan", { id, izinkan }),
   perangkat: () => perintahTauri<PerangkatKasir[]>("pusat_perangkat"),
   putuskan: (id: number) => perintahTauri<void>("pusat_putuskan", { id }),
   /** Tutup masa terima komputer kasir tanpa kode ("Selesai menyambungkan"). */
@@ -73,8 +90,12 @@ export const pusat = {
 };
 
 export const kasir = {
-  /** Jadikan komputer ini komputer kasir yang menyambung ke `pusat` (nama komputer atau IP). */
-  atur: (pusat: string, port?: number) => perintahTauri<SambunganKasir>("kasir_atur", { pusat, port: port ?? null }),
+  /** Jadikan komputer ini komputer kasir yang menyambung ke `pusat` (nama komputer atau IP). `alamat` diisi bila dipilih dari daftar. */
+  atur: (pusat: string, alamat?: string) => perintahTauri<SambunganKasir>("kasir_atur", { pusat, port: null, alamat: alamat ?? null }),
+  /** Komputer Pusat yang ada di jaringan toko. Biasanya selesai dalam beberapa detik. */
+  cariPusat: () => perintahTauri<PusatDitemukan[]>("kasir_cari_pusat"),
+  /** Minta izin ke Pusat yang dituju. Dipanggil berulang (`mulai` = false) selama jawabannya `menunggu`. */
+  mintaIzin: (mulai: boolean) => perintahTauri<HasilMintaIzin>("kasir_minta_izin", { mulai }),
   /** Sambungkan dengan kode dari komputer Pusat. Kode kosong hanya diterima saat Pusat membuka masa terima komputer baru. */
   sambung: (kode?: string) => perintahTauri<SambunganKasir>("kasir_sambung", { kode: kode ?? null }),
   /** Nama komputer Pusat dari Toko Pro lama di komputer ini (untuk isian awal), atau null. */

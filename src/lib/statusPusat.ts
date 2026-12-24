@@ -40,6 +40,14 @@ export async function kasirTersambungSekarang(): Promise<number> {
   return s?.mode === "pusat" ? (s.kasirTersambung ?? 0) : 0;
 }
 
+let ditahan = 0;
+/** Hentikan pembacaan berkala sampai fungsi hasilnya dipanggil: selama menunggu izin Pusat, layar tidak boleh berganti sendiri. */
+export function tahanPantau(): () => void {
+  ditahan += 1;
+  let lepas = false;
+  return () => { if (!lepas) { lepas = true; ditahan -= 1; } };
+}
+
 /**
  * Mulai memantau: status saat dibuka, event `status-pusat` dari komputer kasir, dan jumlah komputer kasir (di Pusat)
  * yang dibaca berkala. Jam Pusat dicek tiap kali status berubah dan tiap menit.
@@ -54,7 +62,7 @@ export function mulaiPantauPusat(): () => void {
     void muatJamPusat();
   }).then((f) => { if (batal) f(); else lepas = f; }).catch(() => undefined);
   const t = window.setInterval(() => {
-    if (keadaan.komputer?.mode === "pusat") void muatStatusPusat();
+    if (!ditahan && keadaan.komputer?.mode === "pusat") void muatStatusPusat();
   }, 5000);
   const tj = window.setInterval(() => { void muatJamPusat(); }, 60000);
   return () => { batal = true; lepas?.(); window.clearInterval(t); window.clearInterval(tj); };

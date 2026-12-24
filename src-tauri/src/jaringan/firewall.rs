@@ -1,6 +1,7 @@
 //! Aturan firewall Windows untuk port Pusat (rancangan 5.3).
 //!
-//! Aturannya satu, bernama `KasirJet Pusat`: masuk, TCP, hanya port Pusat, hanya untuk program ini, hanya dari subnet yang sama
+//! Ada dua aturan dengan nama yang sama, `KasirJet Pusat`: TCP untuk menyambung, dan UDP supaya komputer kasir bisa menemukan Pusat
+//! (rancangan 5.6). Keduanya masuk, hanya port Pusat, hanya untuk program ini, hanya dari subnet yang sama
 //! (`remoteip=localsubnet`, sudah mencakup 169.254.0.0/16), untuk profil Private, Public, dan Domain.
 //! Membuatnya butuh hak administrator, jadi `netsh` dijalankan lewat PowerShell dengan `-Verb RunAs` (dialog UAC).
 //! Memeriksanya tidak butuh hak administrator. Di macOS dan Linux semua fungsi di sini tidak melakukan apa-apa.
@@ -16,6 +17,8 @@ pub enum Izin {
     TidakPerlu,
     /// Aturan ada dan cocok dengan port serta lokasi program sekarang.
     Ada,
+    /// Kasir bisa tersambung, tetapi aturan pencariannya (UDP) belum ada: izin dibuat sebelum ada daftar Pusat.
+    TanpaPencarian,
     /// Belum ada aturan.
     Belum,
     /// Aturan ada, tetapi port atau lokasi programnya berbeda (mis. KasirJet dipindah atau port diubah).
@@ -27,6 +30,7 @@ impl Izin {
         match self {
             Izin::TidakPerlu => "tidak-perlu",
             Izin::Ada => "ada",
+            Izin::TanpaPencarian => "tanpa-pencarian",
             Izin::Belum => "belum",
             Izin::Berbeda => "berbeda",
         }
@@ -37,7 +41,8 @@ impl Izin {
 
 /// `netsh advfirewall firewall add rule ...`, satu token per elemen. Nilai yang berisi spasi sudah diberi tanda kutip,
 /// seperti yang ditulis di dokumentasi `netsh`.
-pub fn argumen_tambah(port: u16, program: &str) -> Vec<String> {
+/// `protokol`: `TCP` atau `UDP`.
+pub fn argumen_tambah(protokol: &str, port: u16, program: &str) -> Vec<String> {
     [
         "advfirewall".to_string(),
         "firewall".into(),
@@ -46,7 +51,7 @@ pub fn argumen_tambah(port: u16, program: &str) -> Vec<String> {
         format!("name=\"{NAMA_ATURAN}\""),
         "dir=in".into(),
         "action=allow".into(),
-        "protocol=TCP".into(),
+        format!("protocol={protokol}"),
         format!("localport={port}"),
         "profile=private,public,domain".into(),
         "remoteip=localsubnet".into(),
@@ -71,13 +76,15 @@ pub fn baris_perintah(argumen: &[String]) -> String {
 }
 
 /// Skrip PowerShell yang dijalankan dengan hak administrator: hapus aturan lama (bila ada), lalu buat yang baru.
+/// Aturan TCP dibuat terakhir, karena kode keluarnya yang menentukan apakah kasir bisa tersambung.
 /// `--%` membuat PowerShell meneruskan sisa barisnya apa adanya, jadi tanda kutip dan spasi di alamat program tidak berubah.
 /// Kode keluar skrip adalah kode keluar `netsh` yang terakhir.
 pub fn skrip_beri_izin(port: u16, program: &str) -> String {
     format!(
-        "netsh --% {}\nnetsh --% {}\nexit $LASTEXITCODE\n",
+        "netsh --% {}\nnetsh --% {}\nnetsh --% {}\nexit $LASTEXITCODE\n",
         baris_perintah(&argumen_hapus()),
-        baris_perintah(&argumen_tambah(port, program)),
+        baris_perintah(&argumen_tambah("UDP", port, program)),
+        baris_perintah(&argumen_tambah("TCP", port, program)),
     )
 }
 
@@ -118,6 +125,18 @@ pub fn aturan_cocok(keluaran: &str, port: u16, program: &str) -> bool {
     punya_port && kecil.contains(&kunci.to_lowercase())
 }
 
+/// Izin menurut hasil `show rule` (satu keluaran memuat semua aturan dengan nama itu). Nama protokol tidak diterjemahkan Windows.
+pub fn izin_dari_keluaran(keluaran: &str, port: u16, program: &str) -> Izin {
+    let ada = |protokol: &str| keluaran.split_whitespace().any(|t| t.eq_ignore_ascii_case(protokol));
+    if !aturan_cocok(keluaran, port, program) || !ada("TCP") {
+        Izin::Berbeda
+    } else if !ada("UDP") {
+        Izin::TanpaPencarian
+    } else {
+        Izin::Ada
+    }
+}
+
 /// Alamat program tanpa awalan `\\?\` yang kadang ikut dari `current_exe`.
 fn alamat_program() -> Res<String> {
     let p = std::env::current_exe().map_err(|e| format!("Lokasi KasirJet tidak terbaca ({e})."))?;
@@ -148,7 +167,7 @@ mod sistem {
         let o = Command::new("netsh").raw_arg(baris_perintah(&argumen_cek())).creation_flags(TANPA_JENDELA).output();
         match o {
             Ok(o) if o.status.success() => {
-                if aturan_cocok(&String::from_utf8_lossy(&o.stdout), port, &program) { Izin::Ada } else { Izin::Berbeda }
+                izin_dari_keluaran(&String::from_utf8_lossy(&o.stdout), port, &program)
             }
             _ => Izin::Belum,
         }
@@ -180,7 +199,7 @@ mod sistem {
             return Err("Izin dari Windows belum diberikan. Tekan Beri izin, lalu pilih Ya saat Windows bertanya. Kalau Windows meminta kata sandi administrator, minta bantuan orang yang memasang komputer ini.".into());
         }
         match periksa_langsung(port) {
-            Izin::Ada => Ok(()),
+            Izin::Ada | Izin::TanpaPencarian => Ok(()),
             _ => Err("Windows sudah menjawab, tetapi izinnya belum tercatat. Coba tekan Beri izin sekali lagi.".into()),
         }
     }

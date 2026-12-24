@@ -64,6 +64,8 @@ mod tests_jaringan;
 #[cfg(test)]
 mod tests_klien;
 #[cfg(test)]
+mod tests_pilih_pusat;
+#[cfg(test)]
 mod tests_data;
 #[cfg(test)]
 mod tests_tahap6;
@@ -311,7 +313,7 @@ pub(crate) fn perlu_pilihan(kendali: &jaringan::kendali::Kendali, klien: &jaring
 /// Pilihan peran saat KasirJet pertama kali dibuka, sebelum ada yang masuk (rancangan 7.1). Hanya diterima sekali,
 /// selama `perlu_pilihan`. Berikutnya peran diubah di Pengaturan, Alat Bantu, Komputer Pusat oleh Manager.
 #[tauri::command]
-fn awal_pilih(app: tauri::AppHandle, kendali: tauri::State<jaringan::kendali::Kendali>, klien: tauri::State<std::sync::Arc<jaringan::klien::Klien>>, db: tauri::State<db::Db>, mode: jaringan::mode::Mode, pusat: Option<String>) -> Result<serde_json::Value, String> {
+fn awal_pilih(app: tauri::AppHandle, kendali: tauri::State<jaringan::kendali::Kendali>, klien: tauri::State<std::sync::Arc<jaringan::klien::Klien>>, db: tauri::State<db::Db>, mode: jaringan::mode::Mode, pusat: Option<String>, alamat: Option<std::net::IpAddr>) -> Result<serde_json::Value, String> {
     if !perlu_pilihan(&kendali, &klien, &db) {
         return Err("Peran komputer ini sudah dipilih. Manager bisa mengubahnya di Pengaturan, Alat Bantu, Komputer Pusat.".into());
     }
@@ -320,7 +322,7 @@ fn awal_pilih(app: tauri::AppHandle, kendali: tauri::State<jaringan::kendali::Ke
     }
     kendali.atur_mode(std::sync::Arc::new(app), mode, None)?;
     if mode == jaringan::mode::Mode::Kasir {
-        klien.atur_pusat(pusat.as_deref().unwrap_or(""), None)?;
+        klien.atur_pusat_di(pusat.as_deref().unwrap_or(""), alamat, None)?;
     }
     klien.inner().selaraskan();
     let mut s = kendali.status();
@@ -352,13 +354,13 @@ fn pusat_atur_mode(app: tauri::AppHandle, kendali: tauri::State<jaringan::kendal
 /// Jadikan komputer ini komputer kasir yang menyambung ke `pusat` (nama komputer atau alamat IP).
 /// Manager yang masuk di komputer ini, atau komputer yang sudah berupa komputer kasir (menyambung ulang).
 #[tauri::command]
-fn kasir_atur(app: tauri::AppHandle, kendali: tauri::State<jaringan::kendali::Kendali>, klien: tauri::State<std::sync::Arc<jaringan::klien::Klien>>, pusat: String, port: Option<u16>) -> Result<serde_json::Value, String> {
+fn kasir_atur(app: tauri::AppHandle, kendali: tauri::State<jaringan::kendali::Kendali>, klien: tauri::State<std::sync::Arc<jaringan::klien::Klien>>, pusat: String, port: Option<u16>, alamat: Option<std::net::IpAddr>) -> Result<serde_json::Value, String> {
     if kendali.mode() != jaringan::mode::Mode::Kasir {
         manager_lokal(&app)?;
     }
     let cadangan = cadangan_sebelum_kasir(&app, &kendali)?;
     kendali.atur_mode(std::sync::Arc::new(app), jaringan::mode::Mode::Kasir, port)?;
-    klien.atur_pusat(&pusat, port)?;
+    klien.atur_pusat_di(&pusat, alamat, port)?;
     klien.inner().selaraskan();
     let mut s = klien.status_json();
     s["cadangan"] = serde_json::json!(cadangan);
@@ -374,6 +376,23 @@ async fn kasir_sambung(kendali: tauri::State<'_, jaringan::kendali::Kendali>, kl
     let klien = klien.inner().clone();
     klien.sambung(kode).await?;
     Ok(klien.status_json())
+}
+
+/// Komputer Pusat yang ditemukan di jaringan toko, untuk dipilih di layar Sambungkan ke Pusat (rancangan 5.6).
+#[tauri::command]
+async fn kasir_cari_pusat(kendali: tauri::State<'_, jaringan::kendali::Kendali>) -> Result<Vec<jaringan::temu::PusatDitemukan>, String> {
+    let port = kendali.port_efektif();
+    Ok(jaringan::temu::cari_pusat(port, jaringan::server::antarmuka_sistem()).await)
+}
+
+/// Satu langkah meminta izin ke Pusat yang dipilih (rancangan 5.6). Dipanggil berulang selama jawabannya `menunggu`.
+#[tauri::command]
+async fn kasir_minta_izin(kendali: tauri::State<'_, jaringan::kendali::Kendali>, klien: tauri::State<'_, std::sync::Arc<jaringan::klien::Klien>>, mulai: bool) -> Result<serde_json::Value, String> {
+    if kendali.mode() != jaringan::mode::Mode::Kasir {
+        return Err("Komputer ini belum diatur sebagai komputer kasir.".into());
+    }
+    let klien = klien.inner().clone();
+    klien.minta_izin(mulai).await
 }
 
 /// Nama komputer Pusat dari Toko Pro lama di komputer ini, untuk mengisi isian awal. Kosong bila tidak ada.
@@ -424,6 +443,13 @@ fn pusat_terima_otomatis(app: tauri::AppHandle, kendali: tauri::State<jaringan::
         p.tutup_terima_otomatis();
     }
     Ok(())
+}
+
+/// Izinkan atau tolak komputer kasir yang meminta tersambung (rancangan 5.6). Hanya Manager.
+#[tauri::command]
+fn pusat_jawab_permintaan(app: tauri::AppHandle, kendali: tauri::State<jaringan::kendali::Kendali>, id: u64, izinkan: bool) -> Result<(), String> {
+    manager_lokal(&app)?;
+    kendali.pusat()?.permintaan.jawab(id, izinkan, std::time::Instant::now())
 }
 
 /// Komputer kasir yang tersambung, dengan pengguna yang sedang masuk. Hanya Manager.
@@ -477,7 +503,7 @@ pub fn run() {
                     let _ = pancar.emit("status-pusat", status);
                 }),
                 Default::default(),
-            ));
+            ).dengan_pencari(std::sync::Arc::new(|port| Box::pin(jaringan::temu::cari_pusat(port, jaringan::server::antarmuka_sistem())))));
             klien.selaraskan();
             app.manage(klien);
             app.manage(kendali);
@@ -489,7 +515,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![jalankan, kasir_atur, kasir_sambung, kasir_nama_lama, kasir_tunggu_pusat, pindah_otomatis::lama_deteksi, pindah_otomatis::lama_terbuka, pindah_otomatis::lama_pusat_mulai, awal_pilih, pusat_status, jam_pusat, pusat_atur_mode, pusat_beri_izin, pusat_kode_baru, pusat_terima_otomatis, pusat_perangkat, pusat_putuskan, pembaruan_pusat::pembaruan_pusat_cek, pembaruan_pusat::pembaruan_pusat_pasang])
+        .invoke_handler(tauri::generate_handler![jalankan, kasir_atur, kasir_sambung, kasir_cari_pusat, kasir_minta_izin, kasir_nama_lama, kasir_tunggu_pusat, pindah_otomatis::lama_deteksi, pindah_otomatis::lama_terbuka, pindah_otomatis::lama_pusat_mulai, awal_pilih, pusat_status, jam_pusat, pusat_atur_mode, pusat_beri_izin, pusat_kode_baru, pusat_jawab_permintaan, pusat_terima_otomatis, pusat_perangkat, pusat_putuskan, pembaruan_pusat::pembaruan_pusat_cek, pembaruan_pusat::pembaruan_pusat_pasang])
         .run(tauri::generate_context!())
         .expect("gagal menjalankan aplikasi");
 }

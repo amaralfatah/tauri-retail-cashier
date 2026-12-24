@@ -150,6 +150,7 @@ impl Kendali {
             "terimaOtomatisSisaDetik": otomatis.map(|d| d.as_secs()),
             "terimaOtomatisDiterima": jumlah_otomatis.map(|j| j.0),
             "terimaOtomatisMaks": jumlah_otomatis.map(|j| j.1),
+            "permintaan": jalan.as_ref().map_or_else(Vec::new, |s| s.pusat.permintaan.daftar(std::time::Instant::now())),
             "alamatIp": antarmuka_sistem().into_iter().filter_map(|(ip, _)| match ip {
                 IpAddr::V4(v) if !v.is_loopback() => Some(v.to_string()),
                 _ => None,

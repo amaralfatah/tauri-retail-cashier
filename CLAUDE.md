@@ -224,11 +224,11 @@ Mode Tunggal (bawaan), Pusat, dan Kasir, diatur di `pusat.json`. Rancangan, kepu
 
 | File | Isi |
 |---|---|
-| `src-tauri/src/jaringan/` | `kendali.rs` (mode, server, status), `server.rs` (axum: `/halo`, `/sambung`, `/jalankan`), `klien.rs` (komputer Kasir), `golongan.rs`, `perangkat.rs`, `batas.rs`, `firewall.rs` |
-| `src-tauri/src/jaringan/firewall.rs` | Aturan firewall Windows "KasirJet Pusat" lewat `netsh` dengan UAC. Di luar Windows tidak melakukan apa-apa |
+| `src-tauri/src/jaringan/` | `kendali.rs` (mode, server, status), `server.rs` (axum: `/halo`, `/sambung`, `/minta`, `/jalankan`), `klien.rs` (komputer Kasir), `temu.rs` (mencari Pusat di jaringan), `permintaan.rs` (izin Manager; rancangan 5.6), `golongan.rs`, `perangkat.rs`, `batas.rs`, `firewall.rs` |
+| `src-tauri/src/jaringan/firewall.rs` | Dua aturan firewall Windows (TCP dan UDP) bernama "KasirJet Pusat" lewat `netsh` dengan UAC. Di luar Windows tidak melakukan apa-apa |
 | `src-tauri/windows/hooks.nsh` | Hook NSIS (`NSIS_HOOK_POSTUNINSTALL`) yang menghapus aturan firewall saat uninstall |
 | `src-tauri/src/pindah_otomatis.rs` | Pindah otomatis dari Toko Pro lama saat dibuka pertama kali |
-| `src/pages/KomputerPusat.tsx`, `PilihanAwal.tsx`, `src/components/StatusPusat.tsx` | Layar Komputer Pusat, layar pilihan awal, ikon status |
+| `src/pages/KomputerPusat.tsx`, `PilihanAwal.tsx`, `src/components/StatusPusat.tsx`, `PilihPusat.tsx`, `PermintaanKasir.tsx` | Layar Komputer Pusat, layar pilihan awal, ikon status, daftar Pusat di kasir, tombol Izinkan di Pusat |
 | `src/api/pusat.ts`, `src/lib/panggil.ts`, `src/lib/statusPusat.ts` | Pembungkus perintah, peralihan lokal/jaringan, status |
 
 Aturan:

@@ -10,6 +10,7 @@
 
 use super::golongan::{golongan, perintah_baca, perintah_simpan, Golongan};
 use super::mode::{Mode, Pengaturan, Sambungan};
+use super::temu::Pencari;
 use crate::auth::{Session, User};
 use crate::db::{e, Res};
 use serde::Serialize;
@@ -103,6 +104,10 @@ pub struct Klien {
     pemeriksa: Mutex<Option<Arc<AtomicBool>>>,
     /// Selisih jam Pusat, diperbarui setiap `/halo` berhasil.
     selisih_jam: Mutex<Option<SelisihJam>>,
+    /// Rahasia permintaan izin yang sedang berjalan (`minta_izin`).
+    kunci_minta: Mutex<Option<String>>,
+    /// Pencari Pusat di jaringan, dipakai saat alamat Pusat berubah.
+    pencari: Option<Pencari>,
 }
 
 /// Selisih jam Pusat terhadap jam komputer ini, dihitung dari `jamDinding` di jawaban `/halo` (rancangan 4.3).
@@ -198,7 +203,15 @@ impl Klien {
             diteruskan: AtomicU64::new(0),
             pemeriksa: Mutex::new(None),
             selisih_jam: Mutex::new(None),
+            kunci_minta: Mutex::new(None),
+            pencari: None,
         }
+    }
+
+    /// Cari Pusat di jaringan bila alamatnya berubah.
+    pub fn dengan_pencari(mut self, pencari: Pencari) -> Self {
+        self.pencari = Some(pencari);
+        self
     }
 
     /// Pura-pura berversi lain (tes kunci versi).
@@ -277,6 +290,12 @@ impl Klien {
 
     /// Isi nama komputer Pusat. Bila namanya berubah, sambungan lama (token, alamat) dilupakan.
     pub fn atur_pusat(&self, pusat: &str, port: Option<u16>) -> Res<()> {
+        self.atur_pusat_di(pusat, None, port)
+    }
+
+    /// Seperti `atur_pusat`, untuk Pusat yang dipilih dari daftar: `alamat` dipakai bila nama komputernya tidak ditemukan Windows,
+    /// dan hanya komputer dengan nama itu yang diterima.
+    pub fn atur_pusat_di(&self, pusat: &str, alamat: Option<IpAddr>, port: Option<u16>) -> Res<()> {
         let pusat = pusat.trim().to_string();
         if pusat.is_empty() {
             return Err("Nama komputer Pusat belum diisi.".into());
@@ -291,6 +310,10 @@ impl Klien {
             if !sama {
                 p.kasir = Some(Sambungan { pusat, ..Default::default() });
                 *kunci(&self.selisih_jam) = None;
+            }
+            if let (Some(alamat), Some(s)) = (alamat, p.kasir.as_mut()) {
+                s.ip_terakhir = Some(alamat.to_string());
+                s.nama_pusat = Some(s.pusat.clone());
             }
             p.simpan(&self.berkas)?;
         }
@@ -472,6 +495,11 @@ impl Klien {
                     jeda.tersambung
                 } else {
                     gagal += 1;
+                    // Percobaan ke-3, lalu sekitar tiap 2 menit selama Pusat belum ditemukan.
+                    if (gagal == 3 || gagal % 12 == 0) && !henti.load(Ordering::SeqCst) && k.cari_ulang().await {
+                        drop(k);
+                        continue;
+                    }
                     (jeda.terputus_awal + jeda.terputus_awal / 2 * gagal).min(jeda.terputus_maks)
                 };
                 drop(k);
@@ -517,11 +545,19 @@ impl Klien {
             let pesan = v["pesan"].as_str().unwrap_or("Pusat tidak mau menerima komputer ini. Coba lagi.");
             return Err(format!("{AWALAN_PUSAT}{pesan}"));
         }
-        let token = v["hasil"]["token"].as_str().map(String::from);
-        let sesi = v["hasil"]["sesi"].as_str().map(String::from);
-        if token.is_none() || sesi.is_none() {
+        if !self.simpan_sambungan(a, &halo, nama, &v["hasil"])? {
             self.set_status(balik, None);
             return Err(format!("{AWALAN_PUSAT}Jawaban Pusat tidak terbaca. Coba lagi."));
+        }
+        Ok(())
+    }
+
+    /// Simpan token dan sesi dari Pusat, lalu mulai memantau. `false` bila jawabannya tidak memuat keduanya.
+    fn simpan_sambungan(self: &Arc<Self>, a: SocketAddr, halo: &Value, nama: Option<String>, hasil: &Value) -> Res<bool> {
+        let token = hasil["token"].as_str().map(String::from);
+        let sesi = hasil["sesi"].as_str().map(String::from);
+        if token.is_none() || sesi.is_none() {
+            return Ok(false);
         }
         let ip = a.ip().to_string();
         self.ubah(|s| {
@@ -532,10 +568,73 @@ impl Klien {
         })?;
         self.ditolak.store(false, Ordering::SeqCst);
         *kunci(&self.alamat) = Some(a);
-        let (st, pesan) = self.status_dari_halo(&halo);
+        let (st, pesan) = self.status_dari_halo(halo);
         self.set_status(st, pesan);
         self.selaraskan();
-        Ok(())
+        Ok(true)
+    }
+
+    /// Satu langkah menyambung tanpa kode ke Pusat yang dipilih dari daftar (rancangan 5.6). `mulai` membuat permintaan baru;
+    /// sesudahnya dipanggil berulang sampai `status` bukan `menunggu`. Hasil `status`: `tersambung`, `menunggu` (dengan `angka`),
+    /// `perawatan`, `tidak-terjangkau`, `ditolak`, atau `perlu-kode`; selain dua yang pertama ada `pesan` untuk pengguna.
+    pub async fn minta_izin(self: &Arc<Self>, mulai: bool) -> Res<Value> {
+        let s = self.sambungan().ok_or("Komputer Pusat belum dipilih.")?;
+        let gagal = |status: &str, pesan: &str| Ok(json!({ "status": status, "pesan": pesan }));
+        if mulai {
+            // Pusat yang sedang menerima komputer baru tanpa kode tidak perlu ditanya lagi.
+            let v = self.tunggu_pusat().await;
+            if v["status"] == "tersambung" {
+                return Ok(v);
+            }
+            *kunci(&self.kunci_minta) = Some(crate::sesi::token_acak()?);
+        }
+        let rahasia = kunci(&self.kunci_minta).clone().ok_or("Permintaan ini sudah tidak berlaku. Coba sambungkan lagi.")?;
+        let (a, halo, nama) = match self.cari(&s).await {
+            Ok(x) => x,
+            Err((g, _)) => return gagal("tidak-terjangkau", &self.pesan_galat(&g, &s)),
+        };
+        *kunci(&self.alamat) = Some(a);
+        let res = self
+            .http
+            .post(format!("http://{a}/api/v1/minta"))
+            .timeout(WAKTU_BACA)
+            .json(&json!({ "namaKomputer": self.nama_komputer, "kunci": rahasia }))
+            .send()
+            .await;
+        let v: Value = match res {
+            Ok(r) => r.json().await.unwrap_or(Value::Null),
+            Err(_) => return gagal("tidak-terjangkau", &self.pesan_tidak_terjangkau()),
+        };
+        if v["ok"] == true {
+            if v["hasil"]["status"] == "menunggu" {
+                return Ok(v["hasil"].clone());
+            }
+            if self.simpan_sambungan(a, &halo, nama, &v["hasil"])? {
+                *kunci(&self.kunci_minta) = None;
+                return Ok(json!({ "status": "tersambung" }));
+            }
+        }
+        let pesan = v["pesan"].as_str();
+        match v["kode"].as_str() {
+            Some("perawatan") => gagal("perawatan", pesan.unwrap_or("Pusat sedang memulihkan data. Tunggu sebentar.")),
+            Some("ditolak" | "penuh" | "kedaluwarsa") => gagal("ditolak", pesan.unwrap_or("Pusat tidak mengizinkan komputer ini.")),
+            // Pusat versi lama belum mengenal permintaan izin.
+            _ => gagal("perlu-kode", pesan.unwrap_or("Pusat ini perlu kode sambung. Ketik kode yang tampil di layar komputer Pusat.")),
+        }
+    }
+
+    /// Alamat Pusat berubah dan namanya tidak ditemukan (mis. kabel langsung setelah komputer dinyalakan ulang): cari komputer dengan
+    /// nama yang sama di jaringan, lalu ingat alamat barunya. `true` bila ketemu.
+    pub async fn cari_ulang(&self) -> bool {
+        let Some(pencari) = &self.pencari else { return false };
+        let Some(nama) = self.sambungan().and_then(|s| s.nama_pusat).filter(|n| !n.is_empty()) else { return false };
+        let ketemu = pencari(self.port()).await.into_iter().find(|p| p.nama_komputer.eq_ignore_ascii_case(&nama));
+        let Some(p) = ketemu else { return false };
+        // Selama mencari, pengguna bisa sudah mengganti Pusat yang dituju.
+        if self.sambungan().and_then(|s| s.nama_pusat).as_deref() != Some(nama.as_str()) {
+            return false;
+        }
+        self.ubah(|s| s.ip_terakhir = Some(p.alamat)).is_ok()
     }
 
     /// Satu percobaan sambung tanpa kode untuk layar "menunggu Pusat" (rancangan 8.5). Hasil `status`:
@@ -545,7 +644,8 @@ impl Klien {
         match self.cari(&s).await {
             Err(_) => return json!({ "status": "menunggu" }),
             Ok((_, halo, _)) if halo["status"] == "perawatan" => return json!({ "status": "perawatan" }),
-            Ok(_) => {}
+            // Langkah berikutnya langsung memakai alamat ini, tanpa mencari nama komputernya lagi.
+            Ok((a, _, _)) => *kunci(&self.alamat) = Some(a),
         }
         match self.sambung(None).await {
             Ok(()) => json!({ "status": "tersambung" }),
@@ -810,7 +910,7 @@ impl Klien {
     }
 }
 
-const PESAN_DITOLAK: &str = "Komputer ini sudah diputus dari Pusat. Minta pemilik toko membuat kode sambung baru.";
+const PESAN_DITOLAK: &str = "Komputer ini sudah diputus dari Pusat. Kalau ini tidak sengaja, minta Manager menyambungkannya lagi.";
 /// Pesan 7.3. Pusat mengenali simpan yang diulang lewat ID-nya dan memberi hasil yang lama, tetapi bila Pusat mati tepat
 /// sesudah menyimpan dan sebelum mencatat ID itu, hasilnya tidak bisa dikenali. Karena itu pesannya tidak berjanji lebih dari yang dikerjakan.
 pub const PESAN_BELUM_PASTI: &str = "KasirJet belum tahu apakah transaksi ini sudah tersimpan. Tekan Coba Lagi. KasirJet akan memeriksa dulu apakah transaksi ini sudah tersimpan.";

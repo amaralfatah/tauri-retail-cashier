@@ -6,6 +6,7 @@ import { kasir, lama, pusat, type DeteksiLama, type RingkasanPindah } from "@/ap
 import { errText } from "../api";
 import { Alert } from "../components/Modal";
 import { PilihanPeran, terapkanPeran, type IsianPeran } from "../components/PilihanPeran";
+import { SambungBatal, useIzinPusat } from "../components/PilihPusat";
 import { tandaiFotoLama } from "../lib/fotoLama";
 import { muatStatusPusat, useStatusPusat } from "../lib/statusPusat";
 import { lupakanPengaturanLama, pilihanDiganti, terapkanPengaturanLama } from "./localSettings";
@@ -98,8 +99,12 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
   const { komputer } = useStatusPusat();
   const [layar, setLayar] = useState<Layar>({ jenis: "memuat" });
   const [n, setN] = useState<IsianPeran>({ mode: "tunggal", nama: komputer?.kasir.pusat ?? "", kode: "" });
+  const izin = useIzinPusat(() => setN((s) => ({ ...s, nama: s.manual ? s.nama : s.dipilih?.namaKomputer ?? s.nama, manual: true })));
   const [dariLama, setDariLama] = useState(false);
   const [err, setErr] = useState("");
+  // Isian Sambungkan ke Pusat bisa lebih tinggi dari jendelanya, jadi pesan di bawahnya digulirkan sampai terlihat.
+  const pesanRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (err) pesanRef.current?.scrollIntoView({ block: "nearest" }); }, [err]);
   const [info, setInfo] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [kemajuan, setKemajuan] = useState("");
@@ -225,7 +230,7 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
         simpanTanda(false);
         setN({ mode: "kasir", nama: namaPusat, kode: "" });
         setDariLama(true);
-        setInfo(`Komputer ${namaPusat} meminta kode sambung. Ketik kode yang tampil di layar komputer Pusat.`);
+        setInfo(`Komputer ${namaPusat} perlu izin dari Manager. Tekan Sambungkan, lalu minta Manager menekan Izinkan di komputer itu.`);
         setLayar({ jenis: "pilihan" });
         return;
       }
@@ -260,10 +265,10 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
     setErr("");
     setInfo("");
     try {
-      await terapkanPeran(n, true);
+      await terapkanPeran(n, true, izin.minta);
       props.onSelesai();
     } catch (e) {
-      setErr(errText(e));
+      if (!(e instanceof SambungBatal)) setErr(errText(e));
     } finally {
       setSibuk(false);
     }
@@ -336,7 +341,7 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
           {hasil.foto.tersalin > 0 ? ` ${angka(hasil.foto.tersalin)} foto barang ikut pindah.` : ""}
         </p>
         <p>{kalimatPengaturan(pengaturan)}</p>
-        <p className="text-xs text-muted-foreground">Komputer kasir lain bisa tersambung sendiri, tanpa kode, sampai pukul 23.59 hari ini, atau sampai {MAKS_OTOMATIS} komputer sudah tersambung. Setelah itu, Manager membuat kode sambung di menu Komputer Pusat. Di menu itu, Manager juga bisa menutup masa ini lebih awal dan memutuskan komputer yang tidak dikenal.</p>
+        <p className="text-xs text-muted-foreground">Komputer kasir lain bisa tersambung sendiri, tanpa izin Anda, sampai pukul 23.59 hari ini, atau sampai {MAKS_OTOMATIS} komputer sudah tersambung. Setelah itu, Manager perlu mengizinkan setiap komputer kasir baru. Di menu Komputer Pusat, Manager bisa menutup masa ini lebih awal dan memutuskan komputer yang tidak dikenal.</p>
         {hasil.galatServer && <Alert>{hasil.galatServer}</Alert>}
         {sisa.length > 0 && (
           <div className="flex flex-col gap-2">
@@ -400,9 +405,9 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
           <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
         </Button>
       }>
-      <PilihanPeran nilai={n} onUbah={setN} dariLama={dariLama} disabled={sibuk} onEnter={() => void lanjut()} autoFocus />
+      <PilihanPeran nilai={n} onUbah={setN} dariLama={dariLama} disabled={sibuk} onEnter={() => void lanjut()} autoFocus menunggu={izin.menunggu} onBatal={izin.batalkan} />
       {info && <Alert kind="info">{info}</Alert>}
-      {err && <Alert>{err}</Alert>}
+      {err && <div ref={pesanRef}><Alert>{err}</Alert></div>}
       {komputer?.perluMulaiUlang && <Alert kind="info">Tutup lalu buka lagi KasirJet supaya pilihan ini berlaku.</Alert>}
     </Kartu>
   );

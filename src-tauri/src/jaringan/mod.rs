@@ -10,4 +10,6 @@ pub mod kendali;
 pub mod klien;
 pub mod mode;
 pub mod perangkat;
+pub mod permintaan;
 pub mod server;
+pub mod temu;

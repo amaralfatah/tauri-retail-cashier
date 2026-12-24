@@ -2,14 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { kasir, pusat, type PerangkatKasir, type StatusKomputer } from "@/api/pusat";
 import { errText } from "../api";
 import { useApp } from "../appContext";
 import { Alert } from "../components/Modal";
+import { PermintaanKasir } from "../components/PermintaanKasir";
 import { PilihanPeran, terapkanPeran, type IsianPeran } from "../components/PilihanPeran";
+import { PilihPusat, SambungBatal, tujuanPusat, useIzinPusat, type IsianPusat } from "../components/PilihPusat";
 import { ringkasStatus, teksJamBeda, WARNA_NADA } from "../components/StatusPusat";
 import { bacaVersi, bukaPembaruan, cekPembaruan, usePembaruan } from "../lib/pembaruan";
 import { bandingVersi, muatStatusPusat, useStatusPusat } from "../lib/statusPusat";
@@ -52,7 +52,7 @@ function Bagian(props: { judul: string; children: React.ReactNode; aksi?: React.
   );
 }
 
-/** Di komputer Pusat: nama dan alamat untuk diketik di komputer kasir, kode sambung, dan daftar komputer kasir. */
+/** Di komputer Pusat: permintaan izin, cara menambah komputer kasir (dengan nama, alamat, dan kode sebagai cadangan), dan daftar komputer kasir. */
 function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
   const { k, manager } = props;
   const msg = useMsgBox();
@@ -97,7 +97,7 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
     try { await pusat.tutupTerimaOtomatis(); } catch (e) { setErr(errText(e)); } finally { void muatStatusPusat(); muatDaftar(); }
   };
   const putuskan = (p: PerangkatKasir) => msg.confirm(
-    `Putuskan ${p.namaKomputer} dari Pusat? Komputer itu perlu kode sambung baru untuk tersambung lagi.`,
+    `Putuskan ${p.namaKomputer} dari Pusat? Komputer itu perlu izin Manager lagi untuk tersambung.`,
     async () => { try { await pusat.putuskan(p.id); muatDaftar(); void muatStatusPusat(); } catch (e) { setErr(errText(e)); } },
     "Putuskan Komputer Kasir", undefined, "Ya, putuskan",
   );
@@ -125,9 +125,40 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
         </div>
       )}
 
-      <Bagian judul="Ketik ini di komputer kasir">
+      <PermintaanKasir />
+
+      {k.izinFirewall === "tanpa-pencarian" && (
+        <div className="flex flex-col gap-2" data-slot="izin-pencarian">
+          <Alert kind="info">Komputer kasir bisa tersambung, tetapi Pusat ini belum tentu muncul di daftarnya kalau keduanya disambung kabel langsung tanpa router. Tekan Perbarui izin, lalu pilih Ya saat Windows bertanya.</Alert>
+          <div>
+            <Button type="button" variant="outline" size="sm" disabled={izinSibuk} className="h-8 bg-background px-4 text-xs font-semibold" onClick={() => void beriIzin()}>
+              {izinSibuk ? "Menunggu Windows…" : "Perbarui izin"}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {manager && k.terimaOtomatisSisaDetik != null && (
+        <div className="flex flex-col gap-2" data-slot="terima-otomatis">
+          <Alert kind="info">
+            Komputer kasir yang baru dibuka sekarang tersambung sendiri, tanpa izin Anda ({k.terimaOtomatisDiterima ?? 0} dari {k.terimaOtomatisMaks ?? 10}).
+            Kalau semua komputer kasir Anda sudah tersambung, tekan Selesai menyambungkan.
+          </Alert>
+          <div>
+            <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-4 text-xs font-semibold" onClick={() => void selesaiMenyambungkan()}>Selesai menyambungkan</Button>
+          </div>
+        </div>
+      )}
+
+      <Bagian judul="Menambah komputer kasir">
+        <p className="text-xs">Di komputer kasir, pilih <strong>Sambungkan ke Pusat</strong>, lalu pilih <strong>{k.namaKomputer}</strong>. Permintaannya muncul di sini, dan Manager tinggal menekan <strong>Izinkan</strong>.</p>
+      </Bagian>
+
+      <Bagian judul="Kalau Pusat ini tidak muncul di komputer kasir" aksi={manager && (
+        <Button type="button" variant="outline" size="sm" className="h-7 bg-background px-3 text-xs font-semibold" onClick={() => void buatKode()}>Buat kode sambung</Button>
+      )}>
         <div className="flex flex-col gap-2 text-xs">
-          <div className="text-muted-foreground">Di kolom &ldquo;Nama komputer Pusat&rdquo; pada komputer kasir:</div>
+          <div className="text-muted-foreground">Di komputer kasir, tekan &ldquo;Ketik nama komputer Pusat&rdquo;, lalu isi:</div>
           <div className="flex items-center justify-between gap-3 rounded-md bg-display px-3 py-2 text-display-foreground">
             <span className="font-mono text-base font-bold tracking-wide" data-slot="nama-pusat">{k.namaKomputer}</span>
             <Salin teks={k.namaKomputer} label="Salin nama komputer Pusat" />
@@ -143,35 +174,14 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
               ))}
             </>
           )}
+          {manager && kode && (
+            <div className="flex flex-col gap-1">
+              <div className="rounded-md bg-display px-3 py-2 text-center font-mono text-2xl font-bold tracking-[0.2em] text-display-foreground tabular-nums" aria-live="polite" aria-label="Kode sambung">{rapikKode(kode.kode)}</div>
+              <p>Dengan kode sambung ini, Anda tidak perlu menekan Izinkan. Ketik di komputer kasir dalam {Math.max(1, Math.ceil(sisa / 60))} menit. Kode hanya bisa dipakai sekali.</p>
+            </div>
+          )}
         </div>
       </Bagian>
-
-      {manager && k.terimaOtomatisSisaDetik != null && (
-        <div className="flex flex-col gap-2" data-slot="terima-otomatis">
-          <Alert kind="info">
-            Komputer kasir yang baru dibuka sekarang tersambung sendiri, tanpa kode ({k.terimaOtomatisDiterima ?? 0} dari {k.terimaOtomatisMaks ?? 10}).
-            Kalau semua komputer kasir Anda sudah tersambung, tekan Selesai menyambungkan.
-          </Alert>
-          <div>
-            <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-4 text-xs font-semibold" onClick={() => void selesaiMenyambungkan()}>Selesai menyambungkan</Button>
-          </div>
-        </div>
-      )}
-
-      {manager && (
-        <Bagian judul="Kode sambung" aksi={
-          <Button type="button" variant={izinPerlu ? "outline" : "default"} size="sm" className="h-7 px-3 text-xs font-semibold" onClick={() => void buatKode()}>Tambah komputer kasir</Button>
-        }>
-          {kode ? (
-            <div className="flex flex-col gap-1 text-xs">
-              <div className="rounded-md bg-display px-3 py-2 text-center font-mono text-2xl font-bold tracking-[0.2em] text-display-foreground tabular-nums" aria-live="polite">{rapikKode(kode.kode)}</div>
-              <p>Ketik kode ini di komputer kasir dalam {Math.max(1, Math.ceil(sisa / 60))} menit. Kode hanya bisa dipakai sekali.</p>
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">Tekan Tambah komputer kasir untuk membuat kode sambung.</p>
-          )}
-        </Bagian>
-      )}
 
       <Bagian judul="Komputer kasir">
         {!manager ? (
@@ -182,7 +192,7 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
           <>
           {(daftar ?? []).some((p) => p.otomatis) && (
             <Alert kind="info">
-              Komputer bertanda &ldquo;Tanpa kode&rdquo; tersambung sendiri, tanpa Anda mengetik kode. Kalau ada yang bukan komputer toko Anda, tekan Putuskan.
+              Komputer bertanda &ldquo;Tanpa izin&rdquo; tersambung sendiri, tanpa Anda menekan Izinkan. Kalau ada yang bukan komputer toko Anda, tekan Putuskan.
             </Alert>
           )}
           <Table>
@@ -199,7 +209,7 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
                 <TableRow key={p.id}>
                   <TableCell className="font-medium">
                     {p.namaKomputer}
-                    {p.otomatis && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-2xs font-semibold text-foreground" data-slot="tanpa-kode">Tanpa kode</span>}
+                    {p.otomatis && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-2xs font-semibold text-foreground" data-slot="tanpa-izin">Tanpa izin</span>}
                   </TableCell>
                   <TableCell>{p.pengguna ?? "-"}</TableCell>
                   <TableCell className="text-muted-foreground">{waktuLalu(p.terakhirTerlihat)}</TableCell>
@@ -224,8 +234,10 @@ function IsiKasir(props: { k: StatusKomputer; manager: boolean }) {
   const { jam } = useStatusPusat();
   const { versi } = usePembaruan();
   const r = ringkasStatus(k);
-  const [nama, setNama] = useState(k.kasir.pusat ?? "");
-  const [kode, setKode] = useState("");
+  const [n, setN] = useState<IsianPusat>({ nama: k.kasir.pusat ?? "", kode: "" });
+  const izin = useIzinPusat(() => setN((s) => ({ ...s, nama: s.manual ? s.nama : s.dipilih?.namaKomputer ?? s.nama, manual: true })));
+  // Selama tersambung, daftar Pusat hanya dicari kalau diminta.
+  const [cariAwal] = useState(() => ["belum-sambung", "terputus", "ditolak"].includes(k.kasir.status));
   const [err, setErr] = useState("");
   const [sibuk, setSibuk] = useState(false);
   useEffect(() => { void bacaVersi(); }, []);
@@ -235,12 +247,12 @@ function IsiKasir(props: { k: StatusKomputer; manager: boolean }) {
     setSibuk(true);
     setErr("");
     try {
-      if (!nama.trim()) throw new Error("Nama komputer Pusat belum diisi. Ketik nama atau alamat komputer Pusat.");
-      await kasir.atur(nama.trim());
-      await kasir.sambung(kode.replace(/\D/g, "") || undefined);
-      setKode("");
+      const t = tujuanPusat(n);
+      await kasir.atur(t.nama, t.alamat);
+      if (t.kode) await kasir.sambung(t.kode); else await izin.minta(t.nama);
+      setN((s) => ({ ...s, kode: "" }));
       await muatStatusPusat();
-    } catch (e) { setErr(errText(e)); void muatStatusPusat(); } finally { setSibuk(false); }
+    } catch (e) { if (!(e instanceof SambungBatal)) setErr(errText(e)); void muatStatusPusat(); } finally { setSibuk(false); }
   };
   const pusatBaru = !!versi && !!k.kasir.versiPusat && bandingVersi(k.kasir.versiPusat, versi) > 0;
   const jamBeda = teksJamBeda(jam);
@@ -265,18 +277,8 @@ function IsiKasir(props: { k: StatusKomputer; manager: boolean }) {
 
       {manager ? (
         <Bagian judul="Ubah Pusat yang dituju">
-          <div className="flex flex-col gap-3 text-xs" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void sambung(); } }}>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="kp-nama" className="text-xs font-medium text-foreground">Nama komputer Pusat</Label>
-              <Input id="kp-nama" value={nama} onChange={(e) => setNama(e.target.value)} placeholder="Nama komputer atau alamatnya"
-                className="h-8 border-isian bg-background text-xs" />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="kp-kode" className="text-xs font-medium text-foreground">Kode sambung</Label>
-              <Input id="kp-kode" value={kode} onChange={(e) => setKode(e.target.value)} placeholder="6 angka" inputMode="numeric" maxLength={8}
-                className="h-8 w-40 border-isian bg-background text-xs tabular-nums" />
-              <p className="text-muted-foreground">Kode sambung tampil di layar Komputer Pusat.</p>
-            </div>
+          <div className="flex flex-col gap-3 text-xs" onKeyDown={(e) => { if (e.key === "Enter" && !e.defaultPrevented) { e.preventDefault(); void sambung(); } }}>
+            <PilihPusat id="kp" nilai={n} onUbah={setN} disabled={sibuk} langsungCari={cariAwal} menunggu={izin.menunggu} onBatal={izin.batalkan} />
             {err && <Alert>{err}</Alert>}
             <div><Button type="button" variant="default" size="sm" disabled={sibuk} className="h-8 px-4 text-xs font-semibold" onClick={() => void sambung()}>Sambungkan</Button></div>
           </div>
@@ -299,6 +301,7 @@ export function KomputerPusat() {
   const manager = user.level === "Manager";
   const [ubah, setUbah] = useState(false);
   const [n, setN] = useState<IsianPeran>({ mode: "tunggal", nama: "", kode: "" });
+  const izin = useIzinPusat(() => setN((s) => ({ ...s, nama: s.manual ? s.nama : s.dipilih?.namaKomputer ?? s.nama, manual: true })));
   const [err, setErr] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [info, setInfo] = useState("");
@@ -317,12 +320,14 @@ export function KomputerPusat() {
     if (n.mode === k.mode && n.mode !== "kasir") { setUbah(false); return; }
     setSibuk(true); setErr("");
     try {
-      const s = await terapkanPeran(n, false);
+      const s = await terapkanPeran(n, false, izin.minta);
       setUbah(false);
       if (s?.perluMulaiUlang) setInfo("Tutup lalu buka lagi KasirJet supaya pilihan ini berlaku.");
       else if (s?.cadangan) setInfo(`Data toko di komputer ini sudah disalin ke ${s.cadangan}.`);
-    } catch (e) { setErr(errText(e)); } finally { setSibuk(false); }
+    } catch (e) { if (e instanceof SambungBatal) void muatStatusPusat(); else setErr(errText(e)); } finally { setSibuk(false); }
   };
+  // Percobaan yang gagal bisa sudah mengubah peran komputer ini, jadi statusnya dibaca ulang.
+  const tutupUbah = () => { izin.batalkan(); setUbah(false); void muatStatusPusat(); };
   const mintaTerapkan = () => {
     if (k.mode === "pusat" && n.mode !== "pusat" && (k.kasirTersambung ?? 0) > 0) {
       msg.confirm(`Masih ada ${k.kasirTersambung} komputer kasir yang tersambung. Kalau komputer ini tidak lagi menjadi Pusat, kasir tidak bisa menyimpan transaksi. Tetap ubah?`,
@@ -334,12 +339,12 @@ export function KomputerPusat() {
     <div className="flex flex-col gap-3 text-xs" data-form="KomputerPusat">
       {info && <Alert kind="ok">{info}</Alert>}
       {ubah ? (
-        <div className="flex flex-col gap-3" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setUbah(false); } }}>
+        <div className="flex flex-col gap-3" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); tutupUbah(); } }}>
           <h3 className="text-sm font-semibold">Bagaimana KasirJet dipakai di toko Anda?</h3>
-          <PilihanPeran nilai={n} onUbah={setN} disabled={sibuk} onEnter={mintaTerapkan} autoFocus />
+          <PilihanPeran nilai={n} onUbah={setN} disabled={sibuk} onEnter={mintaTerapkan} autoFocus menunggu={izin.menunggu} onBatal={izin.batalkan} />
           {err && <Alert>{err}</Alert>}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" className="h-8 px-3 text-xs font-medium" onClick={() => setUbah(false)}>Batal</Button>
+            <Button type="button" variant="outline" size="sm" className="h-8 px-3 text-xs font-medium" onClick={tutupUbah}>Batal</Button>
             <Button type="button" variant="default" size="sm" disabled={sibuk} className="h-8 px-4 text-xs font-semibold" onClick={mintaTerapkan}>Terapkan</Button>
           </div>
         </div>

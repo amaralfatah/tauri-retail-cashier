@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { JamPusat, StatusKomputer } from "@/api/pusat";
 import { bacaVersi, bukaPembaruan, cekPembaruan, usePembaruan } from "../lib/pembaruan";
 import { bandingVersi, useStatusPusat } from "../lib/statusPusat";
+import { PermintaanKasir } from "./PermintaanKasir";
 
 export type Nada = "success" | "warning" | "destructive";
 export interface Ringkasan { ikon: LucideIcon; nada: Nada; teks: string; singkat: string; kedip?: boolean }
@@ -74,11 +75,12 @@ export function IkonStatusPusat(props: { onBuka: () => void }) {
   );
 }
 
-/** Garis peringatan di atas layar kerja: versi berbeda (dengan arah ke pembaruan) dan jam berbeda. Tidak ada di mode Tunggal. */
+/** Garis di atas layar kerja. Di komputer kasir: versi berbeda (dengan arah ke pembaruan) dan jam berbeda. Di Pusat: komputer kasir yang menunggu izin. */
 export function PeringatanPusat(props: { onBuka: () => void }) {
   const { komputer, jam } = useStatusPusat();
   const { versi } = usePembaruan();
   useEffect(() => { if (komputer?.mode === "kasir") void bacaVersi(); }, [komputer?.mode]);
+  if (komputer?.mode === "pusat") return <PermintaanKasir garis />;
   if (komputer?.mode !== "kasir") return null;
   const baris: { kunci: string; ikon: LucideIcon; teks: string; aksi?: React.ReactNode }[] = [];
   if (komputer.kasir.status === "versi-beda") {

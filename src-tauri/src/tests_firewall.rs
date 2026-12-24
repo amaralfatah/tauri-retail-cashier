@@ -7,7 +7,7 @@ const EXE: &str = r"C:\Program Files\KasirJet\tokopro-app.exe";
 
 #[test]
 fn perintah_tambah_hanya_port_pusat_program_ini_dan_subnet_lokal() {
-    let a = argumen_tambah(47210, EXE);
+    let a = argumen_tambah("TCP", 47210, EXE);
     assert_eq!(
         baris_perintah(&a),
         r#"advfirewall firewall add rule name="KasirJet Pusat" dir=in action=allow protocol=TCP localport=47210 profile=private,public,domain remoteip=localsubnet program="C:\Program Files\KasirJet\tokopro-app.exe""#
@@ -17,7 +17,7 @@ fn perintah_tambah_hanya_port_pusat_program_ini_dan_subnet_lokal() {
     assert!(a.contains(&"remoteip=localsubnet".to_string()));
     assert!(a.contains(&"profile=private,public,domain".to_string()));
     assert!(!a.iter().any(|x| x.contains("any") || x.contains("localport=47210,")));
-    assert!(baris_perintah(&argumen_tambah(5000, EXE)).contains("localport=5000 "));
+    assert!(baris_perintah(&argumen_tambah("TCP", 5000, EXE)).contains("localport=5000 "));
 }
 
 #[test]
@@ -30,11 +30,15 @@ fn perintah_hapus_dan_cek_memakai_nama_aturan_yang_sama() {
 fn skrip_uac_menghapus_aturan_lama_lalu_membuat_yang_baru() {
     let s = skrip_beri_izin(47210, EXE);
     let baris: Vec<&str> = s.lines().collect();
-    assert_eq!(baris.len(), 3);
+    assert_eq!(baris.len(), 4);
     assert_eq!(baris[0], r#"netsh --% advfirewall firewall delete rule name="KasirJet Pusat""#);
-    assert!(baris[1].starts_with("netsh --% advfirewall firewall add rule name=\"KasirJet Pusat\""));
-    assert!(baris[1].ends_with(r#"program="C:\Program Files\KasirJet\tokopro-app.exe""#));
-    assert_eq!(baris[2], "exit $LASTEXITCODE");
+    for (b, protokol) in [(baris[1], "UDP"), (baris[2], "TCP")] {
+        assert!(b.starts_with("netsh --% advfirewall firewall add rule name=\"KasirJet Pusat\""));
+        assert!(b.contains(&format!("protocol={protokol} localport=47210 ")) && b.contains("remoteip=localsubnet"));
+        assert!(b.ends_with(r#"program="C:\Program Files\KasirJet\tokopro-app.exe""#));
+    }
+    // TCP terakhir: kode keluarnya yang menentukan apakah kasir bisa tersambung.
+    assert_eq!(baris[3], "exit $LASTEXITCODE");
 }
 
 #[test]
@@ -67,8 +71,19 @@ fn hasil_cek_cocok_bila_port_dan_program_sama() {
     assert!(aturan_cocok(keluaran, 47210, r"C:\Pengguna\Budi Santoso\é\tokopro-app.exe"));
 }
 
+/// Pusat yang izinnya dibuat sebelum ada daftar Pusat hanya punya aturan TCP: kasir tetap bisa tersambung.
+#[test]
+fn izin_lama_tanpa_udp_bukan_berarti_kasir_terblokir() {
+    let aturan = |p: &str| format!("Rule Name: KasirJet Pusat\r\nProtocol:                             {p}\r\nLocalPort: 47210\r\nProgram: {EXE}\r\n\r\n");
+    assert_eq!(izin_dari_keluaran(&aturan("TCP"), 47210, EXE), Izin::TanpaPencarian);
+    assert_eq!(izin_dari_keluaran(&(aturan("UDP") + &aturan("TCP")), 47210, EXE), Izin::Ada);
+    assert_eq!(izin_dari_keluaran(&aturan("UDP"), 47210, EXE), Izin::Berbeda);
+    assert_eq!(izin_dari_keluaran(&aturan("TCP"), 5000, EXE), Izin::Berbeda);
+}
+
 #[test]
 fn kode_izin_dikenali_tampilan() {
+    assert_eq!(Izin::TanpaPencarian.kode(), "tanpa-pencarian");
     assert_eq!(Izin::Ada.kode(), "ada");
     assert_eq!(Izin::Belum.kode(), "belum");
     assert_eq!(Izin::Berbeda.kode(), "berbeda");
