@@ -51,6 +51,11 @@ Migrasi {
     no: 5,
     deskripsi: "Tabel reset_manager (permintaan lupa password Manager)",
     aksi: Aksi::Sql("CREATE TABLE IF NOT EXISTS reset_manager (iduser TEXT PRIMARY KEY NOT NULL, kode TEXT NOT NULL, dibuat INTEGER NOT NULL, salah INTEGER NOT NULL DEFAULT 0);"),
+},
+Migrasi {
+    no: 6,
+    deskripsi: "Level pengguna diringkas: Supervisor dan Direktur menjadi Admin",
+    aksi: Aksi::Fungsi(|tx| crate::auth::samakan_level(tx)),
 }];
 
 pub fn versi_terbaru() -> i64 {

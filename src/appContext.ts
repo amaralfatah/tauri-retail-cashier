@@ -16,6 +16,8 @@ export interface AppCtxValue {
   ditolak?: ReadonlySet<string>;
   /** Ganti nama layar di status bar, mis. saat Laporan berpindah rincian. */
   setJudul?: (caption: string) => void;
+  /** Keluar dari akun ini lalu buka Lupa Kata Sandi di layar Login. Bertanya dulu kalau ada isian yang belum disimpan. */
+  keLupaSandi?: () => void;
 }
 export const AppCtx = createContext<AppCtxValue | null>(null);
 export const useApp = () => useContext(AppCtx)!;

@@ -183,6 +183,8 @@ export default function App() {
   const { baru: versiBaru } = usePembaruan();
   const { komputer, dimuat: statusDimuat } = useStatusPusat();
   const [bukaPusat, setBukaPusat] = useState(false);
+  /** Layar Login berikutnya langsung membuka Lupa Kata Sandi (dari `keLupaSandi`). */
+  const [lupaAwal, setLupaAwal] = useState(false);
   const kasirTersambung = komputer?.mode === "kasir" && komputer.kasir.status === "tersambung";
   /** Jumlah komputer kasir yang masih tersambung saat Anda mau menutup Pusat (0 di komputer lain). */
   const [kasirMasihAda, setKasirMasihAda] = useState(0);
@@ -328,7 +330,7 @@ export default function App() {
     return <><BilahGeser /><PilihanAwal namaUsaha={setting.namausaha} onSelesai={() => { setAwalBuka(false); setReady(false); setMulaiKe((n) => n + 1); }} /></>;
   }
   if (!user) {
-    return <><BilahGeser /><Login namaUsaha={setting.namausaha} onLogin={(u) => { setUser(u); open("home"); }} /></>;
+    return <><BilahGeser /><Login namaUsaha={setting.namausaha} lupaAwal={lupaAwal} onLogin={(u) => { setLupaAwal(false); setUser(u); open("home"); }} /></>;
   }
   if (user.must_change) return <><BilahGeser /><GantiPassword wajib onDone={() => setUser({ ...user, must_change: false })} /></>;
 
@@ -339,6 +341,8 @@ export default function App() {
   const ada = (k: Kasir) => !!hidup[k] || page === k;
   const kasirBelumBayar = () => (["jual", "beli"] as const).some((k) => (isiKasir.current[k] ?? 0) > 0);
   const mintaLogoff = () => tanyaDulu(() => { if (kasirBelumBayar()) setKonfirmLogoff(true); else void logout(); });
+  const keLupaSandi = () => tanyaDulu(() => { setLupaAwal(true); setBukaPusat(false); if (kasirBelumBayar()) setKonfirmLogoff(true); else void logout(); });
+  const batalLogoff = () => { setLupaAwal(false); setKonfirmLogoff(false); };
   const mintaKeluar = async () => { setKasirMasihAda(await kasirTersambungSekarang()); setKonfirmKeluar(true); };
   const keluar = async () => {
     izinTutup.current = true;
@@ -478,7 +482,7 @@ export default function App() {
     </>
   );
   return (
-    <AppCtx.Provider value={{ user, setting, reloadSetting, go, ditolak, setJudul }}>
+    <AppCtx.Provider value={{ user, setting, reloadSetting, go, ditolak, setJudul, keLupaSandi }}>
       <div className="mdi-app">
         {bilahMac && (
           // Bar judul gabungan macOS, seperti Excel: tombol jendela di kiri, judul di tengah, alat di kanan.
@@ -632,8 +636,8 @@ export default function App() {
         </Modal>
       )}
       {konfirmLogoff && (
-        <Modal title="Ganti Pengguna" onClose={() => setKonfirmLogoff(false)}
-          footer={<><Button variant="outline" onClick={() => setKonfirmLogoff(false)}>Tidak</Button><Button autoFocus onClick={() => { setKonfirmLogoff(false); void logout(); }}>Ya, ganti pengguna</Button></>}>
+        <Modal title="Ganti Pengguna" onClose={batalLogoff}
+          footer={<><Button variant="outline" onClick={batalLogoff}>Tidak</Button><Button autoFocus onClick={() => { setKonfirmLogoff(false); void logout(); }}>Ya, ganti pengguna</Button></>}>
           <p>Masih ada transaksi yang belum dibayar. Barangnya tersimpan di komputer ini dan bisa Anda lanjutkan saat masuk lagi. Ganti pengguna sekarang?</p>
         </Modal>
       )}

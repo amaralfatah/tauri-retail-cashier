@@ -804,7 +804,7 @@ function CariDataDialog(props: { jenis: CariJenis; onAmbil: (nomor: string) => v
         )}
         {mintaIzin && (
           <Otentikasi
-            alasan={`Untuk menghapus ${apa}, masukkan nama pengguna dan kata sandi supervisor atau pemilik toko.`}
+            alasan={`Untuk menghapus ${apa}, masukkan nama pengguna dan kata sandi Admin atau Manager.`}
             onBatal={() => setMintaIzin(false)}
             onOk={(t) => { setMintaIzin(false); setIzin(t); setHapus(true); }}
           />

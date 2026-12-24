@@ -44,7 +44,7 @@ fn login_bawaan_mengikuti_pengaturan_aktiflogin() {
 fn nama_user_tanpa_beda_huruf_dan_satu_akun_per_karyawan() {
     let (c, d) = setup();
     c.execute_batch("INSERT INTO mdkaryawan (kodekaryawan,namakaryawan) VALUES ('E1','Ani'),('E2','Budi')").unwrap();
-    simpan_user(&c, &pemilik(), &map(json!({"iduser":"Ani","level":"Supervisor","kodekaryawan":"E1","password":"abc"})), true).unwrap();
+    simpan_user(&c, &pemilik(), &map(json!({"iduser":"Ani","level":"Admin","kodekaryawan":"E1","password":"abc"})), true).unwrap();
     assert_eq!(verifikasi_pengelola(&c, "ANI", "abc").unwrap().iduser, "Ani");
     assert_eq!(verifikasi_pengelola(&c, "ani", "abc").unwrap().iduser, "Ani");
     assert!(verifikasi_pengelola(&c, "ani", "salah").is_err());
@@ -60,7 +60,7 @@ fn nama_user_tanpa_beda_huruf_dan_satu_akun_per_karyawan() {
     // Pengguna tanpa karyawan boleh banyak, dan akun yang sedang dipakai tidak diganti diam-diam.
     simpan_user(&c, &pemilik(), &map(json!({"iduser":"t1","level":"Kasir"})), true).unwrap();
     simpan_user(&c, &pemilik(), &map(json!({"iduser":"t2","level":"Kasir"})), true).unwrap();
-    let ani2 = User { iduser: "ani2".into(), level: "Supervisor".into(), ..pemilik() };
+    let ani2 = User { iduser: "ani2".into(), level: "Admin".into(), ..pemilik() };
     assert!(simpan_user(&c, &ani2, &map(json!({"iduser":"x","level":"Kasir","kodekaryawan":"E1"})), true).is_err());
     assert_eq!(n(&c, "SELECT COUNT(*) FROM mduser WHERE iduser='ani2'"), 1.0);
     let _ = std::fs::remove_dir_all(d);
@@ -117,7 +117,7 @@ fn login_akun_senama_beda_huruf() {
         .unwrap();
     };
     ins("ADMIN", "sandiBesar", "Manager", 1);
-    ins("Admin", "sandiKecil", "Supervisor", 1);
+    ins("Admin", "sandiKecil", "Admin", 1);
     // Ketik huruf kecil semua: masuk ke akun yang passwordnya cocok.
     assert_eq!(masuk(&c, "admin", "sandiBesar").unwrap().iduser, "ADMIN");
     assert_eq!(masuk(&c, "admin", "sandiKecil").unwrap().iduser, "Admin");
@@ -158,7 +158,7 @@ fn password_sementara_tidak_menangkap_login_akun_senama() {
     let (c, d) = setup();
     c.execute("DELETE FROM mduser", []).unwrap(); // buang akun bawaan 'admin'
     tambah_akun(&c, "ADMIN", None, "Manager", 1);
-    tambah_akun(&c, "Admin", Some("rahasia"), "Supervisor", 1);
+    tambah_akun(&c, "Admin", Some("rahasia"), "Admin", 1);
     // Nama beda huruf dengan akun kosong: password sementara tidak diterima, akun ber-password yang menang.
     assert_eq!(masuk(&c, "admin", "rahasia").unwrap().iduser, "Admin");
     assert_eq!(masuk(&c, "Admin", "rahasia").unwrap().iduser, "Admin");
@@ -179,7 +179,7 @@ fn password_sementara_tidak_menangkap_login_akun_senama() {
     assert_eq!(masuk(&c, "admin", "admin").unwrap().iduser, "ADMIN");
     assert_eq!(masuk(&c, "Admin", "admin").unwrap().iduser, "ADMIN");
     // Dua akun kosong: hanya yang hurufnya persis sama.
-    tambah_akun(&c, "Admin", None, "Supervisor", 1);
+    tambah_akun(&c, "Admin", None, "Admin", 1);
     assert_eq!(masuk(&c, "Admin", "admin").unwrap().iduser, "Admin");
     assert_eq!(masuk(&c, "ADMIN", "admin").unwrap().iduser, "ADMIN");
     assert!(masuk(&c, "admin", "admin").is_err());
@@ -192,7 +192,7 @@ fn pesan_dinonaktifkan_hanya_bila_password_cocok() {
     let (c, d) = setup();
     c.execute("DELETE FROM mduser", []).unwrap(); // buang akun bawaan 'admin'
     tambah_akun(&c, "ADMIN", Some("sandiBesar"), "Manager", 0);
-    tambah_akun(&c, "Admin", Some("sandiKecil"), "Supervisor", 1);
+    tambah_akun(&c, "Admin", Some("sandiKecil"), "Admin", 1);
     assert!(masuk(&c, "ADMIN", "sandiBesar").err().unwrap().contains("dinonaktifkan"));
     assert!(masuk(&c, "admin", "sandiBesar").err().unwrap().contains("dinonaktifkan"));
     // Password tidak cocok dengan akun mana pun: pesan biasa, nama tidak bocor.
@@ -215,7 +215,7 @@ fn verifikasi_pengelola_pilih_akun_yang_levelnya_memenuhi() {
     let (c, d) = setup();
     c.execute("DELETE FROM mduser", []).unwrap(); // buang akun bawaan 'admin'
     tambah_akun(&c, "ADMIN", Some("sama"), "Kasir", 1);
-    tambah_akun(&c, "Admin", Some("sama"), "Supervisor", 1);
+    tambah_akun(&c, "Admin", Some("sama"), "Admin", 1);
     assert_eq!(verifikasi_pengelola(&c, "admin", "sama").unwrap().iduser, "Admin");
     assert_eq!(verifikasi_pengelola(&c, "ADMIN", "sama").unwrap().iduser, "Admin");
     // Akun pengelola nonaktif tidak dihitung.

@@ -197,7 +197,7 @@ export function Pengaturan() {
   };
   const loginMati = !chkChecked("aktiflogin");
 
-  const penandaToko = !bisaUbah && <Penanda ikon={<LockIcon />}>Akun Kasir tidak bisa mengubah pengaturan toko. Minta bantuan Manager atau Supervisor.</Penanda>;
+  const penandaToko = !bisaUbah && <Penanda ikon={<LockIcon />}>Akun Kasir tidak bisa mengubah pengaturan toko. Minta bantuan Admin atau Manager.</Penanda>;
 
   return (
     <div className="vb-modern flex h-full min-h-0 flex-col justify-between bg-background p-3 font-sans text-xs text-foreground" data-form="FrmZPengaturan">

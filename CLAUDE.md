@@ -214,7 +214,7 @@ Langkah 1 adalah titik awal: ia hanya menyusul `migrasi_pending` (pending lama d
 
 Teks yang dilihat kasir dan pemilik toko memakai sapaan "Anda", kalimat aktif, dan kata sehari-hari di toko
 (barang, pelanggan, bayar, struk), bukan istilah teknis. Pesan error menyebut apa yang terjadi dan apa yang bisa dilakukan.
-Nama aplikasi ditulis "KasirJet", jangan disingkat "Kasir" karena kata itu sudah berarti komputer kasir; aplikasi VB6 disebut "Toko Pro lama". Istilah baku: "Supplier" (bukan Pemasok), "Pengguna" untuk akun (layar Login tetap "Nama User"). Label kolom kepala transaksi
+Nama aplikasi ditulis "KasirJet", jangan disingkat "Kasir" karena kata itu sudah berarti komputer kasir; aplikasi VB6 disebut "Toko Pro lama". Istilah baku: "Supplier" (bukan Pemasok), "Pengguna" untuk akun (layar Login tetap "Nama User"). Level pengguna hanya Kasir, Admin, dan Manager; Supervisor dan Direktur dari Toko Pro lama menjadi Admin (`auth::samakan_level`). Label kolom kepala transaksi
 mengikuti caption form VB-nya (Kasir/Petugas). Uang ditulis `Rp 4.500` (tanpa titik setelah Rp, tanpa ",-").
 
 ## Komputer Pusat (jaringan toko)

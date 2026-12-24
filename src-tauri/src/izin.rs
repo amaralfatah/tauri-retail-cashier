@@ -5,7 +5,7 @@
 //! Alurnya: layar meminta nama user dan kata sandi pengelola -> `verifikasi_admin` mengembalikan tanda izin sekali pakai
 //! yang berlaku beberapa menit -> tanda itu ikut dikirim ke perintah hapus, dan server yang memeriksanya.
 //!
-//! Pengaturan penjualan (TSETING) tidak memakai izin supervisor; layar mengunci isiannya dan server menolak sebagai pengaman:
+//! Pengaturan penjualan (TSETING) tidak memakai izin Admin; layar mengunci isiannya dan server menolak sebagai pengaman:
 //! - IZINHARGA = 0: Kasir tidak boleh mengubah harga jual di tabel.
 //! - IZINDISKON = 0: Kasir tidak boleh memberi diskon di layar bayar.
 //! - IZINSTOKMIN = 0: semua level tidak boleh menjual lebih banyak dari stok.
@@ -20,7 +20,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use perintah_macro::perintah;
 
-/// Awal pesan error yang artinya "perlu izin supervisor"; layar kasir mengenalinya lalu membuka Verifikasi Admin.
+/// Awal pesan error yang artinya "perlu izin Admin"; layar kasir mengenalinya lalu membuka Verifikasi Admin.
 pub const TANDA: &str = "[izin] ";
 /// Lama tanda izin berlaku.
 pub const BERLAKU: Duration = Duration::from_secs(300);
@@ -126,7 +126,7 @@ pub fn tanda_sah(izin: &Option<String>, user: &User) -> bool {
 /// Aturan hapus order, pending, dan kas: Kasir dan Lainnya butuh tanda izin yang sah; level lain langsung boleh.
 pub fn periksa_hapus(user: &User, izin_sah: bool) -> Res<()> {
     if perlu_verifikasi(user) && !izin_sah {
-        return Err(format!("{TANDA}Untuk menghapus data ini, Anda perlu izin supervisor atau pemilik toko."));
+        return Err(format!("{TANDA}Untuk menghapus data ini, Anda perlu izin Admin atau Manager."));
     }
     Ok(())
 }
@@ -138,7 +138,7 @@ pub fn habiskan(izin: &Option<String>) {
     }
 }
 
-/// Pengaman di server untuk aturan yang di layar sudah dikunci (harga, diskon, stok). Tidak ada izin supervisor.
+/// Pengaman di server untuk aturan yang di layar sudah dikunci (harga, diskon, stok). Tidak ada izin Admin.
 pub fn periksa_penjualan(conn: &Connection, user: &User, input: &TransInput) -> Res<()> {
     if user.level == "Kasir" && !flag(conn, "izinharga") {
         // Harga dari layar sudah memuat promo, jadi harga promo ikut dianggap resmi.

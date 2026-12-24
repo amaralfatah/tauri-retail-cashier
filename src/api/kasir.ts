@@ -1,7 +1,7 @@
 import { invoke } from "@/lib/panggil";
 import type { Row, TransInput } from "../api";
 
-/** Awal pesan error dari server yang artinya "perlu izin supervisor" (hanya untuk menghapus data). */
+/** Awal pesan error dari server yang artinya "perlu izin Admin" (hanya untuk menghapus data). */
 export const TANDA_IZIN = "[izin] ";
 /** Awal pesan error dari server yang artinya "tanyakan Ya/Tidak dulu" (batas kredit terlampaui). */
 export const TANDA_KONFIRMASI = "[konfirmasi] ";
@@ -10,7 +10,7 @@ export const TANDA_KONFIRMASI = "[konfirmasi] ";
 export const perluVerifikasi = (level: string) => level === "Kasir" || level === "Lainnya";
 
 export const kasirApi = {
-  /** Verifikasi Admin: mengembalikan tanda izin sekali pakai kalau nama user dan kata sandi supervisor benar. */
+  /** Verifikasi Admin: mengembalikan tanda izin sekali pakai kalau nama user dan kata sandi Admin atau Manager benar. */
   verifikasiAdmin: (iduser: string, password: string) => invoke<string>("verifikasi_admin", { iduser, password }),
   savePenjualan: (input: TransInput) =>
     invoke<{ notrans: string; total: number; kembali: number; poin?: number }>("save_penjualan", { input }),

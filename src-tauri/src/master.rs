@@ -99,7 +99,7 @@ pub fn master_list(db: &Db, table_name: String, search: Option<String>, limit: O
 pub fn master_save(db: &Db, session: &Session, table_name: String, data: Map<String, Value>, original_key: Option<String>) -> Res<()> {
     let user = session.user()?;
     if user.level == "Kasir" {
-        return Err("Akun kasir tidak bisa mengubah master data. Minta supervisor untuk mengubahnya.".into());
+        return Err("Akun kasir tidak bisa mengubah master data. Minta Admin atau Manager untuk mengubahnya.".into());
     }
     let t = table(&table_name)?;
     crate::auth::require_menu(&*db.lock()?, &user, t.menu)?;

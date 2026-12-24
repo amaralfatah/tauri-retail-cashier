@@ -8,6 +8,7 @@ import { errText } from "../api";
 import { useApp } from "../appContext";
 import { Alert } from "../components/Modal";
 import { PermintaanKasir } from "../components/PermintaanKasir";
+import { PetunjukManager } from "../components/PetunjukManager";
 import { PilihanPeran, terapkanPeran, type IsianPeran } from "../components/PilihanPeran";
 import { PilihPusat, SambungBatal, tujuanPusat, useIzinPusat, type IsianPusat } from "../components/PilihPusat";
 import { ringkasStatus, teksJamBeda, WARNA_NADA } from "../components/StatusPusat";
@@ -362,7 +363,10 @@ export function KomputerPusat() {
               <Button type="button" variant="outline" size="sm" className="h-8 px-3 text-xs font-medium" onClick={bukaUbah}>Ubah cara pakai</Button>
             </div>
           ) : (
-            <p className="text-muted-foreground">Minta akun Manager untuk mengubah cara KasirJet dipakai di komputer ini.</p>
+            <>
+              <p className="text-foreground">Hanya akun Manager yang bisa menambah komputer kasir dan mengubah cara KasirJet dipakai di komputer ini.</p>
+              <PetunjukManager />
+            </>
           )}
         </>
       )}

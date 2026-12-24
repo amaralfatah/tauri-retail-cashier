@@ -122,7 +122,7 @@ export function Keuangan() {
       {msg.node}
       {file.node}
       {mintaIzin && (
-        <Otentikasi alasan="Untuk menghapus data kas, masukkan nama user dan kata sandi supervisor atau pemilik toko."
+        <Otentikasi alasan="Untuk menghapus data kas, masukkan nama user dan kata sandi Admin atau Manager."
           onBatal={() => setMintaIzin(null)}
           onOk={(t) => { const m = mintaIzin; setMintaIzin(null); tanyaHapus(m.idkas, t); }} />
       )}

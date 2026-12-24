@@ -13,6 +13,10 @@ Dokumen ini untuk pengembang dan siapa pun yang melayani permintaan reset.
 3. Anda menghitung **kode reset** 12 karakter dengan `node tools/kode_reset.mjs 7KQ2-M9XA`, lalu membalasnya, misalnya `31RV-9R1H-EZQY`.
 4. Pemilik mengetik kode reset dan password baru dua kali. Kalau kodenya cocok, password baru langsung tersimpan dan pemilik langsung masuk sebagai Manager itu.
 
+Kalau toko tidak punya Manager yang aktif, dialog menawarkan akun Admin. Akun yang dipilih menjadi Manager setelah kodenya cocok. Ini terjadi di toko yang datanya pindah dari Toko Pro lama tanpa akun Manager.
+
+Dialog yang sama bisa dibuka lewat tombol di layar Pengguna dan Komputer Pusat saat yang masuk bukan Manager.
+
 Fitur ini hanya ada di versi yang sudah memuatnya. Toko yang masih memakai versi lama perlu memperbarui KasirJet dulu. Datanya tetap aman.
 
 ## 2. Kenapa bisa cocok padahal offline
@@ -31,21 +35,22 @@ Huruf yang mudah tertukar sudah ditangani. Huruf besar atau kecil, spasi, dan ta
 
 | Aturan | Rinciannya |
 |---|---|
-| Hanya akun Manager | Akun Supervisor dan Kasir tidak muncul di pilihan. |
+| Hanya akun Manager | Akun Admin dan Kasir tidak muncul di pilihan selama ada Manager yang aktif. |
+| Toko tanpa Manager aktif | Yang muncul akun aktif selain Kasir dan Lainnya. Kalau itu pun tidak ada, semua akun aktif muncul. Akun yang dipilih menjadi Manager. |
 | Hanya Manager yang aktif | Akun yang dinonaktifkan tidak bisa direset. |
 | Hanya di komputer Pusat | Di komputer kasir, dialog hanya menampilkan "Silakan lakukan dari komputer Pusat." |
 | Berlaku 24 jam | Setelah 24 jam, pemilik harus meminta kode permintaan baru. |
 | Paling banyak 5 kali salah | Pada salah yang kelima, permintaan dibatalkan dan pemilik harus meminta kode baru. Sebelum itu, KasirJet menampilkan sisa kesempatan. |
 | Kode permintaan tidak berubah | Kalau pemilik menutup lalu membuka dialog lagi dalam 24 jam, kode permintaannya tetap sama. Kode reset yang sudah Anda kirim tetap bisa dipakai. |
 | Sekali pakai | Setelah reset berhasil, permintaan itu dihapus. |
-| Tercatat | Setiap reset yang berhasil masuk ke log aplikasi: "Password Manager {iduser} direset dengan kode dari pengembang". |
+| Tercatat | Setiap reset yang berhasil masuk ke log aplikasi: "Password Manager {iduser} direset dengan kode dari pengembang", atau "Akun {iduser} ({level}) dijadikan Manager dengan kode dari pengembang". |
 
-Nama akun dicocokkan persis, termasuk huruf besar dan kecilnya. Database hasil migrasi bisa punya `ADMIN` (Manager) dan `Admin` (Supervisor) sekaligus. Yang direset hanya akun yang dipilih di dialog.
+Nama akun dicocokkan persis, termasuk huruf besar dan kecilnya. Database hasil migrasi bisa punya `ADMIN` (Manager) dan `Admin` (Admin, dulu Supervisor) sekaligus. Yang direset hanya akun yang dipilih di dialog.
 
 ## 4. Melayani permintaan reset
 
 1. Pastikan yang meminta memang pemilik toko itu. Siapa pun yang mendapat kode reset bisa mengambil alih akun Manager.
-2. Jalankan perintah ini dari folder `tokopro-app`, dengan kode yang dikirim pemilik:
+2. Jalankan perintah ini dari folder proyek (`rust-kasirjet`), dengan kode yang dikirim pemilik:
 
    ```bash
    node tools/kode_reset.mjs 7KQ2-M9XA
@@ -122,8 +127,9 @@ cd src-tauri && cargo test reset
 | Kode reset salah 5 kali, jadi permintaan ini dibatalkan. | Pemilik membuka Lupa kata sandi lagi untuk mendapat kode permintaan baru, lalu mengirimnya ke Anda. |
 | Kode permintaan sudah lewat 24 jam. | Sama seperti di atas. |
 | Kode reset terdiri dari 12 huruf dan angka, mis. XXXX-XXXX-XXXX. | Panjang kode yang diketik salah. |
-| Akun ini sedang dinonaktifkan, jadi passwordnya tidak bisa direset. | Akun Manager itu tidak aktif. Minta pemilik memilih Manager lain. |
-| Belum ada akun Manager yang aktif di komputer ini. | Tidak ada Manager yang bisa direset. Perlu bantuan langsung dari Anda. |
+| Akun ini sedang dinonaktifkan, jadi kata sandinya tidak bisa direset. | Akun Manager itu tidak aktif. Minta pemilik memilih Manager lain. |
+| Toko ini belum punya akun Manager. | Kode reset akan menjadikan akun yang dipilih sebagai Manager. Pastikan yang meminta memang pemilik toko. |
+| Belum ada akun yang aktif di komputer ini. | Tidak ada akun yang bisa direset. Perlu bantuan langsung dari Anda. |
 | Silakan lakukan dari komputer Pusat. | Pemilik membuka dialog di komputer kasir. Minta pemilik pindah ke komputer Pusat. |
 
 Kalau kode reset tetap ditolak padahal kode permintaannya benar, kemungkinan toko memakai versi yang dibuild dengan kunci lain. Periksa versi KasirJet di toko itu.
@@ -137,6 +143,7 @@ Kalau kode reset tetap ditolak padahal kode permintaannya benar, kemungkinan tok
 | `src-tauri/src/schema.sql`, `migrasi.rs` (langkah 5) | Tabel `reset_manager` (`iduser`, `kode`, `dibuat`, `salah`) |
 | `src-tauri/src/jaringan/golongan.rs` | Ketiga perintah reset masuk golongan khusus Pusat |
 | `src/components/LupaPasswordDialog.tsx` | Dialog Lupa kata sandi |
+| `src/components/PetunjukManager.tsx` | Petunjuk akun Manager di layar Pengguna dan Komputer Pusat |
 | `tools/kode_reset.mjs` | Alat pengembang untuk menghitung kode reset dan membuat kunci |
 | `src-tauri/src/tests_reset_manager.rs`, `tools/kode-reset.test.mjs` | Tes |
 

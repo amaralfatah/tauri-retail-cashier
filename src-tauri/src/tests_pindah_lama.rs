@@ -110,6 +110,7 @@ fn pindah_mduser_isi_hash_dan_login_password_lama() {
     assert!(psw("rusak").is_none() && psw("kosong").is_none());
 
     assert_eq!(v(&c, "admin", "admin").unwrap().iduser, "Admin");
+    assert_eq!(v(&c, "admin", "admin").unwrap().level, "Admin", "Supervisor di Toko Pro lama menjadi Admin");
     assert!(v(&c, "Admin", "salah").is_err());
     assert!(!masuk(&c, "kasir", "kasir").unwrap().must_change);
     assert!(masuk(&c, "kasir", "admin").is_err(), "password sementara tidak berlaku untuk akun yang sudah punya password");

@@ -8,6 +8,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { api, errText, Row } from "../api";
 import { useApp } from "../appContext";
 import { Modal } from "../components/Modal";
+import { PetunjukManager } from "../components/PetunjukManager";
 import { useBelumDisimpan } from "../lib/belumDisimpan";
 import { berkasApi } from "../api/berkas";
 import { formCaption } from "../vb/VbForm";
@@ -15,8 +16,13 @@ import { allowedFor, MENU, MENU_AKSES, MenuNode } from "../vb/shell";
 import { GridCol, ToolItem, useMsgBox, useTopEscape, VbGrid, VbToolbar } from "../vb/VbGrid";
 import { useDaftarFile } from "./daftarFile";
 
-/** Isi combo Level di FrmZPengguna aslinya, dengan urutan yang sama. */
-const LEVELS = ["Kasir", "Supervisor", "Manager", "Direktur", "Lainnya"];
+/** Level yang bisa dipilih, sama dengan `LEVELS` di auth.rs. */
+const LEVELS = ["Kasir", "Admin", "Manager"];
+const KETERANGAN_LEVEL: Record<string, string> = {
+  Kasir: "Untuk berjualan dan melihat laporan penjualan dan stok.",
+  Admin: "Untuk orang kepercayaan Anda. Bisa membuka menu yang Anda centang di bawah.",
+  Manager: "Untuk pemilik toko. Bisa membuka semua menu dan menambah komputer kasir.",
+};
 const ACTIONS = ["Baru", "Hapus", "Filter", "Refresh", "Export", "Cetak", "Tutup"];
 
 const status = (r: Row) => (Number(r.aktif ?? 1) === 0 ? "Nonaktif" : Number(r.belum_ada_password) === 1 ? "Belum ada kata sandi" : "Aktif");
@@ -203,6 +209,7 @@ export function Pengguna() {
       <div data-vb="tbMenu">
         <VbToolbar items={toolItems} />
       </div>
+      {user.level !== "Manager" && <div className="px-3 pt-3 empty:hidden"><PetunjukManager /></div>}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-[minmax(360px,1fr)_420px]">
         <div className="min-h-0 flex-1" data-vb="lsData">
@@ -239,7 +246,8 @@ export function Pengguna() {
                 className="w-full"
               >
                 <NativeSelectOption value="">— Pilih Level —</NativeSelectOption>
-                {LEVELS.map((x) => <NativeSelectOption key={x} value={x}>{x}</NativeSelectOption>)}
+                {/* Akun lama berlevel Lainnya tetap menampilkan levelnya sampai Anda menggantinya. */}
+                {(LEVELS.includes(awalF.level) || !awalF.level ? LEVELS : [...LEVELS, awalF.level]).map((x) => <NativeSelectOption key={x} value={x}>{x}</NativeSelectOption>)}
               </NativeSelect>
             </div>
 
@@ -253,6 +261,8 @@ export function Pengguna() {
                 className="h-8 border-isian bg-background text-xs"
               />
             </div>
+
+            {KETERANGAN_LEVEL[f.level] && <p className="text-xs text-muted-foreground sm:col-span-2" data-slot="keterangan-level">{KETERANGAN_LEVEL[f.level]}</p>}
 
             <div className="flex flex-col gap-1 sm:col-span-2" data-vb="tSandi">
               <Label className="text-xs font-medium text-foreground">Kata Sandi</Label>

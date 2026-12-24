@@ -223,7 +223,7 @@ fn perbaikan_dan_cek_database() {
     assert!(database::periksa(&c, false).unwrap().is_empty());
     let aman = database::perbaiki(&c, &d.0.join("backup")).unwrap();
     assert!(aman.is_file());
-    assert!(database::hanya_manager(&user("Supervisor")).is_err());
+    assert!(database::hanya_manager(&user("Admin")).is_err());
     assert!(database::hanya_pengelola(&user("Kasir")).is_err());
 }
 

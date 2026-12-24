@@ -92,37 +92,49 @@ pub fn sekarang_detik() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
-/// Akun Manager aktif yang `iduser`-nya persis sama (huruf besar-kecil dibedakan).
-fn manager_aktif(conn: &Connection, iduser: &str) -> Res<User> {
-    let Some((_, user, aktif)) = auth::load(conn, iduser)? else { return Err("Akun Manager itu tidak ditemukan.".into()) };
-    if user.iduser != iduser || user.level != "Manager" {
-        return Err("Akun Manager itu tidak ditemukan.".into());
-    }
-    if aktif == 0 {
-        return Err("Akun ini sedang dinonaktifkan, jadi passwordnya tidak bisa direset.".into());
-    }
-    Ok(user)
-}
-
-/// Akun Manager yang aktif: `iduser` persis seperti tersimpan dan nama karyawan.
-pub fn daftar_manager(conn: &Connection) -> Res<Vec<Value>> {
+/// Akun yang boleh memakai kode reset. Biasanya Manager yang aktif. Kalau toko tidak punya Manager aktif (mis. hasil pindah
+/// dari Toko Pro lama), pengelola lain yang ditawarkan, dan kalau itu pun tidak ada, semua akun aktif. Akun itu menjadi
+/// Manager setelah kodenya cocok. Tanpa ini toko tersebut buntu, karena level Manager hanya bisa diberikan oleh Manager.
+fn akun_reset(conn: &Connection) -> Res<Vec<(String, String, String)>> {
     let mut st = conn
         .prepare(
-            "SELECT u.iduser, COALESCE(k.namakaryawan, u.iduser) FROM mduser u LEFT JOIN mdkaryawan k ON k.kodekaryawan = u.kodekaryawan
-             WHERE u.\"level\" = 'Manager' AND COALESCE(u.aktif,1) != 0 ORDER BY u.iduser",
+            "SELECT u.iduser, COALESCE(k.namakaryawan, u.iduser), COALESCE(u.\"level\",'') FROM mduser u LEFT JOIN mdkaryawan k ON k.kodekaryawan = u.kodekaryawan
+             WHERE COALESCE(u.aktif,1) != 0 ORDER BY u.iduser",
         )
         .map_err(e)?;
-    let v = st
-        .query_map([], |r| Ok(json!({ "iduser": r.get::<_, String>(0)?, "nama": r.get::<_, String>(1)? })))
+    let semua = st
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))
         .map_err(e)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(e)?;
-    Ok(v)
+    let pilih = |cocok: fn(&str) -> bool| semua.iter().filter(|a| cocok(&a.2)).cloned().collect::<Vec<_>>();
+    let manager = pilih(|l| l == "Manager");
+    if !manager.is_empty() {
+        return Ok(manager);
+    }
+    let pengelola = pilih(|l| l != "Kasir" && l != "Lainnya");
+    Ok(if pengelola.is_empty() { semua } else { pengelola })
+}
+
+/// Akun `iduser` (huruf besar-kecil dibedakan) kalau boleh memakai kode reset, lihat `akun_reset`.
+fn akun_boleh_reset(conn: &Connection, iduser: &str) -> Res<User> {
+    let boleh = akun_reset(conn)?.iter().any(|a| a.0 == iduser);
+    match auth::load(conn, iduser)? {
+        Some((_, user, _)) if boleh && user.iduser == iduser => Ok(user),
+        Some((_, user, 0)) if user.iduser == iduser && user.level == "Manager" => Err("Akun ini sedang dinonaktifkan, jadi kata sandinya tidak bisa direset.".into()),
+        _ => Err("Akun Manager itu tidak ditemukan.".into()),
+    }
+}
+
+/// Akun yang ditawarkan di dialog Lupa Kata Sandi: `iduser` persis seperti tersimpan, nama karyawan, dan levelnya.
+/// Level selain Manager berarti toko ini tidak punya Manager aktif.
+pub fn daftar_manager(conn: &Connection) -> Res<Vec<Value>> {
+    Ok(akun_reset(conn)?.into_iter().map(|(iduser, nama, level)| json!({ "iduser": iduser, "nama": nama, "level": level })).collect())
 }
 
 /// Kode permintaan untuk satu Manager (`XXXX-XXXX`). Permintaan yang masih berlaku dipakai lagi.
 pub fn minta_kode_pada(conn: &Connection, iduser: &str, sekarang: i64) -> Res<String> {
-    manager_aktif(conn, iduser)?;
+    akun_boleh_reset(conn, iduser)?;
     let ada: Option<(String, i64, i64)> = conn
         .query_row("SELECT kode, dibuat, salah FROM reset_manager WHERE iduser = ?1", params![iduser], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
         .optional()
@@ -138,8 +150,9 @@ pub fn minta_kode_pada(conn: &Connection, iduser: &str, sekarang: i64) -> Res<St
 }
 
 /// Periksa kode reset. Kalau cocok, password baru disimpan dan akunnya dikembalikan (untuk langsung masuk).
+/// Akun yang belum Manager (toko tanpa Manager aktif, lihat `akun_reset`) sekaligus menjadi Manager.
 pub fn periksa_pada(conn: &mut Connection, kunci: &[u8], iduser: &str, kode_reset: &str, password_baru: &str, sekarang: i64) -> Res<User> {
-    let mut user = manager_aktif(conn, iduser)?;
+    let mut user = akun_boleh_reset(conn, iduser)?;
     let minta_lagi = "Silakan minta kode baru, lalu kirim ke pengembang KasirJet.";
     let Some((kode, dibuat, salah)) = conn
         .query_row("SELECT kode, dibuat, salah FROM reset_manager WHERE iduser = ?1", params![iduser], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?)))
@@ -171,18 +184,24 @@ pub fn periksa_pada(conn: &mut Connection, kunci: &[u8], iduser: &str, kode_rese
     let hash = auth::hash(password_baru)?;
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(e)?;
     tx.execute(
-        "UPDATE mduser SET pswduser = ?1, tglupdate = date('now','localtime'), jamupdate = time('now','localtime') WHERE iduser = ?2",
+        "UPDATE mduser SET pswduser = ?1, \"level\" = 'Manager', tglupdate = date('now','localtime'), jamupdate = time('now','localtime') WHERE iduser = ?2",
         params![hash, iduser],
     )
     .map_err(e)?;
     tx.execute("DELETE FROM reset_manager WHERE iduser = ?1", params![iduser]).map_err(e)?;
+    let catatan = if user.level == "Manager" {
+        format!("Password Manager {iduser} direset dengan kode dari pengembang")
+    } else {
+        format!("Akun {iduser} ({}) dijadikan Manager dengan kode dari pengembang", user.level)
+    };
     tx.execute(
         "INSERT INTO applog (tgl, jam, kodekaryawan, keterangan, noref) VALUES (date('now','localtime'), time('now','localtime'), ?1, ?2, '')",
-        params![user.kodekaryawan, format!("Password Manager {iduser} direset dengan kode dari pengembang")],
+        params![user.kodekaryawan, catatan],
     )
     .map_err(e)?;
     tx.commit().map_err(e)?;
     user.must_change = false;
+    user.level = "Manager".into();
     Ok(user)
 }
 

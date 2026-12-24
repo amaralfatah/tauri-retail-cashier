@@ -147,7 +147,7 @@ pub fn poin_koreksi(db: &Db, session: &Session, kode: String, poin_baru: f64) ->
 
 pub fn koreksi(conn: &mut Connection, user: &User, kode: &str, poin_baru: f64) -> Res<Value> {
     if user.level == "Kasir" {
-        return Err("Akun kasir tidak bisa mengoreksi poin. Silakan minta supervisor atau pemilik.".into());
+        return Err("Akun kasir tidak bisa mengoreksi poin. Silakan minta Admin atau Manager.".into());
     }
     if poin_baru.fract() != 0.0 || poin_baru < 0.0 {
         return Err("Isi poin yang benar dengan bilangan bulat, 0 atau lebih.".into());

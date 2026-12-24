@@ -11,7 +11,7 @@ fn setup() -> (Connection, std::path::PathBuf) {
     std::fs::create_dir_all(&dir).unwrap();
     let conn = db::open(&dir.join("t.db")).unwrap();
     conn.execute_batch(
-        "INSERT INTO mduser (iduser, pswduser, kodekaryawan, \"level\", aktif) VALUES ('Dewi', 'x', '-', 'Supervisor', 1), ('kasir', 'x', '-', 'Kasir', 1), ('baru', 'x', '-', 'Supervisor', 1);",
+        "INSERT INTO mduser (iduser, pswduser, kodekaryawan, \"level\", aktif) VALUES ('Dewi', 'x', '-', 'Admin', 1), ('kasir', 'x', '-', 'Kasir', 1), ('baru', 'x', '-', 'Admin', 1);",
     )
     .unwrap();
     (conn, dir)
@@ -36,7 +36,7 @@ fn simpan_akses_mengisi_menu_dan_menyaring() {
 
     let boleh = ids(&c, &["mnMDDataBarang", "mnTRTrPenjualan", "mnTRReturJual"]);
     simpan_akses(&mut c, &mgr, "Dewi", &boleh).unwrap();
-    let dewi = user("DEWI", "Supervisor"); // huruf besar/kecil tidak dibedakan
+    let dewi = user("DEWI", "Admin"); // huruf besar/kecil tidak dibedakan
     let ditolak = menu_ditolak(&c, &dewi).unwrap();
     assert!(!ditolak.contains(&"mnMDDataBarang".to_string()));
     assert!(ditolak.contains(&"mnMDDataPelanggan".to_string()));
@@ -54,7 +54,7 @@ fn simpan_akses_mengisi_menu_dan_menyaring() {
     assert_eq!(akses(&c, "mnMDDataBarang"), 1);
 
     // Pengguna lain, dan pengguna tanpa baris, tidak terpengaruh.
-    assert!(menu_ditolak(&c, &user("baru", "Supervisor")).unwrap().is_empty());
+    assert!(menu_ditolak(&c, &user("baru", "Admin")).unwrap().is_empty());
     // Manager tidak pernah dibatasi, bahkan kalau ada barisnya.
     simpan_akses(&mut c, &mgr, "admin", &[]).unwrap_or(());
     assert!(menu_ditolak(&c, &user("Dewi", "Manager")).unwrap().is_empty());
@@ -77,11 +77,11 @@ fn menu_tanpa_baris_mengikuti_aturan_level_dan_data_lama() {
     )
     .unwrap();
     // Salah satu baris mengizinkan: menu terbuka.
-    assert!(menu_ditolak(&c, &user("Admin", "Supervisor")).unwrap().is_empty());
+    assert!(menu_ditolak(&c, &user("Admin", "Admin")).unwrap().is_empty());
     c.execute("UPDATE mdusermenu SET akses = 0", []).unwrap();
-    assert_eq!(menu_ditolak(&c, &user("admin", "Supervisor")).unwrap(), vec!["mnMDDataBarang".to_string()]);
+    assert_eq!(menu_ditolak(&c, &user("admin", "Admin")).unwrap(), vec!["mnMDDataBarang".to_string()]);
     // Menu yang tidak punya baris (mnKeuangan) tidak ikut ditolak.
-    assert!(require_menu(&c, &user("admin", "Supervisor"), "mnKeuangan").is_ok());
+    assert!(require_menu(&c, &user("admin", "Admin"), "mnKeuangan").is_ok());
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -91,10 +91,10 @@ fn hanya_pengelola_mengatur_akses() {
     let err = simpan_akses(&mut c, &user("kasir", "Kasir"), "Dewi", &[]).unwrap_err();
     assert!(err.contains("mengelola pengguna"));
     assert!(daftar_akses(&c, &user("kasir", "Kasir"), "Dewi").is_err());
-    // Supervisor tidak boleh mengubah hak Manager.
+    // Admin tidak boleh mengubah hak Manager.
     c.execute("INSERT INTO mduser (iduser, pswduser, kodekaryawan, \"level\", aktif) VALUES ('bos','x','-','Manager',1)", []).unwrap();
-    assert!(simpan_akses(&mut c, &user("Dewi", "Supervisor"), "bos", &[]).is_err());
-    assert!(simpan_akses(&mut c, &user("Dewi", "Supervisor"), "tidakada", &[]).is_err());
+    assert!(simpan_akses(&mut c, &user("Dewi", "Admin"), "bos", &[]).is_err());
+    assert!(simpan_akses(&mut c, &user("Dewi", "Admin"), "tidakada", &[]).is_err());
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -102,7 +102,7 @@ fn hanya_pengelola_mengatur_akses() {
 fn backup_dan_cek_boleh_lewat_menu_database_atau_alat_bantu() {
     let (mut c, _d) = setup();
     let mgr = user("admin", "Manager");
-    let dewi = user("Dewi", "Supervisor");
+    let dewi = user("Dewi", "Admin");
     daftar_akses(&c, &mgr, "Dewi").unwrap();
     // Hanya Alat Bantu: boleh. Hanya Database: boleh. Keduanya mati: ditolak.
     let b = ids(&c, &["mnPengaturanAlat"]);

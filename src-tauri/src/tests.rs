@@ -141,7 +141,7 @@ fn kelola_pengguna() {
     let (c, _d) = setup();
     c.execute("INSERT INTO mdkaryawan (kodekaryawan,namakaryawan) VALUES ('E9','Dewi')", []).unwrap();
     let pemilik = User { iduser: "bos".into(), ..user("Manager") };
-    let spv = User { iduser: "spv".into(), ..user("Supervisor") };
+    let spv = User { iduser: "spv".into(), ..user("Admin") };
 
     assert!(simpan_user(&c, &user("Kasir"), &map(json!({"iduser":"x","level":"Kasir"})), true).is_err(), "kasir tidak boleh");
     assert!(hapus_user(&c, &user("Kasir"), "x").is_err());
@@ -158,19 +158,23 @@ fn kelola_pengguna() {
     hapus_user(&c, &pemilik, "a").unwrap();
 
     // Ubah level dan isi password; password kosong berikutnya tidak menghapus hash.
-    simpan_user(&c, &pemilik, &map(json!({"iduser":"dewi","level":"Supervisor","kodekaryawan":"E9","password":"rahasia1"})), false).unwrap();
+    simpan_user(&c, &pemilik, &map(json!({"iduser":"dewi","level":"Admin","kodekaryawan":"E9","password":"rahasia1"})), false).unwrap();
     let h: String = c.query_row("SELECT pswduser FROM mduser WHERE iduser='dewi'", [], |r| r.get(0)).unwrap();
     assert!(h.starts_with("$argon2"), "{h}");
     simpan_user(&c, &pemilik, &map(json!({"iduser":"dewi","level":"Kasir","kodekaryawan":"E9","password":""})), false).unwrap();
     let h2: String = c.query_row("SELECT pswduser FROM mduser WHERE iduser='dewi'", [], |r| r.get(0)).unwrap();
     assert_eq!(h, h2);
 
-    // Level lain dari combo aslinya: Direktur dan Lainnya.
-    simpan_user(&c, &spv, &map(json!({"iduser":"dir","level":"Direktur"})), true).unwrap();
-    simpan_user(&c, &spv, &map(json!({"iduser":"lain","level":"Lainnya"})), true).unwrap();
-    assert_eq!(count(&c, "SELECT COUNT(*) FROM mduser WHERE level IN ('Direktur','Lainnya')"), 2);
+    // Level lama tidak bisa dipilih lagi. Akun Lainnya yang sudah ada tetap bisa disimpan tanpa mengubah levelnya.
+    for l in ["Direktur", "Supervisor", "Lainnya"] {
+        assert!(simpan_user(&c, &spv, &map(json!({"iduser":"lain","level":l})), true).unwrap_err().contains("Level"), "{l}");
+    }
+    c.execute("INSERT INTO mduser (iduser, kodekaryawan, \"level\", aktif) VALUES ('lain', '-', 'Lainnya', 1)", []).unwrap();
+    simpan_user(&c, &spv, &map(json!({"iduser":"lain","level":"Lainnya"})), false).unwrap();
+    assert!(simpan_user(&c, &spv, &map(json!({"iduser":"lain","level":"Direktur"})), false).is_err());
+    assert_eq!(count(&c, "SELECT COUNT(*) FROM mduser WHERE level = 'Lainnya'"), 1);
 
-    // Supervisor tidak boleh memberi atau mengubah level Manager.
+    // Admin tidak boleh memberi atau mengubah level Manager.
     assert!(simpan_user(&c, &spv, &map(json!({"iduser":"b","level":"Manager"})), true).is_err());
     simpan_user(&c, &pemilik, &map(json!({"iduser":"bos2","level":"Manager"})), true).unwrap();
     assert!(simpan_user(&c, &spv, &map(json!({"iduser":"bos2","level":"Kasir"})), false).is_err());

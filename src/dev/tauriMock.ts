@@ -8,7 +8,8 @@ import menuData from "../vb/menu.json";
 
 type Row = Record<string, any>;
 
-/** `?simulasiLevel=Kasir` (atau Supervisor) masuk dengan level itu. `?tolak=mnMDDataPelanggan,...` mematikan menu itu di Hak Akses pengguna yang masuk. */
+/** `?simulasiManager=ADMIN` atau `=tidak-ada` mengatur akun di dialog Lupa Kata Sandi (akun Manager bernama itu, atau toko tanpa Manager).
+ * `?simulasiLevel=Kasir` (atau Admin) masuk dengan level itu. `?tolak=mnMDDataPelanggan,...` mematikan menu itu di Hak Akses pengguna yang masuk. */
 const param = new URLSearchParams(window.location.search);
 const user = { iduser: "admin", kodekaryawan: "K001", namakaryawan: "Administrator", level: param.get("simulasiLevel") ?? "Manager", must_change: false };
 const users: Row[] = [
@@ -362,14 +363,18 @@ mockIPC((cmdAsli, argsAsli) => {
       return new URLSearchParams(window.location.search).has("tanpaLogin") ? null : user;
     case "login": return user;
     /* ---- Lupa kata sandi Manager: kode permintaan tetap, kode reset = hasil kunci uji (31RV-9R1H-EZQY) ---- */
-    case "reset_daftar_manager": return [{ iduser: "admin", nama: "Administrator" }];
+    case "reset_daftar_manager": {
+      const m = param.get("simulasiManager");
+      if (m === "tidak-ada") return [{ iduser: "admin", nama: "Administrator", level: "Admin" }];
+      return [{ iduser: m ?? "admin", nama: m ?? "Administrator", level: "Manager" }];
+    }
     case "reset_minta_kode": return "7KQ2-M9XA";
     case "reset_periksa": {
       const norm = String(a.kodeReset ?? "").toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
       if (norm.length !== 12) throw "Kode reset terdiri dari 12 huruf dan angka, mis. XXXX-XXXX-XXXX. Periksa lagi kode dari pengembang.";
       if (norm !== "31RV9R1HEZQY") throw "Kode reset belum cocok. Periksa lagi kodenya. Sisa kesempatan: 4.";
       if (!a.passwordBaru) throw "Kata sandi baru belum diisi.";
-      return user;
+      return { ...user, iduser: a.iduser, level: "Manager" };
     }
     case "daftar_printer": return ["EPSON TM-T82", "POS-58", "Microsoft Print to PDF"];
     case "cetak_langsung": case "buka_laci": return null;

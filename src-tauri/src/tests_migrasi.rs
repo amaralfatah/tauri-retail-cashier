@@ -402,3 +402,39 @@ fn versi_empat_naik_ke_lima_dengan_tabel_reset_manager_dan_data_utuh() {
     let nama: String = c.query_row("SELECT namabarang FROM mdbarang WHERE kodebarang='A1'", [], |r| r.get(0)).unwrap();
     assert_eq!(nama, "Sabun");
 }
+
+#[test]
+fn versi_lima_naik_ke_enam_level_lama_menjadi_admin_dan_data_utuh() {
+    let d = Dir::new();
+    let p = d.0.join("v5.db");
+    {
+        let c = Connection::open(&p).unwrap();
+        c.execute_batch(db::SCHEMA).unwrap();
+        c.execute_batch(
+            "INSERT INTO mduser (iduser, pswduser, kodekaryawan, \"level\", aktif) VALUES
+               ('ADMIN','h1','-','Manager',1), ('Admin','h2','E1','Supervisor',1), ('dir','h3','-','Direktur',0),
+               ('lain','h4','-','Lainnya',1), ('kasir','h5','-','Kasir',1);
+             INSERT INTO mdusermenu (iduser, idmenu, akses) VALUES ('Admin','01',0);
+             INSERT INTO mdpelanggan (kodepelanggan, namapelanggan, \"level\") VALUES ('C1','Bu Rina','Supervisor');
+             PRAGMA user_version = 5;",
+        )
+        .unwrap();
+    }
+    for _ in 0..2 {
+        let c = db::open(&p).unwrap();
+        assert_eq!(ver(&c), migrasi::versi_terbaru());
+        let isi: Vec<String> = c
+            .prepare("SELECT iduser || '|' || pswduser || '|' || kodekaryawan || '|' || \"level\" || '|' || aktif FROM mduser ORDER BY pswduser")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(isi, ["ADMIN|h1|-|Manager|1", "Admin|h2|E1|Admin|1", "dir|h3|-|Admin|0", "lain|h4|-|Lainnya|1", "kasir|h5|-|Kasir|1"]);
+        // Hak akses menu dan level harga pelanggan tidak ikut berubah.
+        assert_eq!(c.query_row("SELECT akses FROM mdusermenu WHERE iduser = 'Admin'", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        assert_eq!(c.query_row("SELECT \"level\" FROM mdpelanggan", [], |r| r.get::<_, String>(0)).unwrap(), "Supervisor");
+        // Diulang dari versi 5 hasilnya sama.
+        c.execute_batch("PRAGMA user_version = 5").unwrap();
+    }
+}

@@ -503,6 +503,8 @@ pub fn bangun_sqlite(sumber: &dyn Sumber, tujuan: &Path, progres: &mut dyn FnMut
         hasil.push(HasilTabel { tabel: tabel.to_string(), nama: nama.to_string(), jumlah });
         progres(Progres { tahap: "baca", tabel: tabel.to_string(), nama: nama.to_string(), ke: i + 1, dari: URUTAN.len(), jumlah });
     }
+    // Langkah migrasi tidak jalan untuk data pindahan, jadi level lama disamakan di sini.
+    crate::auth::samakan_level(&tx)?;
     tx.commit().map_err(e)?;
     conn.pragma_update(None, "foreign_keys", "ON").map_err(e)?;
     let rusak: Vec<String> = {

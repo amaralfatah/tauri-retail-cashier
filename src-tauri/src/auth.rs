@@ -156,7 +156,7 @@ pub fn verifikasi_pengelola(conn: &rusqlite::Connection, iduser: &str, password:
     if let Some(u) = aktif.iter().find(|u| u.level != "Kasir" && u.level != "Lainnya") {
         return Ok(u.clone());
     }
-    Err(format!("Akun ini berlevel {}, jadi tidak bisa memberi izin. Minta supervisor atau pemilik toko yang masuk.", first.level))
+    Err(format!("Akun ini berlevel {}, jadi tidak bisa memberi izin. Minta Admin atau Manager yang masuk.", first.level))
 }
 
 #[perintah]
@@ -201,7 +201,7 @@ pub fn get_settings(db: &Db) -> Res<Value> {
 pub fn save_settings(db: &Db, session: &Session, data: Map<String, Value>) -> Res<()> {
     let user = session.user()?;
     if user.level == "Kasir" {
-        return Err("Hanya pemilik atau supervisor yang bisa mengubah pengaturan.".into());
+        return Err("Hanya Admin atau Manager yang bisa mengubah pengaturan.".into());
     }
     let conn = db.lock()?;
     require_menu(&conn, &user, "mnPengaturanProgram")?;
@@ -224,8 +224,15 @@ pub fn list_users(db: &Db, session: &Session) -> Res<Vec<Value>> {
     rows(&conn, "SELECT u.iduser, u.kodekaryawan, k.namakaryawan, u.\"level\", u.aktif, (u.pswduser IS NULL) AS belum_ada_password FROM mduser u LEFT JOIN mdkaryawan k ON k.kodekaryawan = u.kodekaryawan ORDER BY u.iduser", [])
 }
 
-/// Isi combo Level di FrmZPengguna aslinya, urut sama (sub di 0x869f80).
-const LEVELS: &[&str] = &["Kasir", "Supervisor", "Manager", "Direktur", "Lainnya"];
+/// Level yang bisa dipilih. Aplikasi lama punya lima (Kasir, Supervisor, Manager, Direktur, Lainnya); Supervisor dan Direktur
+/// haknya sama dan sekarang menjadi Admin (`samakan_level`). Akun Lainnya yang sudah ada tetap jalan, tetapi tidak bisa dipilih lagi.
+const LEVELS: &[&str] = &["Kasir", "Admin", "Manager"];
+
+/// Ubah level lama Supervisor dan Direktur menjadi Admin. Aman diulang. Dipakai migrasi dan pemindahan dari Toko Pro lama.
+pub(crate) fn samakan_level(conn: &rusqlite::Connection) -> Res<()> {
+    conn.execute("UPDATE mduser SET \"level\" = 'Admin' WHERE UPPER(TRIM(\"level\")) IN ('SUPERVISOR', 'DIREKTUR')", []).map_err(e)?;
+    Ok(())
+}
 
 fn teks(data: &Map<String, Value>, k: &str) -> String {
     data.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string()
@@ -233,7 +240,7 @@ fn teks(data: &Map<String, Value>, k: &str) -> String {
 
 fn hanya_pengelola(actor: &User) -> Res<()> {
     if actor.level == "Kasir" {
-        return Err("Hanya pemilik atau supervisor yang bisa mengelola pengguna.".into());
+        return Err("Hanya Admin atau Manager yang bisa mengelola pengguna.".into());
     }
     Ok(())
 }
@@ -250,7 +257,7 @@ fn satu_akun_per_karyawan(conn: &rusqlite::Connection, actor: &User, id: &str, k
             return Err(format!("Karyawan ini sudah memakai akun {uid} yang sedang Anda pakai, jadi akunnya tidak bisa diganti."));
         }
         if lvl == "Manager" && actor.level != "Manager" {
-            return Err(format!("Karyawan ini sudah punya akun {uid} berlevel Manager. Hanya pemilik yang bisa menggantinya."));
+            return Err(format!("Karyawan ini sudah punya akun {uid} berlevel Manager. Hanya akun Manager yang bisa menggantinya."));
         }
     }
     for (uid, _) in &lain {
@@ -274,11 +281,14 @@ pub fn simpan_user(conn: &rusqlite::Connection, actor: &User, data: &Map<String,
     if id.chars().count() > 30 {
         return Err("Nama pengguna terlalu panjang. Pakai maksimal 30 karakter.".into());
     }
-    if !LEVELS.contains(&level.as_str()) {
+    let lama = load(conn, &id)?;
+    // Level yang tidak ditawarkan lagi (Lainnya) hanya boleh tetap dipakai akun yang memang sudah memakainya.
+    let tetap = !baru && !level.is_empty() && lama.as_ref().is_some_and(|(_, u, _)| u.level == level);
+    if !LEVELS.contains(&level.as_str()) && !tetap {
         return Err("Level belum dipilih.".into());
     }
     if level == "Manager" && actor.level != "Manager" {
-        return Err("Hanya pemilik yang bisa memberi level Manager.".into());
+        return Err("Hanya akun Manager yang bisa memberi level Manager.".into());
     }
     let kar = if kar.is_empty() { "-".to_string() } else { kar };
     if kar != "-" {
@@ -287,7 +297,6 @@ pub fn simpan_user(conn: &rusqlite::Connection, actor: &User, data: &Map<String,
             return Err("Karyawan yang Anda pilih tidak ditemukan.".into());
         }
     }
-    let lama = load(conn, &id)?;
     if baru {
         if lama.is_some() {
             return Err(format!("Nama pengguna {id} sudah dipakai. Pilih nama lain."));
@@ -303,7 +312,7 @@ pub fn simpan_user(conn: &rusqlite::Connection, actor: &User, data: &Map<String,
     }
     let Some((_, ada, _)) = lama else { return Err("Pengguna yang Anda pilih tidak ditemukan.".into()) };
     if ada.level == "Manager" && actor.level != "Manager" {
-        return Err("Hanya pemilik yang bisa mengubah pengguna berlevel Manager.".into());
+        return Err("Hanya akun Manager yang bisa mengubah pengguna berlevel Manager.".into());
     }
     if id == actor.iduser {
         if level != ada.level {
@@ -332,7 +341,7 @@ pub fn hapus_user(conn: &rusqlite::Connection, actor: &User, iduser: &str) -> Re
     }
     let Some((_, ada, _)) = load(conn, iduser)? else { return Err("Pengguna yang Anda pilih tidak ditemukan.".into()) };
     if ada.level == "Manager" && actor.level != "Manager" {
-        return Err("Hanya pemilik yang bisa menghapus pengguna berlevel Manager.".into());
+        return Err("Hanya akun Manager yang bisa menghapus pengguna berlevel Manager.".into());
     }
     conn.execute("DELETE FROM mdusermenu WHERE iduser = ?1", params![iduser]).map_err(e)?;
     conn.execute("DELETE FROM mduser WHERE iduser = ?1", params![iduser]).map_err(e)?;
@@ -439,7 +448,7 @@ pub fn simpan_akses(conn: &mut rusqlite::Connection, actor: &User, iduser: &str,
     hanya_pengelola(actor)?;
     let Some((_, target, _)) = load(conn, iduser)? else { return Err("Pengguna yang Anda pilih tidak ditemukan.".into()) };
     if target.level == "Manager" && actor.level != "Manager" {
-        return Err("Hanya pemilik yang bisa mengubah hak akses pengguna berlevel Manager.".into());
+        return Err("Hanya akun Manager yang bisa mengubah hak akses pengguna berlevel Manager.".into());
     }
     isi_menu(conn)?;
     let menus = rows(conn, "SELECT idmenu, parent FROM mdmenu WHERE COALESCE(aktif,1) = 1 ORDER BY idmenu", [])?;

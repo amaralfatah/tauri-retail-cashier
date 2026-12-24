@@ -1,4 +1,4 @@
-//! Uji Verifikasi Admin: izin supervisor untuk Kasir, tanda izin sekali pakai, dan harga jual dari margin.
+//! Uji Verifikasi Admin: izin Admin untuk Kasir, tanda izin sekali pakai, dan harga jual dari margin.
 
 use crate::auth::{self, User};
 use crate::db;
@@ -54,7 +54,7 @@ fn input(items: Vec<Item>, bayar: f64) -> TransInput {
 fn ditolak(r: Result<Value, String>, bagian: &str) {
     let err = r.unwrap_err();
     assert!(err.contains(bagian), "pesan harusnya memuat {bagian:?}, tetapi: {err}");
-    assert!(!err.starts_with(TANDA), "tidak ada izin supervisor lagi: {err}");
+    assert!(!err.starts_with(TANDA), "tidak ada izin Admin lagi: {err}");
 }
 
 fn jumlah_trans(c: &Connection) -> i64 {
@@ -68,7 +68,7 @@ fn kasir_tanpa_izin_harga_ditolak_server() {
     ditolak(trans::penjualan(&mut c, &user("Kasir"), &input(vec![item("PCS", 1.0, 1.0, 5500.0)], 5500.0)), "Harga jual");
     assert_eq!(jumlah_trans(&c), 0, "tidak ada yang tersimpan");
     // Level lain bebas mengubah harga.
-    assert_eq!(trans::penjualan(&mut c, &user("Supervisor"), &input(vec![item("PCS", 1.0, 1.0, 5500.0)], 5500.0)).unwrap()["total"], 5500.0);
+    assert_eq!(trans::penjualan(&mut c, &user("Admin"), &input(vec![item("PCS", 1.0, 1.0, 5500.0)], 5500.0)).unwrap()["total"], 5500.0);
     // Izin harga aktif: Kasir juga boleh.
     atur(&c, 1, 1, 1, 0);
     trans::penjualan(&mut c, &user("Kasir"), &input(vec![item("PCS", 1.0, 1.0, 5000.0)], 5000.0)).unwrap();
@@ -97,11 +97,11 @@ fn diskon_ditolak_untuk_kasir_kalau_izin_diskon_mati() {
     let mut inp = input(vec![item("PCS", 1.0, 2.0, 6000.0)], 12000.0);
     inp.items[0].disknilai = 500.0;
     ditolak(trans::penjualan(&mut c, &user("Kasir"), &inp), "Diskon");
-    // Supervisor boleh memberi diskon; begitu juga Kasir kalau izin diskon aktif.
+    // Admin boleh memberi diskon; begitu juga Kasir kalau izin diskon aktif.
     inp.items[0].disknilai = 0.0;
     inp.diskonnilai = 1000.0;
     inp.jmlbayar = 11000.0;
-    trans::penjualan(&mut c, &user("Supervisor"), &inp).unwrap();
+    trans::penjualan(&mut c, &user("Admin"), &inp).unwrap();
     atur(&c, 1, 1, 1, 0);
     trans::penjualan(&mut c, &user("Kasir"), &inp).unwrap();
 }
@@ -111,7 +111,7 @@ fn stok_tidak_boleh_minus_untuk_semua_level_kalau_izin_stok_mati() {
     let (mut c, _d) = setup();
     atur(&c, 1, 1, 0, 0);
     // 9 BOX isi 12 = 108 > stok 100.
-    for level in ["Kasir", "Supervisor", "Manager"] {
+    for level in ["Kasir", "Admin", "Manager"] {
         ditolak(trans::penjualan(&mut c, &user(level), &input(vec![item("BOX", 12.0, 9.0, 60000.0)], 540000.0)), "Stok tidak mencukupi");
     }
     assert_eq!(jumlah_trans(&c), 0);
@@ -136,7 +136,7 @@ fn batas_kredit_terlampaui_tanya_ya_tidak_kalau_konfirmasi_aktif() {
     let err = trans::penjualan(&mut c, &user("Kasir"), &kredit_besar()).unwrap_err();
     assert!(err.starts_with(trans::TANDA_KONFIRMASI) && err.contains("batas kredit maksimal") && err.contains("Apakah transaksi akan dilanjutkan?"), "{err}");
     assert_eq!(jumlah_trans(&c), 0);
-    // Jawab Ya: lanjut tanpa izin supervisor.
+    // Jawab Ya: lanjut tanpa izin Admin.
     let mut ya = kredit_besar();
     ya.lanjutkredit = true;
     assert_eq!(trans::penjualan(&mut c, &user("Kasir"), &ya).unwrap()["total"], 60000.0);
@@ -169,7 +169,7 @@ fn hapus_order_pending_kas_butuh_izin_untuk_kasir_dan_lainnya() {
         assert!(err.starts_with(TANDA), "{level}: {err}");
         assert!(izin::periksa_hapus(&user(level), true).is_ok());
     }
-    for level in ["Manager", "Supervisor"] {
+    for level in ["Manager", "Admin"] {
         assert!(izin::periksa_hapus(&user(level), false).is_ok(), "{level} langsung boleh");
     }
 }
@@ -205,12 +205,12 @@ fn galat(c: &Connection, id: &str, sandi: &str) -> String {
 #[test]
 fn verifikasi_hanya_untuk_pengelola_aktif_dengan_sandi_benar() {
     let (c, _d) = setup();
-    buat_user(&c, "spv", "Supervisor", "rahasia1");
+    buat_user(&c, "spv", "Admin", "rahasia1");
     buat_user(&c, "kas", "Kasir", "rahasia2");
     buat_user(&c, "off", "Manager", "rahasia3");
     c.execute("UPDATE mduser SET aktif = 0 WHERE iduser = 'off'", []).unwrap();
 
-    assert_eq!(auth::verifikasi_pengelola(&c, "spv", "rahasia1").map(|u| u.level), Ok("Supervisor".to_string()));
+    assert_eq!(auth::verifikasi_pengelola(&c, "spv", "rahasia1").map(|u| u.level), Ok("Admin".to_string()));
     assert!(galat(&c, "spv", "salah").contains("salah"));
     assert!(galat(&c, "tidakada", "x").contains("salah"));
     assert!(galat(&c, "kas", "rahasia2").contains("Kasir"));
@@ -278,5 +278,5 @@ fn penjualan_dari_order_mengikuti_aturan_yang_sama() {
     let no = so["notrans"].as_str().unwrap().to_string();
     let murah = input(vec![item("PCS", 1.0, 1.0, 5500.0)], 5500.0);
     ditolak(crate::order::penjualan_dari_order(&mut c, &user("Kasir"), &murah, &no), "Harga jual");
-    crate::order::penjualan_dari_order(&mut c, &user("Supervisor"), &murah, &no).unwrap();
+    crate::order::penjualan_dari_order(&mut c, &user("Admin"), &murah, &no).unwrap();
 }

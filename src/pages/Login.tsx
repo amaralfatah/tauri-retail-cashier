@@ -34,12 +34,12 @@ function Dialog(props: { title: string; width: number; children: React.ReactNode
   );
 }
 
-export function Login(props: { namaUsaha?: string; onLogin: (u: User) => void }) {
+export function Login(props: { namaUsaha?: string; lupaAwal?: boolean; onLogin: (u: User) => void }) {
   const [iduser, setIduser] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [lupa, setLupa] = useState(false);
+  const [lupa, setLupa] = useState(!!props.lupaAwal);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (!lupa) focusCtl(root.current, "tNamaUser"); }, [lupa]);

@@ -9,7 +9,7 @@ import { ModalFrame } from "../vb/VbGrid";
 import { Alert } from "./Modal";
 
 /**
- * Verifikasi Admin (FrmZOtentikasi): supervisor atau pemilik toko memasukkan nama user dan kata sandi
+ * Verifikasi Admin (FrmZOtentikasi): Admin atau Manager memasukkan nama user dan kata sandi
  * untuk mengizinkan hal yang dibatasi bagi Kasir. `onOk` menerima tanda izin sekali pakai dari server.
  */
 export function Otentikasi(props: { alasan?: string; onOk: (tanda: string) => void; onBatal: () => void }) {
@@ -23,7 +23,7 @@ export function Otentikasi(props: { alasan?: string; onOk: (tanda: string) => vo
 
   const login = async () => {
     if (busy) return;
-    if (!nama.trim() || !sandi) return setErr("Isi nama user dan kata sandi supervisor dulu.");
+    if (!nama.trim() || !sandi) return setErr("Isi nama user dan kata sandi Admin atau Manager dulu.");
     setBusy(true);
     setErr("");
     try {
@@ -68,7 +68,7 @@ export function Otentikasi(props: { alasan?: string; onOk: (tanda: string) => vo
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-col gap-1" data-vb="tNamaUser">
             <Label className="text-xs font-medium text-foreground">Nama User</Label>
-            <Input aria-label="Nama User" value={nama} disabled={busy} onChange={(e) => setNama(e.target.value)} placeholder="Nama user supervisor / admin" className="h-8 text-xs" />
+            <Input aria-label="Nama User" value={nama} disabled={busy} onChange={(e) => setNama(e.target.value)} placeholder="Nama user Admin atau Manager" className="h-8 text-xs" />
           </div>
           <div className="flex flex-col gap-1" data-vb="tSandi">
             <Label className="text-xs font-medium text-foreground">Kata Sandi</Label>
