@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Kbd } from "@/components/ui/kbd";
 import { kasir, lama, pusat, type DeteksiLama, type RingkasanPindah } from "@/api/pusat";
+import { hurufDrive, lokasiAwal, type DataToko } from "@/api/lokasi";
 import { errText } from "../api";
+import { DaftarDataToko } from "../components/DaftarDataToko";
 import { Alert } from "../components/Modal";
 import { PilihanPeran, terapkanPeran, type IsianPeran } from "../components/PilihanPeran";
 import { SambungBatal, useIzinPusat } from "../components/PilihPusat";
@@ -49,7 +52,8 @@ function kalimatPengaturan(n: NasibPengaturan): string {
 type Layar =
   | { jenis: "memuat" }
   | { jenis: "pilihan" }
-  | { jenis: "konfirmasi"; peran: "pusat" | "kasir"; pusat: string | null; folder: string }
+  | { jenis: "data-ada"; data: DataToko[] }
+  | { jenis: "konfirmasi"; peran: "pusat" | "kasir"; pusat: string | null; folder: string; lokasiData?: string | null }
   | { jenis: "tunggu-tutup"; folder: string }
   | { jenis: "pindah" }
   | { jenis: "ringkasan-pusat"; hasil: RingkasanPindah; pengaturan: NasibPengaturan; sisa: string[] }
@@ -57,7 +61,7 @@ type Layar =
   | { jenis: "ringkasan-kasir"; pusat: string; pengaturan: NasibPengaturan; sisa: string[] };
 
 /** Kerangka satu kartu di tengah layar, sama untuk semua langkah. */
-function Kartu(props: { judul: string; atas?: string; children: ReactNode; kaki?: ReactNode; label?: string }) {
+export function Kartu(props: { judul: string; atas?: string; children: ReactNode; kaki?: ReactNode; label?: string }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-auto bg-muted/60 p-4">
       <div role="dialog" aria-modal="true" aria-label={props.label ?? props.judul}
@@ -67,7 +71,7 @@ function Kartu(props: { judul: string; atas?: string; children: ReactNode; kaki?
           <h1 className="text-base font-bold">{props.judul}</h1>
         </div>
         <div className="flex min-h-0 flex-col gap-3 overflow-auto p-5 text-sm">{props.children}</div>
-        {props.kaki && <div className="flex justify-end gap-2 border-t border-border bg-muted/30 px-5 py-3">{props.kaki}</div>}
+        {props.kaki && <div className="flex flex-wrap justify-end gap-2 border-t border-border bg-muted/30 px-5 py-3">{props.kaki}</div>}
       </div>
     </div>
   );
@@ -85,8 +89,9 @@ const Daftar = (props: { butir: string[] }) => (
 );
 
 /** Hal yang benar-benar perlu ditindaklanjuti pengguna setelah pindah (foto, izin Windows, atau pilihan lama yang diganti). */
-function daftarSisa(tidakCocok: number, gagal: number, izinGagal = false, nasib?: NasibPengaturan): string[] {
+function daftarSisa(tidakCocok: number, gagal: number, izinGagal = false, nasib?: NasibPengaturan, lokasiGagal = false): string[] {
   const s: string[] = [];
+  if (lokasiGagal) s.push("Data toko belum bisa disimpan di luar drive Windows. Coba pindahkan nanti di Pengaturan, Pengaturan Database.");
   for (const d of nasib?.diganti ?? []) s.push(`${d.charAt(0).toUpperCase()}${d.slice(1)}, karena pilihan lamanya tidak ada lagi di KasirJet.`);
   if (izinGagal) s.push("Komputer kasir belum bisa tersambung karena Windows belum mengizinkannya. Buka Pengaturan, Alat Bantu, Komputer Pusat, tekan Beri izin, lalu pilih Ya. Kalau Windows meminta kata sandi administrator, minta bantuan orang yang memasang komputer ini.");
   if (tidakCocok > 0) s.push(`Ada ${angka(tidakCocok)} foto yang namanya tidak sama dengan kode barang mana pun, jadi tidak ikut pindah. Foto itu tetap ada di folder Toko Pro lama.`);
@@ -108,11 +113,20 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
   const [info, setInfo] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [kemajuan, setKemajuan] = useState("");
+  /** Folder di luar drive Windows yang disarankan untuk toko baru, dan apakah pengguna memakainya. */
+  const [saran, setSaran] = useState<string | null>(null);
+  const [pakaiSaran, setPakaiSaran] = useState(true);
+  const [dipilih, setDipilih] = useState("");
+  /** Mencari data toko di drive yang penuh bisa memakan beberapa detik; beri tahu kalau tidak langsung selesai. */
+  const [lamaMencari, setLamaMencari] = useState(false);
+  useEffect(() => { const t = window.setTimeout(() => setLamaMencari(true), 800); return () => window.clearTimeout(t); }, []);
   /** Layar "menunggu Pusat" sudah lama diam: tawarkan menjadikan komputer ini Pusat. */
   const [lamaMenunggu, setLamaMenunggu] = useState(false);
   const hidup = useRef(true);
   /** Naik setiap layar berganti atau ditinggalkan, supaya pengulangan di layar lama berhenti. */
   const giliran = useRef(0);
+  /** Tempat data toko akan disimpan setelah diambil dari Toko Pro lama, untuk kartu konfirmasi yang tampil lagi bila pengambilannya gagal. */
+  const tujuanLama = useRef<string | null>(null);
 
   useEffect(() => { hidup.current = true; return () => { hidup.current = false; giliran.current += 1; }; }, []);
 
@@ -124,7 +138,23 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
     setLayar({ jenis: "pilihan" });
   }, []);
 
-  // Cari Toko Pro lama di komputer ini. Kasir yang sudah dikonfirmasi tetapi Pusatnya belum siap langsung menunggu lagi.
+  /** Cari Toko Pro lama di komputer ini. Tidak ada: pilihan biasa. */
+  const cariLama = useCallback(async (batal: () => boolean) => {
+    let d: DeteksiLama = { ada: false };
+    try { d = await lama.deteksi(); } catch { /* tanpa Toko Pro lama: pilihan biasa */ }
+    if (batal()) return;
+    if (d.ada && d.peran !== "tidakJelas") {
+      tujuanLama.current = d.lokasiData ?? null;
+      setLayar({ jenis: "konfirmasi", peran: d.peran, pusat: d.pusat, folder: d.folder, lokasiData: d.lokasiData });
+      return;
+    }
+    const nama = await kasir.namaLama().catch(() => null);
+    if (batal()) return;
+    if (nama) { setN((s) => (s.nama ? s : { ...s, nama })); setDariLama(true); }
+    setLayar({ jenis: "pilihan" });
+  }, []);
+
+  // Data KasirJet yang sudah ada (mis. setelah Windows dipasang ulang) ditawarkan lebih dulu, lalu Toko Pro lama. Kasir yang sudah dikonfirmasi tetapi Pusatnya belum siap langsung menunggu lagi.
   useEffect(() => {
     let batal = false;
     (async () => {
@@ -134,17 +164,15 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
         setLayar({ jenis: "menunggu-pusat", pusat: pusatSekarang, perawatan: false });
         return;
       }
-      let d: DeteksiLama = { ada: false };
-      try { d = await lama.deteksi(); } catch { /* tanpa Toko Pro lama: pilihan biasa */ }
+      const l = await lokasiAwal.cari().catch(() => null);
       if (batal) return;
-      if (d.ada && d.peran !== "tidakJelas") {
-        setLayar({ jenis: "konfirmasi", peran: d.peran, pusat: d.pusat, folder: d.folder });
+      setSaran(l?.saran ?? null);
+      if (l?.data.length) {
+        setDipilih(l.data[0].folder);
+        setLayar({ jenis: "data-ada", data: l.data });
         return;
       }
-      const nama = await kasir.namaLama().catch(() => null);
-      if (batal) return;
-      if (nama) { setN((s) => (s.nama ? s : { ...s, nama })); setDariLama(true); }
-      setLayar({ jenis: "pilihan" });
+      await cariLama(() => batal);
     })();
     return () => { batal = true; };
     // Hanya saat layar ini dibuka.
@@ -187,11 +215,11 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
       const { nasib } = await pakaiPengaturanLama("pusat");
       await muatStatusPusat();
       if (g !== giliran.current) return;
-      setLayar({ jenis: "ringkasan-pusat", hasil, pengaturan: nasib, sisa: daftarSisa(hasil.foto.tidakCocok, hasil.foto.gagal, !!hasil.izinWindows, nasib) });
+      setLayar({ jenis: "ringkasan-pusat", hasil, pengaturan: nasib, sisa: daftarSisa(hasil.foto.tidakCocok, hasil.foto.gagal, !!hasil.izinWindows, nasib, !!hasil.galatLokasi) });
     } catch (e) {
       if (g !== giliran.current) return;
       setErr(errText(e));
-      setLayar({ jenis: "konfirmasi", peran: "pusat", pusat: null, folder });
+      setLayar({ jenis: "konfirmasi", peran: "pusat", pusat: null, folder, lokasiData: tujuanLama.current });
     }
   }, []);
 
@@ -265,6 +293,13 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
     setErr("");
     setInfo("");
     try {
+      if (saran && pakaiSaran && n.mode !== "kasir") {
+        try { await lokasiAwal.simpan(); } catch {
+          setPakaiSaran(false);
+          setErr(`Data toko belum bisa disimpan di ${saran}. Tekan Lanjut untuk menyimpannya di drive Windows dulu. Anda bisa memindahkannya nanti di Pengaturan, Pengaturan Database.`);
+          return;
+        }
+      }
       await terapkanPeran(n, true, izin.minta);
       props.onSelesai();
     } catch (e) {
@@ -274,7 +309,44 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
     }
   };
 
-  if (layar.jenis === "memuat") return null;
+  /** Pakai data toko yang ditemukan. Komputer yang dulu Pusat jadi Pusat lagi, jadi Windows bisa meminta izin. */
+  const pakaiData = async () => {
+    if (sibuk || !dipilih) return;
+    setSibuk(true);
+    setErr("");
+    try {
+      await lokasiAwal.pakai(dipilih);
+      await muatStatusPusat();
+      props.onSelesai();
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  if (layar.jenis === "memuat") {
+    return lamaMencari ? (
+      <Kartu judul="Menyiapkan KasirJet"><Sedang><p>Kami sedang mencari data toko di komputer ini. Tunggu sebentar.</p></Sedang></Kartu>
+    ) : null;
+  }
+
+  if (layar.jenis === "data-ada") {
+    return (
+      <Kartu judul="Kami menemukan data toko Anda di komputer ini" label="Pakai data toko yang sudah ada"
+        kaki={<>
+          <Button type="button" variant="outline" className="h-8 text-xs font-semibold" disabled={sibuk} onClick={() => { setErr(""); void cariLama(() => !hidup.current); }}>Jangan pakai data ini</Button>
+          <Button type="button" autoFocus className="h-8 min-w-28 text-xs font-semibold" disabled={sibuk || !dipilih} onClick={() => void pakaiData()}>
+            <span>Pakai data ini</span><Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
+          </Button>
+        </>}>
+        <p>Barang, transaksi, pelanggan, dan foto Anda masih tersimpan. Anda bisa langsung memakainya tanpa restore, dan masuk dengan nama pengguna yang sama.</p>
+        <DaftarDataToko data={layar.data} dipilih={dipilih} onPilih={setDipilih} disabled={sibuk} />
+        <p className="text-xs text-foreground">Pengaturan printer disimpan di Windows, jadi periksa lagi di menu Pengaturan. Kalau Windows bertanya apakah KasirJet boleh menerima komputer kasir, pilih <strong>Ya</strong>.</p>
+        {err && <Alert>{err}</Alert>}
+      </Kartu>
+    );
+  }
 
   if (layar.jenis === "konfirmasi") {
     const l = layar;
@@ -289,6 +361,7 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
           </>}>
           <p>Komputer ini adalah tempat data toko Anda. KasirJet akan mengambil data barang, transaksi, pelanggan, dan pengguna dari Toko Pro lama, lalu menyiapkan komputer ini sebagai Pusat untuk komputer kasir lain.</p>
           <p><strong>Tutup dulu Toko Pro lama di semua komputer toko.</strong> Data di Toko Pro lama tidak diubah. Transaksi yang dibuat di Toko Pro lama setelah data diambil tidak ikut pindah.</p>
+          {l.lokasiData && <p>Data toko akan disimpan di <strong className="break-all">{l.lokasiData}</strong>, supaya tidak ikut terhapus saat Windows dipasang ulang.</p>}
           <p>Setelah data pindah, Windows akan bertanya apakah KasirJet boleh menerima komputer kasir. Pilih <strong>Ya</strong>.</p>
           {err && <Alert>{err}</Alert>}
         </Kartu>
@@ -340,6 +413,7 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
           Data dari Toko Pro lama sudah pindah: {angka(hasil.barang)} barang, {angka(hasil.transaksi)} transaksi, dan {angka(hasil.pelanggan)} pelanggan.
           {hasil.foto.tersalin > 0 ? ` ${angka(hasil.foto.tersalin)} foto barang ikut pindah.` : ""}
         </p>
+        <p>Data toko sekarang disimpan di <strong className="break-all">{hasil.lokasiData}</strong>.</p>
         <p>{kalimatPengaturan(pengaturan)}</p>
         <p className="text-xs text-muted-foreground">Komputer kasir lain bisa tersambung sendiri, tanpa izin Anda, sampai pukul 23.59 hari ini, atau sampai {MAKS_OTOMATIS} komputer sudah tersambung. Setelah itu, Manager perlu mengizinkan setiap komputer kasir baru. Di menu Komputer Pusat, Manager bisa menutup masa ini lebih awal dan memutuskan komputer yang tidak dikenal.</p>
         {hasil.galatServer && <Alert>{hasil.galatServer}</Alert>}
@@ -406,6 +480,15 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
         </Button>
       }>
       <PilihanPeran nilai={n} onUbah={setN} dariLama={dariLama} disabled={sibuk} onEnter={() => void lanjut()} autoFocus menunggu={izin.menunggu} onBatal={izin.batalkan} />
+      {saran && n.mode !== "kasir" && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3">
+          <Checkbox className="mt-0.5" checked={pakaiSaran} disabled={sibuk} onCheckedChange={(v) => setPakaiSaran(!!v)} />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm font-semibold break-all text-foreground">Simpan data toko di {saran}</span>
+            <span className="text-xs text-muted-foreground">Data di drive {hurufDrive(saran) || "ini"} tidak ikut terhapus saat Windows dipasang ulang.</span>
+          </span>
+        </label>
+      )}
       {info && <Alert kind="info">{info}</Alert>}
       {err && <div ref={pesanRef}><Alert>{err}</Alert></div>}
       {komputer?.perluMulaiUlang && <Alert kind="info">Tutup lalu buka lagi KasirJet supaya pilihan ini berlaku.</Alert>}

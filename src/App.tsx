@@ -45,12 +45,13 @@ import { GAMBAR_MENU } from "./vb/ikonMenu";
 import { CobaLagiDialog } from "./components/CobaLagiDialog";
 import { IkonStatusPusat, PeringatanPusat, ringkasStatus } from "./components/StatusPusat";
 import { KomputerPusat } from "./pages/KomputerPusat";
+import { DataHilang } from "./pages/DataHilang";
 import { PilihanAwal } from "./pages/PilihanAwal";
 import { toast } from "sonner";
 import { adaFotoLama, kirimFotoLama } from "./lib/fotoLama";
 import { kasirTersambungSekarang, muatStatusPusat, useStatusPusat } from "./lib/statusPusat";
 import "./vb/vb.css";
-import { cadanganSaatKeluar } from "./api/cadangan";
+import { backupGagal, cadanganSaatKeluar, teksBackupGagal } from "./api/cadangan";
 import { PembaruanDialog } from "./components/PembaruanDialog";
 import { bukaPembaruan, mulaiCekOtomatis, usePembaruan } from "./lib/pembaruan";
 
@@ -243,8 +244,13 @@ export default function App() {
     api.myMenus().then((l) => setDitolak(new Set(l))).catch(() => setDitolak(new Set()));
   }, [iduser]);
 
-  const reloadSetting = useCallback(async () => setSetting((await api.getSettings()) ?? {}), []);
-  useEffect(() => { reloadSetting().catch(() => undefined); api.dbPath().then(setDbPath).catch(() => undefined); }, [reloadSetting, mulaiKe]);
+  // Lokasi data ikut dibaca ulang, karena bisa dipindah di Pengaturan Database.
+  const reloadSetting = useCallback(async () => {
+    void api.dbPath().then((p) => setDbPath(p ?? "")).catch(() => undefined);
+    setSetting((await api.getSettings()) ?? {});
+  }, []);
+  // Di komputer kasir, data baru bisa dibaca dari Pusat setelah ada yang masuk.
+  useEffect(() => { reloadSetting().catch(() => undefined); }, [reloadSetting, mulaiKe, iduser, kasirTersambung]);
 
   // Menutup jendela (tombol X): di komputer Pusat yang masih punya kasir tersambung, atau kalau ada perubahan yang belum disimpan, tanya dulu. Selain itu buat cadangan otomatis, sama seperti menu Keluar.
   useEffect(() => {
@@ -302,7 +308,19 @@ export default function App() {
     pindah(p, undefined, undefined, kontak);
   };
 
+  // Backup otomatis yang gagal saat KasirJet ditutup diberitahukan ke Admin atau Manager yang masuk berikutnya.
+  const levelMasuk = user && !user.must_change ? user.level : null;
+  useEffect(() => {
+    if (!levelMasuk || levelMasuk === "Kasir") return;
+    const g = backupGagal.ambil();
+    if (g) pesan.alert(teksBackupGagal(g), "Backup otomatis", { label: "Buka Pengaturan Database", onClick: () => openDialog("database") });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [levelMasuk]);
+
   const setJudul = useCallback((caption: string) => setChild((c) => (c.caption === caption ? c : { ...c, caption })), []);
+
+  const namaKomputerData = komputer?.mode === "kasir" ? komputer.kasir.namaPusat || komputer.kasir.pusat : komputer?.namaKomputer;
+  const lokasiData = dbPath && (namaKomputerData ? `${namaKomputerData}:${dbPath}` : dbPath);
 
   // Judul pendek: nama toko lalu layar yang sedang dibuka.
   const windowTitle = `${setting.namausaha || "KasirJet"} — ${child.caption}`;
@@ -326,6 +344,9 @@ export default function App() {
 
   if (splash) return <><BilahGeser /><Splash namaUsaha={setting.namausaha} /></>;
   if (!ready || !statusDimuat) return null;
+  if (typeof komputer?.dataHilang === "string") {
+    return <><BilahGeser /><DataHilang folder={komputer.dataHilang} onSelesai={() => { void muatStatusPusat(); setReady(false); setMulaiKe((n) => n + 1); }} /></>;
+  }
   if (komputer?.perluPilihan || awalBuka) {
     return <><BilahGeser /><PilihanAwal namaUsaha={setting.namausaha} onSelesai={() => { setAwalBuka(false); setReady(false); setMulaiKe((n) => n + 1); }} /></>;
   }
@@ -568,29 +589,30 @@ export default function App() {
           <Separator orientation="vertical" className="h-3.5 bg-foreground/20 data-vertical:self-center" />
           {/* Satu sebutan untuk orang yang sedang masuk: nama dan levelnya. Nama login ada di tooltip. */}
           <span className="flex shrink-0 items-center gap-1" title={`Nama login: ${user.iduser}`}>
-            <span className="text-muted-foreground">Pengguna:</span>
+            <span className="text-muted-foreground max-[960px]:hidden">Pengguna:</span>
             <span className="font-semibold text-foreground">{user.namakaryawan || user.iduser}</span>
             <span className="text-muted-foreground">({user.level})</span>
           </span>
           <Separator orientation="vertical" className="h-3.5 bg-foreground/20 data-vertical:self-center" />
           {(() => {
             const r = ringkasStatus(komputer);
-            return r
-              ? <span className="min-w-0 flex-1 truncate text-foreground/85" title={r.teks} data-slot="status-pusat">{r.teks}</span>
-              : (
-                // Alamat file hanya di tooltip: kasir cukup tahu datanya ada di komputer ini.
-                <span className="min-w-0 flex-1 truncate text-foreground/85" title={dbPath ? `Lokasi data: ${dbPath}` : undefined}>
-                  Data toko tersimpan di komputer ini
-                </span>
-              );
+            return r && <>
+              {/* Di jendela sempit cukup ikon status di bilah atas, supaya lokasi data tetap terbaca. */}
+              <span className="max-w-[45%] min-w-0 truncate text-foreground/85 max-[960px]:hidden" title={r.teks} data-slot="status-pusat">{r.teks}</span>
+              <Separator orientation="vertical" className="h-3.5 bg-foreground/20 data-vertical:self-center max-[960px]:hidden" />
+            </>;
           })()}
+          {/* Seperti status bar Toko Pro lama: "Lokasi Data : <komputer>:<alamat file>". Di komputer kasir, ini alamat di Pusat. */}
+          <span className="min-w-0 flex-1 truncate" title={lokasiData ? `Lokasi Data: ${lokasiData}` : undefined} data-slot="lokasi-data">
+            {lokasiData && <><span className="text-muted-foreground max-[960px]:sr-only">Lokasi Data:</span> <span className="text-foreground/85">{lokasiData}</span></>}
+          </span>
           <Separator orientation="vertical" className="h-3.5 bg-foreground/20 data-vertical:self-center" />
           <Jam />
         </footer>
       </div>
       {dialogs.map((d) => {
         const customSize: Partial<Record<Page, { width: number; height: number }>> = {
-          database: { width: 540, height: 390 },
+          database: { width: 540, height: 430 },
           katalog: { width: 760, height: 560 },
           barcode: { width: 760, height: 520 },
           pricetag: { width: 760, height: 520 },

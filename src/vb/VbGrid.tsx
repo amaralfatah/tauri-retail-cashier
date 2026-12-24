@@ -661,7 +661,7 @@ export function useMsgBox() {
           if (k === "y") { e.preventDefault(); ya(); }
           else if (k === "t" || k === "n") { e.preventDefault(); tidak(); }
         }}>
-        <p className="whitespace-pre-line">{msg.text}</p>
+        <p className="wrap-anywhere whitespace-pre-line">{msg.text}</p>
         <div className="flex justify-end gap-2">
           {msg.yes ? (
             <>

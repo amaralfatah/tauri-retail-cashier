@@ -40,6 +40,8 @@ npm run tauri dev
 ```
 
 Database ada di `~/Library/Application Support/com.kasirjet.pc/tokopro.db` (macOS). Variabel `TOKOPRO_DB` bisa menunjuk ke file lain.
+Di Windows, Manager bisa memindahkan database dan foto ke drive lain lewat Pengaturan Database (mis. `D:\KasirJet`), supaya tidak ikut hilang
+saat Windows dipasang ulang. Lokasinya dicatat di `lokasi-data.json` di folder data aplikasi; kodenya ada di `src-tauri/src/lokasi.rs`.
 
 ## Memindahkan data lama
 

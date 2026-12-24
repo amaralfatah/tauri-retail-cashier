@@ -231,7 +231,13 @@ let mintaKe = 0;
 let sebelumUlang: Row | null = null;
 let gagalSimpan = simPusat === "terputus" ? 2 : simPusat === "belum-pasti" ? 1 : 0;
 const PERINTAH_SIMPAN = /^(save_|delete_|master_save|master_delete|kas_save|kas_delete|poin_tukar|poin_koreksi|promo_save|promo_delete|nt_(jenis|item)_(save|delete)|alat_(hapus|hitung|sinkron)_)/;
-const statusKomputer = () => ({ ...pusatKomputer, kasirTersambung: perangkatMock.length, kasir: { ...pusatKomputer.kasir } });
+const simData = new URLSearchParams(window.location.search).get("simulasiData") ?? "";
+const lokasiMock = { path: simData === "c" ? "C:\\Users\\Toko\\AppData\\Roaming\\KasirJet\\tokopro.db" : "D:\\KasirJet\\tokopro.db", hilang: (simData.startsWith("hilang") ? "D:\\KasirJet" : null) as string | null };
+const dataMock = [
+  { folder: "D:\\KasirJet", namaToko: "Toko Maju Jaya", waktu: "24/12/2026 21:04" },
+  { folder: "E:\\KasirJet", namaToko: "Toko Maju Jaya", waktu: "02/11/2026 20:15" },
+];
+const statusKomputer = () => ({ ...pusatKomputer, dataHilang: lokasiMock.hilang, kasirTersambung: perangkatMock.length, kasir: { ...pusatKomputer.kasir } });
 const ubahKasir = (status: string, pesan: string | null = null) => {
   pusatKomputer.kasir.status = status;
   pusatKomputer.kasir.pesan = pesan;
@@ -316,12 +322,12 @@ mockIPC((cmdAsli, argsAsli) => {
     /* Pindah otomatis dari Toko Pro lama: ?simulasiPusat=lama-pusat atau lama-kasir; &terbuka=1 membuat Toko Pro lama "masih terbuka" dua kali; &pusatMati=1 (lama-kasir) membuat Pusat tidak pernah ditemukan */
     case "lama_deteksi":
       if (!pusatKomputer.perluPilihan || !simPusat.startsWith("lama-")) return { ada: false };
-      return { ada: true, peran: simPusat === "lama-kasir" ? "kasir" : "pusat", pusat: simPusat === "lama-kasir" ? "SERVER" : null, folder: "C:\\Program Files (x86)\\Toko Pro", terbuka: false };
+      return { ada: true, peran: simPusat === "lama-kasir" ? "kasir" : "pusat", pusat: simPusat === "lama-kasir" ? "SERVER" : null, folder: "C:\\Program Files (x86)\\Toko Pro", terbuka: false, lokasiData: "D:\\KasirJet" };
     case "lama_terbuka": return (lamaTerbuka -= 1) >= 0;
     case "lama_pusat_mulai": return (async () => {
       for (const [nama, ke] of [["Barang", 1], ["Transaksi", 2], ["Pelanggan", 3]] as const) { void emit("pindah-lama", { tahap: "tabel", nama, ke, dari: 3, jumlah: 10 }); await new Promise((r) => setTimeout(r, 700)); }
       pusatKomputer.mode = "pusat"; pusatKomputer.berjalan = true; pusatKomputer.perluPilihan = false;
-      return { barang: 1284, transaksi: 5632, pelanggan: 47, pengguna: 4, foto: { tersalin: 118, tidakCocok: 12, gagal: 1 }, cadangan: "C:\\Backup\\sebelum-restore.db", peringatan: [], galatServer: null, izinWindows: new URLSearchParams(window.location.search).has("izinTolak") ? "Izin dari Windows belum diberikan." : null };
+      return { barang: 1284, transaksi: 5632, pelanggan: 47, pengguna: 4, foto: { tersalin: 118, tidakCocok: 12, gagal: 1 }, cadangan: "C:\\Backup\\sebelum-restore.db", lokasiData: "D:\\KasirJet", galatLokasi: null, peringatan: [], galatServer: null, izinWindows: new URLSearchParams(window.location.search).has("izinTolak") ? "Izin dari Windows belum diberikan." : null };
     })();
     case "lama_pengaturan": return { ada: true, nilai: { pakaidrawer: "-1", kodedrawer: "27,112,0,64,240", portdrawer: "EPSON TM-T82", lokasireport: "\\_report\\", ukurankertas: "Mini Printer 75mm-80mm", pilihanhome: "1", jnsportprinter: "USB", jnsprinter: "Direct", portprinter: "EPSON TM-T82", aktifbackup: "-1", lokasibackup: "D:\\Backup" }, fotoFolder: "C:\\Toko Pro\\_foto" };
     case "kasir_tunggu_pusat": {
@@ -424,7 +430,7 @@ mockIPC((cmdAsli, argsAsli) => {
       console.info("[tauriMock] save_user_akses", id, userMenus.get(id));
       return null;
     }
-    case "db_path": return "/Users/tokopro/Data/tokopro.db";
+    case "db_path": return lokasiMock.path;
 
     /* ---- Master Data ---- */
     case "master_list": {
@@ -689,7 +695,18 @@ mockIPC((cmdAsli, argsAsli) => {
 
     /* ---- Database, Alat & Impor ---- */
     case "db_info":
-      return { path: "/Users/tokopro/Data/tokopro.db", ukuran: 524288, folder_backup: "/Users/tokopro/Backup" };
+      return { path: lokasiMock.path, ukuran: 524288, folder_backup: "C:\\Users\\Toko\\AppData\\Roaming\\KasirJet\\backup", saran_lokasi: lokasiMock.path.startsWith("C:") ? "D:\\KasirJet" : null };
+    /* Lokasi data toko: ?simulasiData=c (data di drive Windows), ada (pilihan awal menemukan data; pakai dengan simulasiPusat=awal), hilang atau hilang-temu. */
+    case "db_lokasi_periksa": return { folder: String(a.folder), data: String(a.folder).includes("Lain") ? dataMock[0] : null };
+    case "db_pindah_lokasi": return (async () => { await new Promise((r) => setTimeout(r, 1500)); lokasiMock.path = `${a.folder}\\tokopro.db`; return { folder: a.folder, cadangan: "C:\\Users\\Toko\\AppData\\Roaming\\KasirJet\\backup\\sebelum-pindah-lokasi-20261225-080000.db" }; })();
+    case "db_pakai_lokasi": lokasiMock.path = `${a.folder}\\tokopro.db`; return { folder: a.folder, cadangan: null };
+    case "lokasi_awal": return { data: simData === "ada" ? dataMock : [], saran: "D:\\KasirJet" };
+    case "lokasi_awal_simpan": lokasiMock.path = "D:\\KasirJet\\tokopro.db"; return "D:\\KasirJet";
+    case "lokasi_awal_pakai": lokasiMock.path = `${a.folder}\\tokopro.db`; pusatKomputer.perluPilihan = false; return { pusat: false, izinWindows: null };
+    case "lokasi_hilang_cari": return { data: simData === "hilang-temu" ? dataMock.slice(1) : [], folderBackup: "C:\\Users\\Toko\\AppData\\Roaming\\KasirJet\\backup" };
+    case "lokasi_hilang_coba": throw "Data toko di D:\\KasirJet masih belum bisa dibuka. Pastikan drive itu terpasang, lalu coba lagi.";
+    case "lokasi_hilang_pakai": lokasiMock.path = `${a.folder}\\tokopro.db`; lokasiMock.hilang = null; return null;
+    case "lokasi_hilang_pulihkan": lokasiMock.hilang = null; return null;
     case "db_daftar_backup":
       return [
         { nama: "backup-2026-11-22.db", path: "/Users/tokopro/Backup/backup-2026-11-22.db", ukuran: 512000, waktu: "22/11/2026 18:00" },

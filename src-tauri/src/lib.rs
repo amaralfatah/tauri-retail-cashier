@@ -7,6 +7,7 @@ mod impor;
 mod izin;
 mod jaringan;
 mod konteks;
+mod lokasi;
 mod kas;
 mod inventori;
 mod master;
@@ -79,6 +80,8 @@ mod tests_perbaikan;
 mod tests_peralatan;
 #[cfg(test)]
 mod tests_reset_manager;
+#[cfg(test)]
+mod tests_lokasi;
 
 use konteks::Konteks;
 use perintah_macro::{daftar_perintah, perintah};
@@ -92,18 +95,21 @@ fn cetak(k: &Konteks) -> Result<(), String> {
     k.jendela()?.print().map_err(|e| e.to_string())
 }
 
+/// Alamat file database yang sedang dipakai, untuk bilah status. Dari komputer Kasir, ini alamat di komputer Pusat.
 #[perintah]
-fn db_path(k: &Konteks) -> Result<String, String> {
-    Ok(database_path(k.app()?)?.display().to_string())
+fn db_path(db: &db::Db) -> Result<String, String> {
+    Ok(database::lokasi_db(&*db.lock()?)?.display().to_string())
 }
 
-fn database_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    if let Ok(p) = std::env::var("TOKOPRO_DB") {
-        return Ok(p.into());
-    }
+/// Database yang dibuka saat aplikasi mulai: `TOKOPRO_DB` (pengembangan), atau lokasi yang tercatat di `lokasi.rs`.
+fn database_awal(app: &tauri::AppHandle) -> Result<lokasi::Awal, String> {
     let dir = konteks::folder_data_aplikasi(app)?;
+    if let Ok(p) = std::env::var("TOKOPRO_DB") {
+        return Ok(lokasi::Awal::Buka(p.into()));
+    }
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir.join("tokopro.db"))
+    lokasi::catat_folder_aplikasi(&dir);
+    Ok(lokasi::periksa_awal(&dir))
 }
 
 // Daftar semua perintah aplikasi. Menghasilkan `dispatch` dan `NAMA_PERINTAH`.
@@ -197,6 +203,9 @@ daftar_perintah![
     database::db_cek,
     database::db_perbaiki,
     database::db_restore,
+    lokasi::db_lokasi_periksa,
+    lokasi::db_pindah_lokasi,
+    lokasi::db_pakai_lokasi,
     database::backup_otomatis,
     pindah_lama::lama_cari,
     pindah_lama::lama_pindahkan,
@@ -289,10 +298,11 @@ fn cadangan_sebelum_kasir(app: &tauri::AppHandle, kendali: &jaringan::kendali::K
 
 /// Status mode Pusat untuk layar Komputer Pusat (tahap tampilan).
 #[tauri::command]
-fn pusat_status(kendali: tauri::State<jaringan::kendali::Kendali>, klien: tauri::State<std::sync::Arc<jaringan::klien::Klien>>, db: tauri::State<db::Db>) -> serde_json::Value {
+fn pusat_status(hilang: tauri::State<lokasi::DataHilang>, kendali: tauri::State<jaringan::kendali::Kendali>, klien: tauri::State<std::sync::Arc<jaringan::klien::Klien>>, db: tauri::State<db::Db>) -> serde_json::Value {
     let mut s = kendali.status();
     s["kasir"] = klien.status_json();
     s["perluPilihan"] = serde_json::json!(perlu_pilihan(&kendali, &klien, &db));
+    s["dataHilang"] = serde_json::json!(hilang.folder());
     if kendali.mode() == jaringan::mode::Mode::Pusat {
         s["kasirTersambung"] = serde_json::json!(db.lock().map(|c| jaringan::perangkat::jumlah_tersambung(&c)).unwrap_or(0));
     }
@@ -515,6 +525,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let kendali = jaringan::kendali::Kendali::baru(konteks::folder_data_aplikasi(app.handle())?.join("pusat.json"));
+            app.manage(lokasi::DataHilang::default());
             if kendali.mode() == jaringan::mode::Mode::Kasir {
                 // Komputer kasir tidak membuka database. Perintah lokal tetap butuh `Db`, jadi dipasang yang kosong di memori
                 // (tanpa file, tanpa tabel); perintah data tidak pernah menyentuhnya karena semuanya dikirim ke Pusat.
@@ -523,12 +534,23 @@ pub fn run() {
                 app.manage(sesi::DaftarSesi::baru());
                 kendali.tandai_db_dibuka(false);
             } else {
-                let path = database_path(app.handle())?;
-                let conn = db::open(&path)?;
-                let daftar = sesi::DaftarSesi::muat(&conn)?;
-                app.manage(db::Db(Mutex::new(conn)));
-                app.manage(daftar);
-                kendali.nyalakan(std::sync::Arc::new(app.handle().clone()));
+                match database_awal(app.handle())? {
+                    lokasi::Awal::Buka(path) => {
+                        let conn = db::open(&path)?;
+                        let daftar = sesi::DaftarSesi::muat(&conn)?;
+                        app.manage(db::Db(Mutex::new(conn)));
+                        app.manage(daftar);
+                        kendali.nyalakan(std::sync::Arc::new(app.handle().clone()));
+                    }
+                    // Drive tempat data toko tidak terbaca. Database kosong tidak dibuat; tampilan meminta pengguna memasang drivenya,
+                    // memilih folder lain, atau memulihkan cadangan (`lokasi_hilang_*`).
+                    lokasi::Awal::Hilang(folder) => {
+                        app.manage(db::Db(Mutex::new(rusqlite::Connection::open_in_memory()?)));
+                        app.manage(sesi::DaftarSesi::baru());
+                        *app.state::<lokasi::DataHilang>().0.lock().map_err(|e| e.to_string())? = Some(folder);
+                        kendali.tandai_db_dibuka(false);
+                    }
+                }
             }
             let (berkas, pengaturan) = kendali.bersama();
             let pancar = app.handle().clone();
@@ -553,7 +575,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![jalankan, kasir_atur, kasir_sambung, kasir_sambung_ulang, kasir_batal_sambung_ulang, kasir_atur_ulang, kasir_cari_pusat, kasir_minta_izin, kasir_nama_lama, kasir_tunggu_pusat, pindah_otomatis::lama_deteksi, pindah_otomatis::lama_terbuka, pindah_otomatis::lama_pusat_mulai, awal_pilih, pusat_status, jam_pusat, pusat_atur_mode, pusat_beri_izin, pusat_kode_baru, pusat_jawab_permintaan, pusat_terima_otomatis, pusat_perangkat, pusat_putuskan, pembaruan_pusat::pembaruan_pusat_cek, pembaruan_pusat::pembaruan_pusat_pasang])
+        .invoke_handler(tauri::generate_handler![jalankan, kasir_atur, kasir_sambung, kasir_sambung_ulang, kasir_batal_sambung_ulang, kasir_atur_ulang, kasir_cari_pusat, kasir_minta_izin, kasir_nama_lama, kasir_tunggu_pusat, pindah_otomatis::lama_deteksi, pindah_otomatis::lama_terbuka, pindah_otomatis::lama_pusat_mulai, lokasi::lokasi_awal, lokasi::lokasi_awal_simpan, lokasi::lokasi_awal_pakai, lokasi::lokasi_hilang_cari, lokasi::lokasi_hilang_coba, lokasi::lokasi_hilang_pakai, lokasi::lokasi_hilang_pulihkan, awal_pilih, pusat_status, jam_pusat, pusat_atur_mode, pusat_beri_izin, pusat_kode_baru, pusat_jawab_permintaan, pusat_terima_otomatis, pusat_perangkat, pusat_putuskan, pembaruan_pusat::pembaruan_pusat_cek, pembaruan_pusat::pembaruan_pusat_pasang])
         .run(tauri::generate_context!())
         .expect("gagal menjalankan aplikasi");
 }

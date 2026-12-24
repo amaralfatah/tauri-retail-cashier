@@ -19,8 +19,8 @@ export const pilihExcel = () =>
 export const pilihDataLama = () =>
   satu({ title: "Pilih Data Toko Pro Lama", filters: [{ name: "Data Toko Pro lama (*.fdb;*.fdk)", extensions: ["fdb", "fdk"] }] });
 
-export const pilihBackup = () =>
-  satu({ title: "Pilih File Backup", filters: [{ name: "File Backup KasirJet (*.db)", extensions: ["db"] }] });
+export const pilihBackup = (folder?: string) =>
+  satu({ title: "Pilih File Backup", defaultPath: folder, filters: [{ name: "File Backup KasirJet (*.db)", extensions: ["db"] }] });
 
 export const pilihFolder = () => satu({ title: "Pilih Folder", directory: true });
 

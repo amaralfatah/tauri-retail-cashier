@@ -36,5 +36,5 @@ const ALERT_MODERN = {
 export function Alert(props: { kind?: "error" | "ok" | "info"; children: ReactNode }) {
   if (!props.children) return null;
   const kind = props.kind ?? "error";
-  return <div role="alert" className={cn("rounded-md border px-3 py-2 text-sm whitespace-pre-line", ALERT_MODERN[kind])}>{props.children}</div>;
+  return <div role="alert" className={cn("rounded-md border px-3 py-2 text-sm wrap-anywhere whitespace-pre-line", ALERT_MODERN[kind])}>{props.children}</div>;
 }

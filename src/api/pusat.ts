@@ -45,6 +45,8 @@ export interface StatusKomputer {
   kasir: SambunganKasir;
   /** Instalasi baru yang belum memilih peran: tampilkan layar pilihan awal. */
   perluPilihan: boolean;
+  /** Folder data toko yang tidak bisa dibuka (kosong bila catatannya rusak). null = data terbuka seperti biasa. */
+  dataHilang?: string | null;
   /** Jumlah komputer kasir yang tersambung (hanya di Pusat). */
   kasirTersambung?: number;
   cadangan?: string | null;
@@ -139,7 +141,9 @@ export async function sinkronJamPusat(): Promise<JamPusat | null> {
 /** Hasil `lama_deteksi`: Toko Pro lama di komputer ini dan peran komputer ini menurut `Settings.ini`-nya (rancangan 8.1). */
 export type DeteksiLama =
   | { ada: false }
-  | { ada: true; peran: "pusat" | "kasir" | "tidakJelas"; pusat: string | null; folder: string; terbuka: boolean };
+  | { ada: true; peran: "pusat" | "kasir" | "tidakJelas"; pusat: string | null; folder: string; terbuka: boolean;
+      /** Folder tempat data toko akan disimpan bila bukan di drive Windows. */
+      lokasiData?: string | null };
 
 export interface RingkasanPindah {
   barang: number;
@@ -153,6 +157,10 @@ export interface RingkasanPindah {
   galatServer: string | null;
   /** Pesan bila izin firewall Windows tidak diberikan (komputer tetap jadi Pusat). */
   izinWindows: string | null;
+  /** Folder tempat data toko sekarang disimpan. */
+  lokasiData: string;
+  /** Terisi bila data tidak bisa disimpan di drive yang dituju, jadi tetap di drive Windows. */
+  galatLokasi: string | null;
 }
 
 export type TungguPusat = { status: "tersambung" | "perawatan" | "perlu-kode" | "menunggu"; pesan?: string };

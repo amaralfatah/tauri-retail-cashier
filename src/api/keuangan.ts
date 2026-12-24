@@ -34,7 +34,8 @@ export const poinApi = {
 };
 
 export const dbApi = {
-  info: () => invoke<{ path: string; ukuran: number; folder_backup: string }>("db_info"),
+  /** `saran_lokasi`: folder yang disarankan bila data masih di drive Windows dan ada drive lain. */
+  info: () => invoke<{ path: string; ukuran: number; folder_backup: string; saran_lokasi?: string | null }>("db_info"),
   daftarBackup: (folder?: string) => invoke<FileBackup[]>("db_daftar_backup", { folder: folder || null }),
   backup: (folder?: string) => invoke<{ path: string; ukuran: number }>("db_backup", { folder: folder || null }),
   cek: (penuh: boolean) => invoke<{ ok: boolean; masalah: string[] }>("db_cek", { penuh }),

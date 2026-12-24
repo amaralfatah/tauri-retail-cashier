@@ -289,7 +289,7 @@ pub fn pengaturan_lama(inst: &Instalasi, folder_data: &Path) -> Value {
 #[perintah]
 pub fn lama_pengaturan(k: &Konteks) -> Res<Value> {
     let Some(inst) = cari().instalasi else { return Ok(json!({ "ada": false })) };
-    Ok(pengaturan_lama(&inst, &k.folder_data()?))
+    Ok(pengaturan_lama(&inst, &k.folder_aplikasi()?))
 }
 
 /// Foto di folder foto Toko Pro lama komputer ini: nama (tanpa ekstensi) dan alamat file. Dipakai Kasir untuk mengirim fotonya ke Pusat.
@@ -359,8 +359,11 @@ pub async fn lama_deteksi(app: tauri::AppHandle) -> Value {
             Peran::Kasir { pusat } => ("kasir", Some(pusat)),
             Peran::TidakJelas => ("tidakJelas", None),
         };
+        // Tempat data toko nanti disimpan: drive yang sama dengan data lama, atau drive lain selain drive Windows. Kosong = di drive Windows.
+        let lokasi = berkas_data_lama(&inst).and_then(|d| crate::lokasi::saran(Some(&d)));
         json!({
             "ada": true,
+            "lokasiData": lokasi.map(|f| f.display().to_string()),
             "peran": peran,
             "pusat": pusat,
             "folder": inst.folder.display().to_string(),
@@ -398,12 +401,20 @@ fn lama_pusat_mulai_sync(app: &tauri::AppHandle, paksa: bool) -> Res<Value> {
         return Err(PESAN_TERBUKA.into());
     }
     let fb = Firebird::temukan(&t.folder_firebird).ok_or_else(|| crate::pindah_lama::PESAN_TIDAK_ADA.to_string())?;
+    // Toko Pro lama biasanya menyimpan data di drive selain C supaya tidak hilang saat Windows dipasang ulang; KasirJet mengikutinya.
+    // Bila tidak bisa, data tetap diambil dan disimpan di folder bawaan.
+    let galat_lokasi = match crate::lokasi::saran(Some(&data)) {
+        Some(f) if crate::lokasi::saran_untuk(&crate::lokasi::folder_toko(app)?).is_some() => {
+            crate::lokasi::pindah(&mut *db.lock()?, &crate::konteks::folder_data_aplikasi(app)?, &f).err()
+        }
+        _ => None,
+    };
     let h = pindahkan(&db, &data, None, &fb, &mut |p| {
         let _ = app.emit("pindah-lama", p.json());
     })?;
     let jumlah = |tabel: &str| h.hasil.iter().find(|x| x.tabel == tabel).map(|x| x.jumlah).unwrap_or(0);
 
-    let folder_data = crate::konteks::folder_data_aplikasi(app)?;
+    let folder_data = crate::lokasi::folder_toko(app)?;
     let datar = pengaturan_datar(&inst.ini);
     let folder_foto = jalur_lama(&inst.folder, nilai(&datar, "lokasifoto").unwrap_or("\\_foto\\"));
     let foto = salin_foto(&folder_foto, &folder_data.join("foto"), &kode_barang(&db)?);
@@ -419,6 +430,8 @@ fn lama_pusat_mulai_sync(app: &tauri::AppHandle, paksa: bool) -> Res<Value> {
     let izin_windows = crate::jaringan::firewall::beri_izin(kendali.port_efektif()).err();
     Ok(json!({
         "izinWindows": izin_windows,
+        "lokasiData": folder_data.display().to_string(),
+        "galatLokasi": galat_lokasi,
         "barang": jumlah("MDBARANG"),
         "transaksi": jumlah("TRANSAKSI"),
         "pelanggan": jumlah("MDPELANGGAN"),

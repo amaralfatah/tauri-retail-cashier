@@ -166,7 +166,7 @@ Di Rust, `jalankan` memeriksa mode:
 | Data | semua di `master`, `trans`, `order`, `retur`, `pelunasan`, `report` (kecuali `simpan_laporan`), `kas`, `poin`, `nontunai`, `inventori`, `promo`, `impor_jenis`, `alat` (kecuali `alat_sql`), `izin`, `auth` (kecuali `restore_session`), `foto_baca`, `foto_hapus`, `foto_simpan_data`, `db_path`, `db_info` | dikirim ke Pusat |
 | Lokal | `cetak`, `ekspor_nama`, `simpan_file`, `simpan_xlsx`, `simpan_laporan`, `baca_gambar`, plugin dialog, updater, process | jalan di komputer Kasir |
 | Diolah dulu di Kasir | `foto_simpan` (file gambar dibaca di Kasir, dikirim sebagai data ke perintah baru `foto_simpan_data` di Pusat; `hapus_asal` menghapus file di Kasir setelah berhasil) | campuran |
-| Khusus Pusat | `db_daftar_backup`, `db_backup`, `db_cek`, `db_perbaiki`, `db_restore`, `backup_otomatis`, `lama_cari`, `lama_pindahkan`, `alat_sql`, `impor_baca`, `impor_proses` | ditolak dengan pesan "Menu ini hanya bisa dibuka di komputer Pusat" |
+| Khusus Pusat | `db_daftar_backup`, `db_backup`, `db_cek`, `db_perbaiki`, `db_restore`, `db_lokasi_periksa`, `db_pindah_lokasi`, `db_pakai_lokasi`, `backup_otomatis`, `lama_cari`, `lama_pindahkan`, `alat_sql`, `impor_baca`, `impor_proses` | ditolak dengan pesan "Menu ini hanya bisa dibuka di komputer Pusat" |
 | Hanya pengembangan | `restore_session` | selalu ditolak lewat jaringan |
 
 Perintah lokal yang memeriksa izin (`simpan_file`, `simpan_xlsx`, `simpan_laporan` memanggil `session.user()`) membaca salinan
@@ -621,7 +621,7 @@ Tesnya di `tests_pilih_pusat.rs`. Lihat tampilannya di browser dev: `?simulasiPu
   Di Pusat tetap seperti sekarang (10 file terakhir).
 - Karena Pusat bisa menyala berhari-hari, Pusat juga membuat backup harian otomatis pada jam pertama setelah tengah malam
   (memakai `backup_otomatis` yang sama). Ini tahap lanjutan.
-- Saat restore atau "Ambil dari Toko Pro Lama" berjalan, Pusat masuk **mode perawatan**: `/halo` melaporkan `perawatan`,
+- Saat restore, "Ambil dari Toko Pro Lama", atau pemindahan lokasi data (`lokasi.rs`) berjalan, Pusat masuk **mode perawatan**: `/halo` melaporkan `perawatan`,
   `/jalankan` dijawab "Pusat sedang memulihkan data", dan setelah selesai semua sesi Kasir diakhiri (data pengguna bisa berubah).
   `database::pulihkan` sudah mengganti koneksi di bawah `Mutex`, jadi tidak ada perintah yang berjalan di tengah penggantian.
 

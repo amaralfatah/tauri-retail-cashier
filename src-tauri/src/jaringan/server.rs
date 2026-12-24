@@ -55,7 +55,7 @@ const PERINTAH_KATA_SANDI: &[&str] = &["login", "verifikasi_admin"];
 pub trait Data: Send + Sync + 'static {
     fn db(&self) -> &Db;
     fn sesi(&self) -> &DaftarSesi;
-    /// Folder data aplikasi di komputer Pusat (tempat folder foto). `None` bila tidak diketahui.
+    /// Folder data toko di komputer Pusat (tempat folder foto). `None` bila tidak diketahui.
     fn folder_data(&self) -> Option<std::path::PathBuf> {
         None
     }
@@ -71,7 +71,7 @@ impl Data for tauri::AppHandle {
         self.state::<DaftarSesi>().inner()
     }
     fn folder_data(&self) -> Option<std::path::PathBuf> {
-        crate::konteks::folder_data_aplikasi(self).ok()
+        crate::lokasi::folder_toko(self).ok()
     }
 }
 

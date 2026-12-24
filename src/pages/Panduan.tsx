@@ -231,6 +231,22 @@ const BAGIAN: Bagian[] = [
     ],
   },
   {
+    id: "lokasi", judul: "Tempat data toko disimpan",
+    isi: [
+      { p: "Bilah bawah menampilkan Lokasi Data: nama komputer dan alamat file data toko Anda. Foto barang disimpan di folder yang sama." },
+      { p: "Kalau komputer Anda punya drive lain di dalamnya, misalnya D, simpan data toko di sana. Data di drive D tidak ikut terhapus saat Windows di drive C dipasang ulang. Untuk memindahkannya (oleh Manager):" },
+      { ol: [
+        "Selesaikan transaksi yang sedang berjalan di semua komputer.",
+        "Buka Pengaturan, lalu Pengaturan Database.",
+        "Klik tombol ... di sebelah Lokasi File Data, lalu pilih drive atau foldernya. KasirJet membuat folder KasirJet di sana.",
+        "Klik Ya, lalu tunggu sampai selesai. KasirJet memeriksa salinannya dulu sebelum memakai data di tempat baru.",
+      ] },
+      { p: "Pilih drive di dalam komputer. Flash disk, hard disk luar, folder jaringan, dan folder yang disalin ke internet (misalnya OneDrive) tidak bisa dipakai untuk data toko, tetapi flash disk dan hard disk luar boleh dipakai untuk backup." },
+      { p: "Setelah Windows dipasang ulang, pasang KasirJet lagi. Saat pertama dibuka, KasirJet mencari data toko di drive lain dan menawarkannya. Klik Pakai data ini, lalu masuk dengan nama pengguna yang sama. Periksa lagi pengaturan printer, karena pengaturan itu disimpan di Windows." },
+      { p: "Kalau drive tempat data tidak terbaca, KasirJet memberi tahu Anda dan tidak membuat data baru yang kosong. Pasang lagi drivenya lalu klik Coba lagi, pilih folder data yang lain, atau pulihkan file backup." },
+    ],
+  },
+  {
     id: "backup", judul: "Backup dan restore data",
     isi: [
       { p: "Backup membuat salinan semua data toko. Lakukan backup secara rutin, dan simpan salinannya di flash disk atau komputer lain." },
@@ -240,6 +256,7 @@ const BAGIAN: Bagian[] = [
         "Cek folder tujuannya, lalu klik Backup.",
       ] },
       { p: "KasirJet juga membuat salinan sendiri setiap kali Anda menutupnya, dan menyimpan 10 salinan terakhir. Untuk mematikannya, buka tab Backup Data yang sama, lalu hapus centang Backup otomatis setiap kali KasirJet ditutup." },
+      { p: "Tetap lakukan backup walau data toko ada di drive D, karena drive itu juga bisa rusak. Simpan backup di drive yang berbeda dari data toko. Kalau folder backup tidak bisa dibuka, KasirJet menyimpan backup otomatis di folder bawaannya dan memberi tahu Admin atau Manager yang masuk berikutnya." },
       { p: "Restore mengembalikan data dari salinan. Buka Alat Bantu Program, pilih tab Restore Data, pilih file backup, lalu klik Restore. Data Anda saat ini diganti dengan isi file itu, jadi program membuat salinan dari data sekarang lebih dulu." },
       { p: "Tab Hapus Data, SQL Editor, dan Hapus Transaksi di Alat Bantu Program tertulis merah dan ada di ujung kanan, karena ketiganya mengubah atau menghapus data secara langsung. Tab Perbaiki Stok dan Harga dan tab Import Data juga mengubah data. Pakai hanya kalau Anda paham akibatnya, dan lakukan backup dulu. Impor dari Excel ada di Impor Data Excel dan juga sebaiknya didahului backup." },
     ],

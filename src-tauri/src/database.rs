@@ -33,9 +33,9 @@ pub fn lokasi_db(conn: &Connection) -> Res<PathBuf> {
     conn.path().filter(|p| !p.is_empty()).map(PathBuf::from).ok_or_else(|| "Lokasi database tidak diketahui.".to_string())
 }
 
-/// Folder cadangan bawaan: `backup` di samping file database (folder data aplikasi).
+/// Folder cadangan bawaan: `backup` di folder data aplikasi, atau di samping file database (lihat `lokasi::folder_cadangan`).
 pub fn folder_bawaan(conn: &Connection) -> Res<PathBuf> {
-    Ok(lokasi_db(conn)?.parent().map(|p| p.join("backup")).unwrap_or_else(|| PathBuf::from("backup")))
+    Ok(lokasi_db(conn)?.parent().map(crate::lokasi::folder_cadangan).unwrap_or_else(|| PathBuf::from("backup")))
 }
 
 fn folder_pilihan(conn: &Connection, folder: Option<&str>) -> Res<PathBuf> {
@@ -88,11 +88,10 @@ pub fn database_berisi(conn: &Connection) -> bool {
 /// dibiarkan di tempatnya dan salinan ini menjaganya tetap bisa dipulihkan. `None` bila tidak ada datanya (atau tidak ada file).
 pub fn cadangan_sebelum_kasir(db: &Db) -> Res<Option<PathBuf>> {
     let conn = db.lock()?;
-    let Ok(lokasi) = lokasi_db(&conn) else { return Ok(None) };
+    let Ok(folder) = folder_bawaan(&conn) else { return Ok(None) };
     if !database_berisi(&conn) {
         return Ok(None);
     }
-    let folder = lokasi.parent().map(|p| p.join("backup")).unwrap_or_else(|| PathBuf::from("backup"));
     backup_ke(&conn, &folder, "sebelum-jadi-kasir").map(Some)
 }
 
@@ -236,7 +235,8 @@ pub fn db_info(db: &Db, session: &Session) -> Res<Value> {
     let conn = db.lock()?;
     let path = lokasi_db(&conn)?;
     let ukuran = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-    Ok(json!({ "path": path.display().to_string(), "ukuran": ukuran, "folder_backup": folder_bawaan(&conn)?.display().to_string() }))
+    let saran = path.parent().and_then(crate::lokasi::saran_untuk).map(|f| f.display().to_string());
+    Ok(json!({ "path": path.display().to_string(), "ukuran": ukuran, "folder_backup": folder_bawaan(&conn)?.display().to_string(), "saran_lokasi": saran }))
 }
 
 #[perintah]

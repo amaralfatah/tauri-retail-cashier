@@ -44,13 +44,19 @@ impl DaftarSesi {
     /// akun yang sudah dinonaktifkan atau dihapus tidak ikut masuk, dan sesi yang terlalu lama diam dibuang.
     pub fn muat(conn: &Connection) -> Res<Self> {
         let d = DaftarSesi::baru();
+        d.muat_dari(conn)?;
+        Ok(d)
+    }
+
+    /// Tambahkan sesi tersimpan di `conn` ke daftar yang sudah ada (database toko baru dibuka setelah aplikasi berjalan).
+    pub fn muat_dari(&self, conn: &Connection) -> Res<()> {
         conn.execute("DELETE FROM sesi_perangkat WHERE terakhir < unixepoch() - ?1", params![BATAS_DIAM_DETIK]).map_err(e)?;
         let baris: Vec<(String, Option<String>)> = {
             let mut st = conn.prepare("SELECT token_hash, iduser FROM sesi_perangkat").map_err(e)?;
             let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?.collect::<Result<Vec<_>, _>>().map_err(e)?;
             v
         };
-        let mut peta = d.0.lock().map_err(e)?;
+        let mut peta = self.0.lock().map_err(e)?;
         for (hash, iduser) in baris {
             let user = match iduser {
                 Some(id) => auth::user_aktif(conn, &id)?,
@@ -63,8 +69,7 @@ impl DaftarSesi {
             // Token asli tidak disimpan, jadi daftar di memori berkunci sidik token (kecuali "lokal").
             peta.insert(hash, Arc::new(Session(Mutex::new(user))));
         }
-        drop(peta);
-        Ok(d)
+        Ok(())
     }
 
     /// Sesi untuk token ini; dibuat kosong bila belum ada. Dipakai untuk `"lokal"`.

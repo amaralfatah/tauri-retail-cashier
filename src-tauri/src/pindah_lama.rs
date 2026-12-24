@@ -644,7 +644,7 @@ fn kandidat_dari(p: &Path, jenis: &'static str) -> Option<Kandidat> {
     })
 }
 
-fn sub_folder(d: &Path) -> Vec<PathBuf> {
+pub(crate) fn sub_folder(d: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(d).map(|rd| rd.flatten().map(|f| f.path()).filter(|p| p.is_dir()).collect()).unwrap_or_default()
 }
 

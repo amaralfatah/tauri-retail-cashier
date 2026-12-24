@@ -210,6 +210,19 @@ Cara database dari berbagai asal sampai ke versi terbaru:
 Karena `schema.sql` dijalankan setelah langkah pada database yang ada, indeks atau trigger di `schema.sql` boleh memakai kolom baru.
 Langkah 1 adalah titik awal: ia hanya menyusul `migrasi_pending` (pending lama dipindah ke transaksi).
 
+## Lokasi data toko
+
+Database dan `foto/` boleh disimpan di drive selain drive Windows (mis. `D:\KasirJet`), seperti kebiasaan pengguna Toko Pro lama, supaya tidak ikut hilang saat Windows dipasang ulang.
+Semuanya ada di `src-tauri/src/lokasi.rs`; folder yang dipilih dicatat di `lokasi-data.json` di folder data aplikasi.
+
+- Pakai `Konteks::folder_data` atau `lokasi::folder_toko` untuk data toko, dan `folder_aplikasi` hanya untuk `pusat.json`, `gambar/`, dan cadangan bawaan. Jangan menyusun alamat `tokopro.db` sendiri.
+- `db::open` membuat file bila belum ada, jadi jangan memanggilnya untuk folder yang tercatat tetapi hilang. `periksa_awal` mengembalikan `Awal::Hilang`, dan `src/pages/DataHilang.tsx` yang menanganinya. Toko kosong tidak boleh terbuka diam-diam.
+- Data lama baru dilepas setelah salinannya diperiksa (`cocokkan`), lalu disimpan sebagai `sebelum-pindah-lokasi-*.db`.
+- Cadangan bawaan selalu di folder data aplikasi, jadi berbeda drive dengan data yang sudah dipindah.
+- Hanya drive di dalam komputer yang diterima (`drive::di_dalam_komputer`): SQLite WAL bisa rusak di flash disk, folder jaringan, dan folder OneDrive.
+- Backup otomatis yang gagal dicatat di `src/api/cadangan.ts` dan diberitahukan ke Admin atau Manager yang masuk berikutnya.
+- Lihat tampilannya di browser dev lewat `?simulasiData=` (`c`, `ada` bersama `simulasiPusat=awal`, `hilang`, `hilang-temu`).
+
 ## Teks untuk pengguna
 
 Teks yang dilihat kasir dan pemilik toko memakai sapaan "Anda", kalimat aktif, dan kata sehari-hari di toko

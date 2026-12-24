@@ -61,8 +61,16 @@ impl<'a> Konteks<'a> {
         self.jendela.ok_or_else(|| "Perintah ini hanya bisa dijalankan dari jendela KasirJet.".to_string())
     }
 
-    /// Folder data aplikasi di komputer ini (tempat `tokopro.db` dan folder foto).
+    /// Folder data toko di komputer ini (tempat `tokopro.db` dan folder foto). Bisa di drive lain, lihat `lokasi.rs`.
     pub fn folder_data(&self) -> Res<PathBuf> {
+        if let Some(f) = &self.folder_data_tetap {
+            return Ok(f.clone());
+        }
+        crate::lokasi::folder_toko(self.app()?)
+    }
+
+    /// Folder data aplikasi (`pusat.json`, gambar logo dan latar). Selalu di folder bawaan Windows untuk pengguna ini.
+    pub fn folder_aplikasi(&self) -> Res<PathBuf> {
         if let Some(f) = &self.folder_data_tetap {
             return Ok(f.clone());
         }
@@ -80,7 +88,7 @@ impl<'a> Konteks<'a> {
     }
 }
 
-/// Folder data aplikasi (`pusat.json`, `foto/`, dan `tokopro.db` bila `TOKOPRO_DB` kosong). Di build debug,
+/// Folder data aplikasi (`pusat.json`, dan bila lokasinya tidak dipindah juga `foto/` dan `tokopro.db`; lihat `lokasi.rs`). Di build debug,
 /// `TOKOPRO_DATA_DIR` menggantinya supaya beberapa proses bisa jalan di satu mesin (rancangan 10.2).
 pub fn folder_data_aplikasi(app: &AppHandle) -> Res<PathBuf> {
     if cfg!(debug_assertions) {
