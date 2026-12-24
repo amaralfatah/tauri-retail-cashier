@@ -8,7 +8,9 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
 import { errText, Row } from "../api";
+import { autoBackup } from "../api/cadangan";
 import { pilihBackup, pilihFolder } from "../api/dialog";
 import { alatApi, dbApi, FileBackup, folderBackup, HasilSql, imporApi } from "../api/keuangan";
 import { useApp } from "../appContext";
@@ -20,7 +22,7 @@ import { Checklist } from "./keuanganLib";
 import { KunciPusat, useKunciPusat } from "../components/KunciPusat";
 import { KomputerPusat } from "./KomputerPusat";
 
-const TABS = ["Backup Data", "Restore Data", "Hapus Data", "Import Data", "SQL Editor", "Perbaiki Data", "Hapus Transaksi", "Komputer Pusat"];
+const TABS = ["Backup Data", "Restore Data", "Hapus Data", "Import Data", "SQL Editor", "Perbaiki Stok dan Harga", "Hapus Transaksi", "Komputer Pusat"];
 /** Tab yang hanya bisa dipakai di komputer Pusat (perintahnya "Khusus Pusat"): terkunci di komputer kasir. */
 const TAB_KHUSUS_PUSAT = new Set([0, 1, 3, 4, 5]);
 /** Tab yang bisa menghapus atau mengubah data: ditaruh terpisah di kanan dan berwarna merah. */
@@ -44,6 +46,7 @@ export function Alat() {
   const [tab, setTab] = useState(0);
   const [lokasi, setLokasi] = useState("");
   const [folder, setFolder] = useState("");
+  const [otomatis, setOtomatis] = useState(autoBackup.get());
   const [fileRestore, setFileRestore] = useState("");
   const [daftarBackup, setDaftarBackup] = useState<FileBackup[] | null>(null);
   const [itemHapus, setItemHapus] = useState<{ kunci: string; nama: string }[]>([]);
@@ -90,7 +93,13 @@ export function Alat() {
   /* ---- Backup ---- */
   const pilihFolderBackup = async () => {
     const p = await pilihFolder();
-    if (p) setFolder(p);
+    if (p) { setFolder(p); folderBackup.set(p); }
+  };
+  /** Tab ini tidak punya tombol Simpan, jadi pilihannya langsung disimpan. */
+  const ubahOtomatis = (on: boolean) => {
+    autoBackup.set(on);
+    setOtomatis(on);
+    toast.success(on ? "Backup otomatis sudah dinyalakan." : "Backup otomatis sudah dimatikan.");
   };
   const pilihFileRestore = async () => {
     const p = await pilihBackup();
@@ -103,7 +112,7 @@ export function Alat() {
   });
   const periksaData = () => jalan(async () => {
     const r = await dbApi.cek(true);
-    return r.ok ? "Data Anda dalam keadaan baik. Tidak ada data yang rusak." : `Ditemukan masalah di data: ${r.masalah.slice(0, 3).join("; ")}. Klik Perbaiki Data untuk memperbaikinya.`;
+    return r.ok ? "Data Anda dalam keadaan baik. Tidak ada data yang rusak." : `Ditemukan masalah di data: ${r.masalah.slice(0, 3).join("; ")}. Klik Perbaiki File Data untuk memperbaikinya.`;
   });
   const perbaiki = () => msg.confirm("KasirJet akan membuat cadangan dulu, lalu merapikan dan memperbaiki indeks data. Lanjutkan?", () => void jalan(async () => {
     const r = await dbApi.perbaiki(fld);
@@ -253,7 +262,7 @@ export function Alat() {
               <div className="flex flex-col gap-1.5" data-vb="tLokasiBackup">
                 <Label className="text-xs font-medium text-foreground">Lokasi Backup</Label>
                 <div className="flex gap-1.5">
-                  <Input aria-label="Lokasi Backup" value={folder} onChange={(e) => setFolder(e.target.value)} className="h-8 flex-1 font-mono text-xs" />
+                  <Input aria-label="Lokasi Backup" value={folder} onChange={(e) => { setFolder(e.target.value); folderBackup.set(e.target.value); }} className="h-8 flex-1 font-mono text-xs" />
                   <Button
                     type="button"
                     variant="outline"
@@ -276,8 +285,15 @@ export function Alat() {
                   Periksa Kerusakan Data
                 </Button>
                 <Button type="button" variant="outline" size="default" data-vb="cRepair" className="h-8 px-3 text-xs font-medium" onClick={perbaiki}>
-                  Perbaiki Data
+                  Perbaiki File Data
                 </Button>
+              </div>
+              <div className="flex flex-col gap-0.5 border-t border-border pt-3.5" data-vb="chkAutoBackup">
+                <Label className="flex min-h-6 w-fit cursor-pointer items-center gap-2 text-xs font-normal text-foreground">
+                  <Checkbox checked={otomatis} onCheckedChange={(v) => ubahOtomatis(!!v)} />
+                  <span>Backup otomatis setiap kali KasirJet ditutup</span>
+                </Label>
+                <p className="pl-6 text-xs text-muted-foreground">Disimpan di folder backup di atas. KasirJet menyimpan 10 backup otomatis terakhir.</p>
               </div>
             </div>
           )}

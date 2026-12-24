@@ -291,7 +291,7 @@ pub fn db_restore(db: &Db, session: &Session, file: String, folder: Option<Strin
     Ok(json!({ "cadangan": aman.display().to_string() }))
 }
 
-/// Dipanggil saat Anda keluar dari program kalau "Auto Backup" aktif. Boleh dipakai semua akun yang sedang masuk.
+/// Dipanggil saat Anda keluar dari program kalau backup otomatis menyala. Boleh dipakai semua akun yang sedang masuk.
 #[perintah]
 pub fn backup_otomatis(db: &Db, session: &Session, folder: Option<String>, simpan: Option<usize>) -> Res<Value> {
     session.user()?;

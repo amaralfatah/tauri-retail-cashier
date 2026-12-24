@@ -208,7 +208,7 @@ pertama "Stok awal". Baris SA tampil sebagai keterangan ("Stok awal diubah menja
 Barang berjenis Jasa tidak punya riwayat.
 
 Kalau jumlah mutasi tidak sama dengan `stokmasuk`/`stokkeluar`/`stokopname` di `mdbarang`, dialog menampilkan pesan:
-"Angka stok barang ini tidak cocok dengan riwayatnya. Manager bisa membetulkannya di Alat Bantu, Perbaiki Data,
+"Angka stok barang ini tidak cocok dengan riwayatnya. Manager bisa membetulkannya di Alat Bantu Program, Perbaiki Stok dan Harga,
 Hitung Ulang Stok Akhir Barang." Tombol itu (`hitung_ulang_stok`, `src-tauri/src/alat.rs`) menghitung ulang ketiga kolom
 dari `transaksidetil` dengan aturan yang sama, jadi sesudahnya riwayat dan Data Barang pasti cocok.
 Hapus Transaksi di Alat Bantu sudah mengembalikan stok (`kembalikan_stok`), jadi tidak menimbulkan selisih.
@@ -240,6 +240,16 @@ Sudah dikerjakan (`riwayat` di `src-tauri/src/inventori.rs`, `src/pages/RiwayatS
   baris SA terakhir bukan stok pada saat itu; baris "Stok awal" diberi keterangan "Angka stok awal saat ini".
 - Kalau tanggal akhir sebelum hari ini, bilah total menulis "Sisa per (tanggal)", bukan "Stok akhir".
 - **Belum dikerjakan:** Enter atau klik dua kali untuk membuka nota dari baris riwayat.
+
+## Tahap 4: Menu Pengaturan lebih mudah ditebak (dikerjakan 24-12-2026)
+
+- Pilihan di menu Pengaturan punya keterangan kecil di bawah namanya (`KETERANGAN_MENU`, `src/vb/shell.ts`). Nama menunya tetap.
+- Pengaturan Program, Pengaturan Pengguna, dan Pengaturan Database bertanya dulu sebelum perubahan yang belum disimpan hilang: saat ditutup, saat pindah
+  menu, saat Ganti Pengguna, dan saat KasirJet ditutup. Layarnya memakai `useBelumDisimpan` (`src/lib/belumDisimpan.ts`), yang bertanya `App.tsx`.
+  Pengaturan Pengguna juga bertanya saat memilih pengguna lain atau menekan Baru, karena isian di kanan ikut berganti.
+- Pilihan backup otomatis pindah dari Pengaturan Database ke Alat Bantu Program, tab Backup Data, dan langsung tersimpan.
+  Folder backup di tab itu juga langsung tersimpan. Kunci penyimpanannya tetap `tokopro.autoBackup` dan `tokopro.folderBackup`.
+- Tombol "Perbaiki Data" di tab Backup Data menjadi "Perbaiki File Data", dan tab "Perbaiki Data" menjadi "Perbaiki Stok dan Harga".
 
 ## Di luar rancangan ini, untuk dibicarakan
 

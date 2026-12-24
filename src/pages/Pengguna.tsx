@@ -8,6 +8,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { api, errText, Row } from "../api";
 import { useApp } from "../appContext";
 import { Modal } from "../components/Modal";
+import { useBelumDisimpan } from "../lib/belumDisimpan";
 import { berkasApi } from "../api/berkas";
 import { formCaption } from "../vb/VbForm";
 import { allowedFor, MENU, MENU_AKSES, MenuNode } from "../vb/shell";
@@ -80,6 +81,9 @@ function Cabang(props: { node: MenuNode; akses: Set<string>; buka: Set<string>; 
 interface Isian { iduser: string; level: string; kodekaryawan: string; namakaryawan: string; password: string }
 const KOSONG: Isian = { iduser: "", level: "", kodekaryawan: "", namakaryawan: "", password: "" };
 
+/** Isian dan hak akses dalam satu teks, untuk dibandingkan dengan keadaan yang tersimpan. */
+const sidik = (f: Isian, akses: Set<string>) => JSON.stringify([f.iduser, f.level, f.kodekaryawan, f.password, [...akses].sort()]);
+
 /** FrmZPengguna (Daftar Pengguna): daftar user di kiri, isian user di kanan. */
 export function Pengguna() {
   const { user, go } = useApp();
@@ -91,6 +95,11 @@ export function Pengguna() {
   const [baru, setBaru] = useState(true);
   const [pilihKar, setPilihKar] = useState(false);
   const [akses, setAkses] = useState<Set<string>>(() => bawaan(""));
+  /** Keadaan tersimpan dari pengguna yang sedang tampil: isian dan hak aksesnya. */
+  const [awalF, setAwalF] = useState<Isian>(KOSONG);
+  const [awalAkses, setAwalAkses] = useState<Set<string>>(akses);
+  const kotor = sidik(f, akses) !== sidik(awalF, awalAkses);
+  useBelumDisimpan("pengguna", kotor);
   const [buka, setBuka] = useState<Set<string>>(new Set());
   const [bukaSemua, setBukaSemua] = useState(false);
   const [filter, setFilter] = useState({ cari: "", level: "", status: "" });
@@ -111,9 +120,20 @@ export function Pengguna() {
 
   if (user.level === "Kasir") return <div className="vbm-area" />;
 
+  /** Tampilkan isian dan hak akses yang sama dengan yang tersimpan, jadi belum ada yang perlu disimpan. */
+  const pasangIsian = (x: Isian) => { setF(x); setAwalF(x); };
+  const pasangAkses = (x: Set<string>) => { setAkses(x); setAwalAkses(x); };
+  /** Berpindah pengguna mengganti isian di kanan, jadi tanya dulu kalau ada perubahan yang belum disimpan. */
+  const tanyaDulu = (aksi: () => void) => {
+    if (!kotor) return aksi();
+    msg.confirm(
+      `Perubahan ${baru ? "untuk pengguna baru" : `pada pengguna ${f.iduser}`} belum disimpan dan akan hilang. Tetap lanjutkan?`,
+      aksi, "Perubahan belum disimpan", undefined, "Ya, lanjutkan",
+    );
+  };
   const muatAkses = (id: string) => {
     berkasApi.userAkses(id)
-      .then((l) => setAkses(new Set((Array.isArray(l) ? l : []).filter((m) => Number(m.akses) > 0 && SEMUA_DAUN.some((d) => d.id === m.idmenu)).map((m) => m.idmenu))))
+      .then((l) => pasangAkses(new Set((Array.isArray(l) ? l : []).filter((m) => Number(m.akses) > 0 && SEMUA_DAUN.some((d) => d.id === m.idmenu)).map((m) => m.idmenu))))
       .catch((e) => msg.alert(errText(e)));
   };
   const ubahAkses = (ids: string[], on: boolean) => setAkses((o) => { const n = new Set(o); ids.forEach((i) => (on ? n.add(i) : n.delete(i))); return n; });
@@ -121,14 +141,20 @@ export function Pengguna() {
   const semuaInduk = () => new Set(MENU_AKSES.flatMap(function induk(n: MenuNode): string[] { return n.children.length ? [n.id, ...n.children.flatMap(induk)] : []; }));
 
   const pilih = (key: string | null) => {
+    if (!kotor) return tampilkan(key);
+    if (key === sel) return;
+    // Baris dipilih saat tombol mouse ditekan. Ditunda, supaya kursor tidak ditarik kembali dari dialog ke tabel.
+    setTimeout(() => tanyaDulu(() => tampilkan(key)), 0);
+  };
+  const tampilkan = (key: string | null) => {
     setSel(key);
     const r = rows.find((x) => x.iduser === key);
     if (!r) return;
     setBaru(false);
-    setF({ iduser: r.iduser, level: r.level ?? "", kodekaryawan: r.kodekaryawan ?? "", namakaryawan: r.namakaryawan ?? "", password: "" });
+    pasangIsian({ iduser: r.iduser, level: r.level ?? "", kodekaryawan: r.kodekaryawan ?? "", namakaryawan: r.namakaryawan ?? "", password: "" });
     muatAkses(r.iduser);
   };
-  const tambah = () => { setSel(null); setBaru(true); setF(KOSONG); setAkses(bawaan("")); };
+  const tambah = () => { setSel(null); setBaru(true); pasangIsian(KOSONG); pasangAkses(bawaan("")); };
 
   const simpan = async () => {
     try {
@@ -141,7 +167,8 @@ export function Pengguna() {
       if (hit) {
         setSel(id);
         setBaru(false);
-        setF({ iduser: hit.iduser, level: hit.level ?? "", kodekaryawan: hit.kodekaryawan ?? "", namakaryawan: hit.namakaryawan ?? "", password: "" });
+        setAwalAkses(akses);
+        pasangIsian({ iduser: hit.iduser, level: hit.level ?? "", kodekaryawan: hit.kodekaryawan ?? "", namakaryawan: hit.namakaryawan ?? "", password: "" });
       }
       msg.kabar("Data pengguna sudah tersimpan.");
     } catch (e) {
@@ -163,7 +190,7 @@ export function Pengguna() {
   };
 
   const handlers: Record<string, () => void> = {
-    Baru: tambah, Hapus: hapus, Filter: () => setShowFilter(true),
+    Baru: () => tanyaDulu(tambah), Hapus: hapus, Filter: () => setShowFilter(true),
     Refresh: () => { setFilter({ cari: "", level: "", status: "" }); muat(); },
     Export: () => void file.ekspor(), Cetak: () => void file.cetak(), Tutup: () => go("home"),
   };

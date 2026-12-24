@@ -1,7 +1,7 @@
 import { invoke } from "@/lib/panggil";
 import { folderBackup } from "./keuangan";
 
-/** Pilihan "Auto Backup saat keluar aplikasi", per komputer. Menyala kecuali pengguna mematikannya ("0"). */
+/** Pilihan "Backup otomatis setiap kali KasirJet ditutup" (Alat Bantu Program, tab Backup Data), per komputer. Menyala kecuali pengguna mematikannya ("0"). */
 const KEY_AUTO = "tokopro.autoBackup";
 export const autoBackup = {
   get: (): boolean => { try { return localStorage.getItem(KEY_AUTO) !== "0"; } catch { return true; } },

@@ -127,7 +127,7 @@ export function RiwayatStok(props: { kodebarang: string; onClose: () => void }) 
           {err && <Alert>{err}</Alert>}
           {data && !data.cocok && (
             <Alert>
-              Angka stok barang ini tidak cocok dengan riwayatnya. Manager bisa membetulkannya di Alat Bantu, Perbaiki Data,
+              Angka stok barang ini tidak cocok dengan riwayatnya. Manager bisa membetulkannya di Alat Bantu Program, Perbaiki Stok dan Harga,
               Hitung Ulang Stok Akhir Barang.
             </Alert>
           )}

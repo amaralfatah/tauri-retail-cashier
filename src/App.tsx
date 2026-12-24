@@ -36,9 +36,10 @@ import { Splash } from "./pages/Splash";
 import { getLocal } from "./pages/localSettings";
 import { Modal } from "./components/Modal";
 import { formSize, useTinggiJudul } from "./vb/VbForm";
-import { ModalFrame, useTopEscape } from "./vb/VbGrid";
+import { ModalFrame, useMsgBox, useTopEscape } from "./vb/VbGrid";
+import { layarBelumDisimpan } from "./lib/belumDisimpan";
 import {
-  allowedFor, DEFAULT_CAPTION, DIALOG_FORM, isDialog, MENU_HEADER, MenuNode, Page, pisahMenu, TARGETS, tombolAktif, TOOLBAR, ToolBtn,
+  allowedFor, DEFAULT_CAPTION, DIALOG_FORM, isDialog, KETERANGAN_MENU, MENU_HEADER, MenuNode, Page, pisahMenu, TARGETS, tombolAktif, TOOLBAR, ToolBtn,
 } from "./vb/shell";
 import { GAMBAR_MENU } from "./vb/ikonMenu";
 import { CobaLagiDialog } from "./components/CobaLagiDialog";
@@ -142,7 +143,10 @@ function PopupItems(props: { nodes: MenuNode[]; kasir: boolean; ditolak: Readonl
               "hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent", open === n.id && "bg-accent text-accent-foreground")}
             onMouseDown={(e) => { if (e.button === 0 && !n.children.length) { e.preventDefault(); props.onPick(n); } }}
             onClick={(e) => { if (e.detail === 0 && !n.children.length) props.onPick(n); }}>
-            <span>{n.caption}</span>
+            <span className="min-w-0">
+              <span className="block">{n.caption}</span>
+              {KETERANGAN_MENU[n.nama] && <span className="block text-xs leading-4 text-muted-foreground">{KETERANGAN_MENU[n.nama]}</span>}
+            </span>
             {n.children.length > 0 && <ChevronRight className="size-4 text-muted-foreground" />}
           </button>
           {open === n.id && <PopupItems sub kiri={subKiri} nodes={n.children} kasir={props.kasir} ditolak={props.ditolak} onPick={props.onPick} />}
@@ -175,6 +179,7 @@ export default function App() {
   dialogsRef.current = dialogs;
   const [ready, setReady] = useState(false);
   const tinggiJudul = useTinggiJudul();
+  const pesan = useMsgBox();
   const { baru: versiBaru } = usePembaruan();
   const { komputer, dimuat: statusDimuat } = useStatusPusat();
   const [bukaPusat, setBukaPusat] = useState(false);
@@ -239,7 +244,7 @@ export default function App() {
   const reloadSetting = useCallback(async () => setSetting((await api.getSettings()) ?? {}), []);
   useEffect(() => { reloadSetting().catch(() => undefined); api.dbPath().then(setDbPath).catch(() => undefined); }, [reloadSetting, mulaiKe]);
 
-  // Menutup jendela (tombol X): di komputer Pusat yang masih punya kasir tersambung, tanya dulu. Selain itu buat cadangan otomatis, sama seperti menu Keluar.
+  // Menutup jendela (tombol X): di komputer Pusat yang masih punya kasir tersambung, atau kalau ada perubahan yang belum disimpan, tanya dulu. Selain itu buat cadangan otomatis, sama seperti menu Keluar.
   useEffect(() => {
     let lepas: (() => void) | null = null;
     let batal = false;
@@ -247,7 +252,7 @@ export default function App() {
       getCurrentWindow().onCloseRequested(async (ev) => {
         if (izinTutup.current) return;
         const n = await kasirTersambungSekarang();
-        if (n > 0) { ev.preventDefault(); setKasirMasihAda(n); setKonfirmKeluar(true); return; }
+        if (n > 0 || layarBelumDisimpan().length) { ev.preventDefault(); setKasirMasihAda(n); setKonfirmKeluar(true); return; }
         // Jendela baru ditutup setelah fungsi ini selesai, jadi cadangan otomatis sempat dibuat. Menekan X lagi langsung menutup.
         izinTutup.current = true;
         await cadanganSaatKeluar();
@@ -276,14 +281,23 @@ export default function App() {
     const dlg = { page, caption: caption ?? DEFAULT_CAPTION[page], kontak, seq: seq.current };
     setDialogs((d) => [...d, dlg]);
   }, []);
-  const closeDialog = useCallback((s: number) => setDialogs((d) => d.filter((x) => x.seq !== s)), []);
+  /** Kerjakan `aksi`, tetapi tanya dulu kalau ada perubahan di `layar` yang belum disimpan dan akan hilang karenanya. */
+  const tanyaDulu = (aksi: () => void, layar: Page[] = layarBelumDisimpan()) => {
+    if (!layar.length) return aksi();
+    pesan.confirm(
+      `Perubahan di ${layar.map((p) => DEFAULT_CAPTION[p]).join(" dan ")} belum disimpan dan akan hilang. Tetap lanjutkan?`,
+      aksi, "Perubahan belum disimpan", undefined, "Ya, lanjutkan",
+    );
+  };
+  /** Ganti layar utama. Membuka lagi layar yang sama tidak menghapus isiannya, jadi tidak perlu bertanya. */
+  const pindah = (...a: Parameters<typeof open>) => tanyaDulu(() => { setDialogs([]); open(...a); }, layarBelumDisimpan().filter((p) => p !== a[0]));
+  const closeDialog = (d: Dlg) => tanyaDulu(() => setDialogs((l) => l.filter((x) => x.seq !== d.seq)), layarBelumDisimpan().filter((p) => p === d.page));
   // Dipakai halaman dan dialog: "home" menutup dialog teratas, dialog lain menumpuk, halaman biasa menggantikan halaman aktif.
   const go = (p: Page, kontak?: KontakAwal) => {
     const d = dialogsRef.current;
-    if (p === "home" && d.length) return closeDialog(d[d.length - 1].seq);
+    if (p === "home" && d.length) return closeDialog(d[d.length - 1]);
     if (isDialog(p)) return openDialog(p, undefined, kontak);
-    setDialogs([]);
-    open(p, undefined, undefined, kontak);
+    pindah(p, undefined, undefined, kontak);
   };
 
   const setJudul = useCallback((caption: string) => setChild((c) => (c.caption === caption ? c : { ...c, caption })), []);
@@ -324,7 +338,7 @@ export default function App() {
   const lepasKasir = (k: Kasir) => { delete isiKasir.current[k]; setHidup((h) => { const n = { ...h }; delete n[k]; return n; }); };
   const ada = (k: Kasir) => !!hidup[k] || page === k;
   const kasirBelumBayar = () => (["jual", "beli"] as const).some((k) => (isiKasir.current[k] ?? 0) > 0);
-  const mintaLogoff = () => { if (kasirBelumBayar()) setKonfirmLogoff(true); else void logout(); };
+  const mintaLogoff = () => tanyaDulu(() => { if (kasirBelumBayar()) setKonfirmLogoff(true); else void logout(); });
   const mintaKeluar = async () => { setKasirMasihAda(await kasirTersambungSekarang()); setKonfirmKeluar(true); };
   const keluar = async () => {
     izinTutup.current = true;
@@ -341,25 +355,27 @@ export default function App() {
       const akhir = jenis ? rincianTerakhir(jenis.id) : undefined;
       const menu = akhir && n.menus.includes(akhir) && boleh(akhir) ? akhir : n.menus.find(boleh);
       if (!menu) { setInfo("Anda tidak punya hak akses ke laporan ini."); return; }
-      open("laporan", n.caption, menu);
+      pindah("laporan", n.caption, menu);
       return;
     }
     const t = TARGETS[n.nama];
     if (ditolak.has(n.nama)) { setInfo("Anda tidak punya hak akses ke menu ini."); return; }
     if (!t) { setInfo(n.nama.startsWith("mnLap") ? "Laporan ini belum tersedia di versi ini." : "Menu ini belum tersedia di versi ini."); return; }
     if (isDialog(t.page)) { openDialog(t.page, n.caption); return; }
-    open(t.page, n.caption, t.page === "laporan" && n.nama.startsWith("mnLap") ? n.nama : t.tab);
+    pindah(t.page, n.caption, t.page === "laporan" && n.nama.startsWith("mnLap") ? n.nama : t.tab);
   };
 
   const press = (b: ToolBtn, el: HTMLElement) => {
-    if (b.key === "home") return open("home");
+    if (b.key === "home") return pindah("home");
     if (b.key === "logoff") return mintaLogoff();
     if (b.key === "keluar") return mintaKeluar();
     const node = MENU_HEADER.find((m) => m.nama === b.menu);
     if (!node) return;
     if (!node.children.length) return pick(node);
     const r = el.getBoundingClientRect();
-    const clampedLeft = Math.max(8, Math.min(r.left, window.innerWidth - 230));
+    // Menu dengan keterangan lebih lebar, jadi butuh ruang lebih di kanan.
+    const lebar = node.children.some((n) => KETERANGAN_MENU[n.nama]) ? 350 : 230;
+    const clampedLeft = Math.max(8, Math.min(r.left, window.innerWidth - lebar));
     setPopup(popup?.key === b.key ? null : { key: b.key, left: clampedLeft, top: r.bottom });
   };
 
@@ -524,7 +540,7 @@ export default function App() {
               {page === "laporan" && <Laporan key={child.seq} initial={child.tab as Tab | undefined} />}
               {page === "pengaturan" && <Pengaturan />}
               {page === "pengguna" && <Pengguna />}
-              {page === "alat" && <Alat />}
+              {page === "alat" && <Alat key={child.seq} />}
               {page === "poin" && <Poin />}
               {page === "keuangan" && <Keuangan />}
               {page === "returjual" && <Retur key="rj" mode="jual" />}
@@ -580,11 +596,12 @@ export default function App() {
         const sz = customSize[d.page];
         const { width, height } = sz ?? formSize(DIALOG_FORM[d.page] ?? "");
         return (
-          <ModalFrame key={d.seq} title={d.caption} width={width + (sz ? 0 : 2)} height={height + (sz ? 0 : tinggiJudul)} onClose={() => closeDialog(d.seq)}>
+          <ModalFrame key={d.seq} title={d.caption} width={width + (sz ? 0 : 2)} height={height + (sz ? 0 : tinggiJudul)} onClose={() => closeDialog(d)}>
             <DialogBody page={d.page} kontak={d.kontak} />
           </ModalFrame>
         );
       })}
+      {pesan.node}
       <PembaruanDialog />
       <CobaLagiDialog />
       {bukaPusat && (
@@ -592,7 +609,7 @@ export default function App() {
           <div className="p-4"><KomputerPusat /></div>
         </ModalFrame>
       )}
-      <Notifikasi aktif onBuka={() => open("piutang", undefined, "jatuhtempo" as Tab)} />
+      <Notifikasi aktif onBuka={() => pindah("piutang", undefined, "jatuhtempo" as Tab)} />
       {info && (
         <Modal title="Informasi" onClose={() => setInfo("")} footer={<Button autoFocus onClick={() => setInfo("")}>Tutup</Button>}>
           <p>{info}</p>
@@ -603,6 +620,9 @@ export default function App() {
           footer={<><Button variant="outline" onClick={() => setKonfirmKeluar(false)}>Tidak</Button><Button autoFocus variant={kasirMasihAda > 0 ? "destructive" : "default"} onClick={keluar}>Ya, tutup KasirJet</Button></>}>
           {kasirMasihAda > 0 && (
             <p className="font-semibold">Masih ada {kasirMasihAda} komputer kasir yang tersambung. Kalau Anda menutup KasirJet di sini, kasir tidak bisa menyimpan transaksi. Tetap tutup?</p>
+          )}
+          {layarBelumDisimpan().length > 0 && (
+            <p className="font-semibold">Perubahan di {layarBelumDisimpan().map((p) => DEFAULT_CAPTION[p]).join(" dan ")} belum disimpan dan akan hilang.</p>
           )}
           {(kasirBelumBayar() || kasirMasihAda === 0) && (
             <p>{kasirBelumBayar()

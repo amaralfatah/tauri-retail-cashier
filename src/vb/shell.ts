@@ -59,6 +59,19 @@ const SUSUNAN_MENU: Record<string, string[][]> = {
   ],
 };
 
+/**
+ * Keterangan kecil di bawah pilihan menu header, untuk menu yang namanya belum menjelaskan isinya.
+ * Nama menunya sendiri tetap seperti di aplikasi lama. Kalau satu menu diberi keterangan, beri juga pilihan lain di tombol yang sama.
+ */
+export const KETERANGAN_MENU: Record<string, string> = {
+  mnPengaturanProgram: "Info toko, struk, printer, aturan kasir",
+  mnMDDataJenisNonTunai: "Cara bayar selain uang tunai, misalnya QRIS",
+  mnMDDataKaryawan: "Nama dan data karyawan toko",
+  mnPengaturanPengguna: "Akun, kata sandi, hak akses",
+  mnPengaturanDatabase: "Lokasi file data dan folder backup",
+  mnPengaturanAlat: "Backup, restore, impor Excel, Komputer Pusat",
+};
+
 /** Daun di bawah satu node, per namamenu. */
 function daunMenu(n: MenuNode, m = new Map<string, MenuNode>()): Map<string, MenuNode> {
   if (!n.children.length) m.set(n.nama, n);
@@ -257,7 +270,7 @@ export const DEFAULT_CAPTION: Record<Page, string> = {
   panduan: "Panduan Penggunaan",
   keuangan: "Transaksi Kas",
   database: "Pengaturan Database",
-  alat: "Alat Bantu",
+  alat: "Alat Bantu Program",
   poin: "Transaksi Penukaran Poin",
   nontunai: "Data Jenis Non Tunai",
   satuan: "Data Satuan",
@@ -277,7 +290,7 @@ export const DEFAULT_CAPTION: Record<Page, string> = {
   master: "Data Barang",
   laporan: "Laporan",
   pengaturan: "Pengaturan Program",
-  pengguna: "Daftar Pengguna",
+  pengguna: "Pengaturan Pengguna",
   stokawal: "Stok Awal",
   barcode: "Cetak Barcode",
   pricetag: "Cetak Price Tag",

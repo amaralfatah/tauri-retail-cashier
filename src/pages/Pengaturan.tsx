@@ -11,6 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { cn } from "@/lib/utils";
 import { api, errText, Row } from "../api";
 import { useApp } from "../appContext";
+import { useBelumDisimpan } from "../lib/belumDisimpan";
 import { Theme, useTheme } from "../lib/theme";
 import { terapkanUkuran, UKURAN_TAMPILAN } from "../lib/ukuranTampilan";
 import { ModalFrame, useMsgBox } from "../vb/VbGrid";
@@ -30,6 +31,10 @@ const ANGKA = ["tempopiutang", "mintranspoin", "jmlpointrans"];
 const TEMA: [Theme, string][] = [["light", "Terang"], ["dark", "Gelap"], ["system", "Ikut Sistem"]];
 
 const muatLokal = () => rapikan(loadLocal());
+
+/** Kosong, null, dan 0 dianggap sama: kolom tseting yang belum pernah diisi bernilai null. */
+const samakan = (x: unknown) => (x == null || x === "" || Number(x) === 0 ? "" : String(x));
+const beda = (a: object, b: object) => Object.keys(a).some((k) => samakan((a as Row)[k]) !== samakan((b as Row)[k]));
 
 /** Satu kelompok pengaturan dengan judul. */
 function Bagian(p: { judul: string; children: ReactNode; className?: string }) {
@@ -68,7 +73,7 @@ function CheckRow(p: { vb: string; label: string; checked: boolean; onChange: (o
   );
 }
 
-/** Penanda di atas isi tab: pengaturan komputer ini, atau pengaturan toko yang hanya bisa diubah Manager. */
+/** Penanda di atas isi tab: pengaturan komputer ini, atau pengaturan toko yang tidak bisa diubah akun Kasir. */
 function Penanda(p: { ikon: ReactNode; children: ReactNode }) {
   return (
     <p className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
@@ -126,6 +131,7 @@ export function Pengaturan() {
       msg.alert(errText(e));
     }
   };
+  useBelumDisimpan("pengaturan", !mulaiUlang && (beda(v, setting) || beda(l, muatLokal()) || tema !== theme));
   const batal = () => { setV(setting); setL(muatLokal()); setTema(theme); };
   const pilihLogo = async () => { const p = await pilihGambar(); if (p) setLocalVal("logo", p); };
 
@@ -191,7 +197,7 @@ export function Pengaturan() {
   };
   const loginMati = !chkChecked("aktiflogin");
 
-  const penandaToko = !bisaUbah && <Penanda ikon={<LockIcon />}>Hanya Manager yang bisa mengubah pengaturan di tab ini.</Penanda>;
+  const penandaToko = !bisaUbah && <Penanda ikon={<LockIcon />}>Akun Kasir tidak bisa mengubah pengaturan toko. Minta bantuan Manager atau Supervisor.</Penanda>;
 
   return (
     <div className="vb-modern flex h-full min-h-0 flex-col justify-between bg-background p-3 font-sans text-xs text-foreground" data-form="FrmZPengaturan">

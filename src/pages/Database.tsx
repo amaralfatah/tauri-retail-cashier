@@ -1,32 +1,34 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Kbd } from "@/components/ui/kbd";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errText } from "../api";
-import { autoBackup } from "../api/cadangan";
 import { pilihFolder } from "../api/dialog";
 import { dbApi, folderBackup } from "../api/keuangan";
 import { useApp } from "../appContext";
+import { useBelumDisimpan } from "../lib/belumDisimpan";
 import { useMsgBox } from "../vb/VbGrid";
 import { KunciPusat, useKunciPusat } from "../components/KunciPusat";
 
-/** Pengaturan Database (FrmZDatabase): lokasi file SQLite, folder backup, dan auto-backup saat keluar. */
+/** Pengaturan Database (FrmZDatabase): lokasi file SQLite dan folder backup. Pilihan backup otomatis ada di Alat Bantu Program, tab Backup Data. */
 export function Database() {
-  const { go } = useApp();
+  const { go, ditolak } = useApp();
   const msg = useMsgBox();
   const [lokasi, setLokasi] = useState("");
   const [backup, setBackup] = useState("");
-  const [otomatis, setOtomatis] = useState(autoBackup.get());
+  const [tersimpan, setTersimpan] = useState("");
   const kunci = useKunciPusat();
 
   const muat = () => dbApi.info().then((i) => {
     setLokasi(i?.path ?? "");
-    setBackup(folderBackup.get() || i?.folder_backup || "");
-    setOtomatis(autoBackup.get());
+    const f = folderBackup.get() || i?.folder_backup || "";
+    setBackup(f);
+    setTersimpan(f);
   }).catch((e) => msg.alert(errText(e)));
   useEffect(() => { void muat(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useBelumDisimpan("database", backup.trim() !== tersimpan.trim());
 
   // Esc menutup layar ini. Dialog yang sedang terbuka menangkap Esc lebih dulu.
   useEffect(() => {
@@ -44,7 +46,7 @@ export function Database() {
 
   const simpan = () => msg.confirm("Simpan pengaturan database ini?", () => {
     folderBackup.set(backup);
-    autoBackup.set(otomatis);
+    setTersimpan(backup);
     msg.kabar("Pengaturan database sudah disimpan.");
   });
 
@@ -99,11 +101,11 @@ export function Database() {
           </div>
         </div>
 
-        <div className="pt-1" data-vb="chkAutoBackup">
-          <Label className="flex cursor-pointer items-center gap-2 text-xs font-normal text-foreground">
-            <Checkbox checked={otomatis} onCheckedChange={(v) => setOtomatis(!!v)} />
-            <span>Auto Backup saat keluar aplikasi</span>
-          </Label>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <p className="text-xs text-foreground">Backup otomatis diatur di Alat Bantu Program, tab Backup Data.</p>
+          {!ditolak?.has("mnPengaturanAlat") && (
+            <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => go("alat")}>Buka Backup Data</Button>
+          )}
         </div>
       </div>
 
