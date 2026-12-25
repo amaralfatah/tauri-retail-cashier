@@ -127,24 +127,18 @@ jobs:
           # Bagian "Yang baru" tampil sebagai catatan di dialog pembaruan di aplikasi (latest.json memakai isi ini).
           releaseBody: |
             ### Yang baru
-            - Tampilan baru di semua layar: bingkai biru, tombol yang jelas bisa ditekan, dan garis tabel yang lebih tegas. Home menampilkan grafik penjualan 15 hari terakhir.
-            - Satuan dengan harga sendiri, seperti HRW untuk harga warung atau BND10, selalu tampil di kasir dengan harganya, juga kalau isinya hanya 1 barang. Kalau Anda scan barang itu lagi, jumlahnya bertambah dengan harga yang sama.
-            - Tabel penjualan mengikuti kebiasaan di Toko Pro lama: Delete menghapus barang, F10 di kolom Satuan membuka daftar satuan, dan F10 di kolom Kode mengganti barangnya.
-            - Setelah barang baru disimpan, formnya kosong lagi untuk barang berikutnya, dan kodenya mengikuti kelompok dan kategori. Semua kategori bisa dipilih di setiap kelompok.
-            - Laba di Ringkasan Toko dan laporan Omset, potongan harga di struk, dan nilai retur sudah dibetulkan, termasuk untuk nota yang sudah tersimpan.
-            - Barcode yang sudah Anda ganti tidak lagi memunculkan barang yang lama.
-            - Hitung Ulang Stok dan Hapus Data tidak lagi mengubah stok yang sudah benar.
-            - Data yang dipindahkan dari Toko Pro lama langsung memakai harga level pelanggan dan promo. Kalau Anda sudah pindah sebelumnya, nyalakan di Pengaturan Program.
-            - Setelah penjualan disimpan, KasirJet bertanya "Cetak struk?", seperti Toko Pro lama. Anda bisa mematikannya di Pengaturan Program, tab Komputer Ini.
-            - Kalau Anda scan barang saat jendela Pembayaran masih terbuka, KasirJet memberi tahu dan notanya tidak ikut tersimpan.
-            - Jumlah barang tercetak utuh di struk, misalnya 120 PCS atau 1.000 PCS.
-            - Jumlah 1.500 dibaca seribu lima ratus. Untuk satu setengah, ketik 1,5 atau 1.5.
-            - Tombol QRIS langsung memilih QRIS yang ada di Data Jenis Non Tunai.
-            - Data Barang dan Cari Barang langsung terisi saat dibuka.
-            - Data toko bisa dipindahkan ke drive lain, misalnya D, supaya tidak ikut hilang saat Windows dipasang ulang.
-            - Komputer kasir tersambung tanpa mengetik kode: pilih Pusat dari daftar, lalu klik Izinkan di komputer Pusat. Kasir yang tidak lagi dikenali Pusat bisa disambungkan ulang dari layar Login.
-            - Pilihan level pengguna sekarang Kasir, Admin, dan Manager. Supervisor menjadi Admin. Direktur menjadi Manager kalau toko belum punya Manager, selain itu menjadi Admin.
-            - KasirJet bertanya dulu kalau Anda menutup Pengaturan sebelum perubahannya disimpan.
+            - "Lihat struk dulu" menampilkan struk sebelum notanya tersimpan. Notanya baru tersimpan saat Anda menekan tombol di jendela struk itu.
+            - Di pembelian, order, retur per barang, opname, dan stok awal, kursor pindah ke kolom jumlah begitu barang masuk, seperti di Toko Pro lama. Barcode yang Anda scan di kolom itu tetap masuk sebagai barang.
+            - Barang yang dijual per kemasan bisa diretur per satuan kecil, misalnya 3 PCS dari 1 DUS.
+            - Nota pembelian dicetak dengan susunannya sendiri: supplier, jumlah yang dibayar, dan sisa hutangnya.
+            - Untuk mengubah banyak barang sekaligus, klik Ekspor di Data Barang, ubah isinya di Excel, lalu impor lagi lewat Alat Bantu Program, tab Import Data. Harga, margin, dan batas stok ikut berubah.
+            - Kalau barang yang sama sudah diubah dari komputer lain, perubahan itu tidak lagi tertimpa.
+            - Ukuran label barcode dan price tag sama dengan Toko Pro lama: price tag 18 per lembar A4. Pilih ukuran kertas stiker di pengaturan printer Anda, lalu coba cetak satu baris dulu.
+            - Angka di laporan Excel bisa langsung dijumlahkan, dan pilihan yang menyaring laporan terlihat di layar dan di cetakan.
+            - Menghapus pelunasan tidak lagi mengubah kas di tanggal lama. KasirJet mencatat koreksinya di hari ini.
+            - Centang Hak Akses sekarang berlaku juga untuk Manager. Menu Pengaturan tetap selalu terbuka untuk Manager.
+            - Cadangan otomatis juga dibuat saat Ganti Pengguna. KasirJet menyimpan 10 cadangan terakhir, ditambah satu per hari untuk 30 hari.
+            - Kalau Anda memindahkan data Toko Pro lama yang terpasang di komputer yang sama, foto barang serta pengaturan struk dan printernya ikut.
 
             ### Pasang manual
             Installer aplikasi desktop **KasirJet v__VERSION__** untuk Windows.
