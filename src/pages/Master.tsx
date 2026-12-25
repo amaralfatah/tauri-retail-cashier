@@ -135,16 +135,20 @@ function MdList({ table }: { table: MasterTable }) {
     ];
   }, [table, cfg.cols, kelMap]);
 
+  // Pengaturan per komputer "Tampilkan semua barang begitu Data Barang dibuka": kalau mati, daftar kosong sampai Muat Ulang atau filter.
+  const langsung = table !== "mdbarang" || getLocal("tampilkanSemuaBarang") === "1";
+  const [memuat, setMemuat] = useState(langsung);
   const seq = useRef(0);
   const load = useCallback(() => {
     const n = ++seq.current;
+    setMemuat(true);
     const sort = urut ? URUT.find((u) => u[0] === urut)![1] : table === "mdbarang" ? URUT_AWAL : isSimple ? key : `${key},${name}`;
     loadAll(table, table === "mdbarang" ? { kelompok: kel, kategori: kat, sort } : { sort })
       .then((r) => { if (n === seq.current) setAll(r); })
-      .catch((e) => msg.alert(errText(e)));
+      .catch((e) => msg.alert(errText(e)))
+      .finally(() => { if (n === seq.current) setMemuat(false); });
   }, [table, kel, kat, urut, key, name, isSimple]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Pengaturan per komputer "Tampilkan Semua Data ketika membuka Master Data": kalau mati, daftar kosong sampai Refresh/filter.
-  const pertama = useRef(table === "mdbarang" && getLocal("autoLoad") !== "1");
+  const pertama = useRef(!langsung);
   useEffect(() => {
     if (pertama.current) { pertama.current = false; return; }
     load();
@@ -245,9 +249,11 @@ function MdList({ table }: { table: MasterTable }) {
   // Pilihan kelompok tidak mempersempit daftar kategori (di EXE asli tidak ada kode yang melakukannya).
   const katList = kategori;
   const isFiltered = Boolean(cariTunda || (table === "mdkategori" && kel) || Object.values(filter).some(Boolean));
-  const kosongTeks = isFiltered
+  const kosongTeks = memuat && all.length === 0
+    ? `Memuat ${cfg.title}…`
+    : isFiltered
     ? `Tidak ada ${cfg.title} yang cocok. Ubah kata kunci atau filternya.`
-    : all.length === 0 && table === "mdbarang" && getLocal("autoLoad") !== "1"
+    : all.length === 0 && !langsung
       ? "Klik Refresh untuk menampilkan barang."
       : `Belum ada ${cfg.title}. Klik Baru untuk menambah.`;
 

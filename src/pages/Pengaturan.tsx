@@ -379,7 +379,7 @@ export function Pengaturan() {
                   <datalist id="daftar-printer-sistem">
                     {printers.map((p) => <option key={p} value={p} />)}
                   </datalist>
-                  <CheckRow vb="chkKonfirmasiCetak" label="Tanya dulu sebelum mencetak struk" checked={l.konfirmasiCetak === "1"} onChange={setLocalChk("konfirmasiCetak")} />
+                  <CheckRow vb="chkKonfirmasiCetak" label="Tanya dulu sebelum mencetak struk" checked={l.tanyaCetakStruk === "1"} onChange={setLocalChk("tanyaCetakStruk")} />
                   <div>
                     <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={sibukUji !== null} onClick={() => void tesCetak()}>
                       {sibukUji === "cetak" ? "Mengirim..." : "Tes Cetak"}
@@ -441,8 +441,8 @@ export function Pengaturan() {
                       </NativeSelect>
                     </Isian>
                   </div>
-                  <CheckRow vb="chkAutoLoad" label="Tampilkan semua barang begitu Data Barang atau Cari Barang dibuka" checked={l.autoLoad === "1"} onChange={setLocalChk("autoLoad")}
-                    ket="Di Cari Barang, daftarnya juga langsung tersaring sambil Anda mengetik." />
+                  <CheckRow vb="chkAutoLoad" label="Tampilkan semua barang begitu Data Barang atau Cari Barang dibuka" checked={l.tampilkanSemuaBarang === "1"} onChange={setLocalChk("tampilkanSemuaBarang")}
+                    ket="Di Cari Barang, daftarnya paling banyak 500 barang dan langsung tersaring sambil Anda mengetik." />
                 </Bagian>
               </div>
             </div>

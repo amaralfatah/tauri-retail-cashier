@@ -54,7 +54,7 @@ Mode yang ada setelah fitur ini:
   memakai `date('now','localtime')`, jadi sudah memakai jam komputer yang memegang database.
 - Tanda izin Verifikasi Admin (`izin::brankas()`) disimpan di memori proses, dicocokkan dengan `iduser` pemohon.
 - `auth::restore_session` memulihkan sesi tanpa kata sandi, hanya di build debug.
-- Pengaturan per komputer ada di `localStorage` (`tokopro.autoBackup`, folder backup, ukuran tampilan, `autoLoad`, konfirmasi cetak).
+- Pengaturan per komputer ada di `localStorage` (`tokopro.autoBackup`, folder backup, ukuran tampilan, `tampilkanSemuaBarang`, `tanyaCetakStruk`).
 - Dependensi `tokio`, `hyper` 1.x, dan `reqwest` 0.13 sudah ada di `Cargo.lock` (dibawa Tauri dan plugin updater).
 
 ## 2. Arsitektur
@@ -900,12 +900,12 @@ dan `Settings.ini` tetap didahulukan.
 | `KodeDrawer` (bawaan `27,112,0,64,240`) | `kodeDrawer` | langsung. Dikirim sebagai byte ESC/POS ke laci kasir. | semua |
 | `PortDrawer` | `portDrawer` | langsung. Bila kosong, mengikuti `portPrinter` (atau printer bawaan Windows di mode USB). | semua |
 | `modeScan` | `modeScan` | indeks pilihan lama dipakai apa adanya (`0` = Grid, `1` = TextBox, sama dengan `MODE_SCAN`) | semua |
-| `KonfirmasiCetakStrukJual` | `konfirmasiCetak` | kotak centang | semua |
+| `KonfirmasiCetakStrukJual` (bawaan `1`) | `tanyaCetakStruk` | kotak centang. Bawaannya menyala seperti aplikasi lama: tanpa kunci ini, KasirJet bertanya dulu sebelum mencetak struk penjualan. | semua |
 | `FormatQtyStruk` | `formatQty` | langsung, lalu `rapikan()` | semua |
 | `FormatHrgStruk` | `formatHrg` | langsung, lalu `rapikan()` | semua |
 | `aktifFoto` | `aktifFoto` | kotak centang | semua |
 | `lokasiFoto` | `lokasiFoto` dikosongkan | Isi foldernya disalin (8.3). Setelan dikosongkan karena aplikasi baru memakai folder fotonya sendiri; path lama tidak lagi dibaca. | semua |
-| `AutoLoadData` | `autoLoad` | kotak centang | semua |
+| `AutoLoadData` (bawaan `1`) | `tampilkanSemuaBarang` | kotak centang. Bawaannya menyala seperti aplikasi lama: Data Barang dan Cari Barang langsung terisi saat dibuka. | semua |
 | `KursorKolomJml` | `kursor` | kotak centang | semua |
 | `PilihanHome` | `home` | Indeks `cmbHome.ListIndex` (SYS-77): `0` → `Home`, `1` → `Dashboard`. Bila berisi teks, dicocokkan dengan `HOME`, lalu `rapikan()`. | semua |
 | `DefaultJmlByr` | `defaultJmlByr` | kotak centang | semua |

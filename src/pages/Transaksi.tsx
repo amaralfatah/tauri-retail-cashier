@@ -2096,6 +2096,29 @@ function pecahanUang(n: number): number[] {
   return [...new Set(urut)].sort((x, y) => x - y);
 }
 
+/** Pertanyaan Ya/Tidak di atas jendela Pembayaran. Seperti MsgBox lama: Enter menjawab Ya, huruf Y dan T juga menjawab. Esc berarti Tidak. */
+function TanyaBayar(props: { judul: string; ya: () => void; tidak: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      const k = ev.key.toLowerCase();
+      if (ev.altKey || ev.ctrlKey || ev.metaKey || !["y", "t", "n"].includes(k)) return;
+      ev.preventDefault(); ev.stopPropagation();
+      if (k === "y") props.ya(); else props.tidak();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
+  return (
+    <Modal title={props.judul} onClose={props.tidak}
+      footer={<>
+        <Button variant="outline" onClick={props.tidak}><span><u>T</u>idak</span></Button>
+        <Button autoFocus onClick={props.ya}><span><u>Y</u>a</span></Button>
+      </>}>
+      <p className="whitespace-pre-line">{props.children}</p>
+    </Modal>
+  );
+}
+
 function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: string; kasir: string; catatan: string; lines: ShownLine[]; noorder?: string; dpAwal?: number; onClose: () => void; onTanpaPemasok: (pesan: string) => void; onSaved: (notrans?: string, cetak?: { header: Row; detail: Row[] }, kembali?: number) => void }) {
   const { setting, user } = useApp();
   const jual = props.mode === "jual";
@@ -2243,6 +2266,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
     try {
       if (jual) {
         const r = props.noorder ? await orderApi.savePenjualanOrder(input, props.noorder) : await kasirApi.savePenjualan(input);
+        // Urutan aplikasi lama (FrmTransJualBayar_cSimpan_Click): simpan, buka laci, baru bertanya soal cetak struk.
         void bukaLaciOtomatis().catch((e) => toast.error(errText(e)));
         const trans = await api.getTransaksi(r.notrans);
         // Struk lama memisahkan Uang Muka (DP order) dari Tunai; di database keduanya tergabung di jmlbayar.
@@ -2252,7 +2276,8 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
         kembaliRef.current = caraKirim === "Tunai" ? Number(r.kembali) || 0 : undefined;
         // Faktur lama tidak punya jendela Struk Penjualan: aplikasi lama langsung mencetak fakturnya (Custom membuka pratinjau cetak).
         if (preview && !pakaiFaktur(trans)) setHasil({ notrans: r.notrans, kembali: r.kembali, cara: caraKirim, poin, trans });
-        else if (getLocal("konfirmasiCetak") === "1") setTanyaCetak({ ...trans, notrans: r.notrans });
+        // Dengan "Lihat struk dulu" aplikasi lama tidak bertanya, karena struknya memang diminta tampil.
+        else if (!preview && getLocal("tanyaCetakStruk") === "1") setTanyaCetak({ ...trans, notrans: r.notrans });
         else selesai(r.notrans, trans);
       } else {
         const r = props.noorder ? await orderApi.savePembelianOrder(input, props.noorder) : await kasirApi.savePembelian(input);
@@ -2352,22 +2377,15 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
   const dialogTanya = (
     <>
     {tanya && (
-      <Modal title={formCaption(formName)} onClose={() => setTanya(null)}
-        footer={<>
-          <Button variant="outline" onClick={() => setTanya(null)}>Tidak</Button>
-          <Button autoFocus onClick={() => { const t = tanya; setTanya(null); void simpan({ piutang: t.piutang, lanjutkredit: t.kredit, dariTanya: true }); }}>Ya</Button>
-        </>}>
-        <p className="whitespace-pre-line">{tanya.pesan}</p>
-      </Modal>
+      <TanyaBayar judul={formCaption(formName)} tidak={() => setTanya(null)}
+        ya={() => { const t = tanya; setTanya(null); void simpan({ piutang: t.piutang, lanjutkredit: t.kredit, dariTanya: true }); }}>
+        {tanya.pesan}
+      </TanyaBayar>
     )}
     {tanyaCetak && (
-      <Modal title={formCaption(formName)} onClose={() => selesai(tanyaCetak.notrans)}
-        footer={<>
-          <Button variant="outline" onClick={() => selesai(tanyaCetak.notrans)}>Tidak</Button>
-          <Button autoFocus onClick={() => selesai(tanyaCetak.notrans, tanyaCetak)}>Ya</Button>
-        </>}>
-        <p>{jual ? "Cetak faktur penjualan?" : "Cetak nota pembelian?"}</p>
-      </Modal>
+      <TanyaBayar judul={formCaption(formName)} tidak={() => selesai(tanyaCetak.notrans)} ya={() => selesai(tanyaCetak.notrans, tanyaCetak)}>
+        {jual ? "Penjualan tersimpan. Cetak struk?" : "Pembelian tersimpan. Cetak nota pembelian?"}
+      </TanyaBayar>
     )}
     </>
   );

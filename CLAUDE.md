@@ -181,7 +181,7 @@ Ambil bentuk shadcn (sudut membulat, Inter, garis rapi), tetapi pertahankan keku
 - **Barang belum terdaftar**: pakai `useBarangCepat` (`src/components/BarangCepat.tsx`). Jangan dipasang di layar jual.
 - **Batalkan Nota** (`alat::batalkan_nota`, tombolnya di `Laporan.tsx`) selalu mencatat ke `applog` dengan awalan `LOG_BATAL`.
   Laporan Nota Dibatalkan membaca awalan itu, jadi jangan mengubahnya.
-- Setting per komputer dari VB tetap dihormati, mis. `autoLoad` (cari sambil mengetik di Cari Barang dan Data Barang).
+- Setting per komputer dari VB tetap dihormati, mis. `tampilkanSemuaBarang` (Data Barang dan Cari Barang langsung terisi saat dibuka).
 
 ## Mengubah susunan database
 

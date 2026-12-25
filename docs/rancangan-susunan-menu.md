@@ -93,7 +93,7 @@ Sudah dikerjakan. Yang berbeda dari usulan di atas, setelah dicek ke kode:
   (memakai istilah di jendela Pembayaran, bukan "pratinjau").
 - **Hubungkan kas** juga mencatat retur dan pelunasan (`insert_kas_transaksi` di `retur.rs`, `aktiftranskas` di `pelunasan.rs`).
   Label: "Catat penjualan, pembelian, retur, dan pelunasan ke Transaksi Kas".
-- **Tampilkan semua data** hanya berlaku untuk Data Barang dan Cari Barang (`autoLoad` di `Master.tsx` dan `CariBarang.tsx`),
+- **Tampilkan semua data** hanya berlaku untuk Data Barang dan Cari Barang (`tampilkanSemuaBarang` di `Master.tsx` dan `CariBarang.tsx`),
   bukan pelanggan dan supplier. Label: "Tampilkan semua barang begitu Data Barang atau Cari Barang dibuka", dengan keterangan
   bahwa Cari Barang juga menyaring sambil mengetik.
 - **Foto barang** dihapus dari layar, sama seperti File Background: `aktifFoto` dan `lokasiFoto` tidak dibaca di kode mana pun,

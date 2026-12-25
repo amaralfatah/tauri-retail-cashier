@@ -19,7 +19,7 @@ export function CariBarang(props: { initial?: string; onPick: (b: Row) => void; 
   stokMin?: boolean;
   /** Barang yang dicari belum ada: tawarkan mendaftarkannya. Menerima kata yang diketik. */
   onDaftar?: (kata: string) => void }) {
-  const auto = getLocal("autoLoad") === "1";
+  const auto = getLocal("tampilkanSemuaBarang") === "1";
   const msg = useMsgBox();
   const [q, setQ] = useState(props.initial ?? "");
   const [kata, setKata] = useState<string | null>(auto || props.initial ? (props.initial ?? "") : null);
@@ -40,7 +40,7 @@ export function CariBarang(props: { initial?: string; onPick: (b: Row) => void; 
     const tunda = segera.current ? 0 : 250;
     segera.current = false;
     const t = setTimeout(() => {
-      (props.kasir ? kasirApi.cariBarang(kata, 500) : api.barangSearch(kata, 500, props.stokMin))
+      (props.kasir ? kasirApi.cariBarang(kata, BATAS) : api.barangSearch(kata, BATAS, props.stokMin))
         .then((r) => {
           const rows = Array.isArray(r) ? r : [];
           if (!batal) { setList(rows); setSel(rows[0]?.kodebarang ?? null); setErr(""); setSelesai(true); }
@@ -132,7 +132,9 @@ export function CariBarang(props: { initial?: string; onPick: (b: Row) => void; 
         </div>
 
         <div className="flex items-center justify-between border-t border-border pt-2.5">
-          <span className="text-xs text-muted-foreground">{list.length} barang ditemukan · Panah ↓ ke daftar</span>
+          <span className="text-xs text-muted-foreground">
+            {list.length < BATAS ? `${list.length} barang ditemukan · Panah ↓ ke daftar` : `Hanya tampil ${BATAS} barang. Ketik nama barang yang Anda cari.`}
+          </span>
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" size="default" data-vb="cClose" className="h-8 gap-1.5 px-3 text-xs font-medium" onClick={props.onClose}>
               <span>Tutup</span>
@@ -150,4 +152,6 @@ export function CariBarang(props: { initial?: string; onPick: (b: Row) => void; 
   );
 }
 
+/** Jumlah barang paling banyak yang dikirim backend untuk satu pencarian (`cari_barang_opsi`). */
+const BATAS = 500;
 const qty2 = (n: unknown) => (Number(n) || 0).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

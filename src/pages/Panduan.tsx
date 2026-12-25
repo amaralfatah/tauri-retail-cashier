@@ -87,7 +87,7 @@ const BAGIAN: Bagian[] = [
         "Kalau uang yang diterima kurang dari total, pilih dulu pelanggannya di layar transaksi. Kekurangannya dicatat sebagai piutang, dan Anda mengatur tanggal jatuh temponya di jendela yang sama.",
         "Alt+P menyalakan atau mematikan Lihat struk dulu.",
       ] },
-      { p: "Klik Simpan atau tekan Enter. Struk muncul untuk dicetak. Kalau Lihat struk dulu dimatikan, struk langsung dicetak, atau program bertanya dulu bila pilihan Tanya dulu sebelum mencetak struk menyala di Pengaturan Program, tab Komputer Ini. Esc menutup jendela Pembayaran tanpa menyimpan." },
+      { p: "Klik Simpan atau tekan Enter. Setelah penjualan tersimpan, KasirJet bertanya apakah struknya dicetak. Tekan Enter atau Y untuk mencetak, dan T kalau tidak perlu. Kalau Lihat struk dulu dicentang, struknya tampil dulu di layar. Anda juga bisa membuat struk langsung tercetak: matikan Tanya dulu sebelum mencetak struk di Pengaturan Program, tab Komputer Ini. Esc menutup jendela Pembayaran tanpa menyimpan." },
       { p: "Klik Cetak Ulang kalau struk transaksi terakhir perlu dicetak lagi. Tombol Surat Jalan dan SPK Gudang mencetak dokumen untuk gudang." },
       { p: "Kalau pengaturan Izinkan stok minus saat penjualan mati, Anda tidak bisa menjual lebih dari stok. Jumlah yang terlalu banyak dikembalikan ke stok yang ada, dan barang yang stoknya habis tidak muncul saat dicari." },
     ],

@@ -11,7 +11,12 @@ export const LOCAL_DEFAULTS = {
   modeScan: "0",
   /** Ukuran tampilan seluruh jendela dalam persen: "100", "115", atau "125". */
   ukuranTampilan: "100",
-  konfirmasiCetak: "0",
+  /**
+   * Tanya dulu sebelum mencetak struk penjualan (KonfirmasiCetakStrukJual). Bawaannya menyala: Toko Pro lama membaca kunci ini
+   * dengan nilai bawaan 1, dan baru menulisnya setelah layar Pengaturannya disimpan. Namanya dulu `konfirmasiCetak`; diganti karena
+   * KasirJet sampai v0.5.0 memakai bawaan "0" dan menyimpannya bersama pengaturan lain, jadi nilai lama itu tidak bisa dipercaya.
+   */
+  tanyaCetakStruk: "1",
   formatQty: "###,##0.00",
   formatHrg: "###,##0",
   ukuranKertas: "Mini Printer 75mm-80mm",
@@ -23,7 +28,11 @@ export const LOCAL_DEFAULTS = {
   kodeDrawer: KODE_DRAWER_BAWAAN,
   defaultJmlByr: "0",
   updateHargaJual: "0",
-  autoLoad: "0",
+  /**
+   * Tampilkan semua barang begitu Data Barang atau Cari Barang dibuka (AutoLoadData). Bawaannya menyala: Toko Pro lama menulis kunci ini
+   * dengan nilai 1 saat pertama dipasang. Namanya dulu `autoLoad`; lihat `nilaiLama`.
+   */
+  tampilkanSemuaBarang: "1",
   kursor: "0",
   aktifFoto: "0",
   lokasiFoto: "",
@@ -35,9 +44,16 @@ export const LOCAL_DEFAULTS = {
 export type LocalSettings = typeof LOCAL_DEFAULTS;
 export type LocalKey = keyof LocalSettings;
 
+/**
+ * KasirJet sampai v0.5.0 memakai bawaan `autoLoad` "0" dan menyimpannya bersama pengaturan lain, jadi di toko baru nilai itu belum tentu
+ * pilihan pemakainya. Nilainya hanya diteruskan di komputer yang pengaturannya dibawa dari Settings.ini Toko Pro lama.
+ */
+const nilaiLama = (key: LocalKey) =>
+  (key === "tampilkanSemuaBarang" && localStorage.getItem(KUNCI_DARI_LAMA) === "1" ? localStorage.getItem(PREFIX + "autoLoad") : null);
+
 export function getLocal<K extends LocalKey>(key: K): string {
   try {
-    return localStorage.getItem(PREFIX + key) ?? LOCAL_DEFAULTS[key];
+    return localStorage.getItem(PREFIX + key) ?? nilaiLama(key) ?? LOCAL_DEFAULTS[key];
   } catch {
     return LOCAL_DEFAULTS[key];
   }
@@ -150,12 +166,12 @@ export function petakanPengaturanLama(kv: Record<string, string>, peran: PeranLa
   langsung("portdrawer", "portDrawer");
   // Settings.ini lama menyimpan teks pilihan cmbModeScan ("Grid"/"TextBox"); indeks "1" juga diterima.
   if (ada("modescan")) h.modeScan = ["1", "textbox"].includes(teks("modescan").toLowerCase()) ? "1" : "0";
-  centang("konfirmasicetakstrukjual", "konfirmasiCetak");
+  centang("konfirmasicetakstrukjual", "tanyaCetakStruk");
   langsung("formatqtystruk", "formatQty");
   langsung("formathrgstruk", "formatHrg");
   centang("aktiffoto", "aktifFoto");
   if (ada("lokasifoto")) h.lokasiFoto = ""; // isi foldernya disalin; aplikasi baru memakai folder fotonya sendiri
-  centang("autoloaddata", "autoLoad");
+  centang("autoloaddata", "tampilkanSemuaBarang");
   centang("kursorkolomjml", "kursor");
   if (ada("pilihanhome")) {
     const t = teks("pilihanhome");

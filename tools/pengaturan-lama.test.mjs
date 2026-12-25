@@ -30,8 +30,8 @@ test("setiap kunci di tabel 8.4 terpetakan", () => {
     autoBackup: "1", folderBackup: "D:\\Backup",
     ukuranKertas: "Kertas A4", jnsPrinter: "Custom", jnsPort: "LPT", portPrinter: "LPT1",
     drawer: "1", kodeDrawer: "27,112,0,64,240", portDrawer: "COM1",
-    modeScan: "1", konfirmasiCetak: "1", formatQty: "###,##0.0", formatHrg: "###,##0.00",
-    aktifFoto: "1", lokasiFoto: "", autoLoad: "1", kursor: "1",
+    modeScan: "1", tanyaCetakStruk: "1", formatQty: "###,##0.0", formatHrg: "###,##0.00",
+    aktifFoto: "1", lokasiFoto: "", tampilkanSemuaBarang: "1", kursor: "1",
     home: "Dashboard", defaultJmlByr: "1", aktifSkin: "1",
     logo: "C:\\data\\gambar\\logo.gif", background: "C:\\data\\gambar\\background.jpg",
   });
@@ -100,6 +100,39 @@ test("kasir yang dijadikan Pusat: pengaturan dipakai lagi, cadangan ikut", () =>
   assert.equal(m.terapkanPengaturanLama(kv, "pusat"), true);
   assert.equal(simpan.get("tokopro.autoBackup"), "1");
   assert.equal(simpan.get("tokopro.folderBackup"), "D:\\Backup");
+});
+
+test("tanya cetak struk menyala seperti Toko Pro lama, kecuali Settings.ini mematikannya", () => {
+  simpan.clear();
+  assert.equal(m.getLocal("tanyaCetakStruk"), "1", "toko baru");
+  // KasirJet sampai v0.5.0 menyimpan bawaan "0" di bawah nama lama.
+  simpan.set("tokopro.konfirmasiCetak", "0");
+  assert.equal(m.getLocal("tanyaCetakStruk"), "1", "komputer yang sudah terpasang");
+  // Toko Pro lama yang layar Pengaturannya belum pernah disimpan tidak menulis kunci ini.
+  m.terapkanPengaturanLama({ aktiffoto: "0", autoloaddata: "1" }, "pusat");
+  assert.equal(simpan.get("tokopro.tanyaCetakStruk"), "1", "Settings.ini tanpa kunci ini");
+  simpan.clear();
+  m.terapkanPengaturanLama({ konfirmasicetakstrukjual: "0" }, "pusat");
+  assert.equal(simpan.get("tokopro.tanyaCetakStruk"), "0", "dimatikan di Toko Pro lama");
+});
+
+test("semua barang langsung tampil seperti Toko Pro lama; pilihan yang dibawa dari Settings.ini tetap dipakai", () => {
+  const nilai = () => m.getLocal("tampilkanSemuaBarang");
+  simpan.clear();
+  assert.equal(nilai(), "1", "toko baru");
+  // KasirJet sampai v0.5.0 menyimpan bawaan "0" di bawah nama lama.
+  simpan.set("tokopro.autoLoad", "0");
+  assert.equal(nilai(), "1", "toko baru yang sudah terpasang");
+  simpan.set("tokopro.dariLama", "1");
+  assert.equal(nilai(), "0", "dimatikan di Toko Pro lama, pindah lewat KasirJet sampai v0.5.0");
+  simpan.set("tokopro.tampilkanSemuaBarang", "1");
+  assert.equal(nilai(), "1", "pilihan baru didahulukan");
+  simpan.clear();
+  m.terapkanPengaturanLama({ aktiffoto: "0" }, "kasir");
+  assert.equal(simpan.get("tokopro.tampilkanSemuaBarang"), "1", "Settings.ini tanpa kunci ini");
+  simpan.clear();
+  m.terapkanPengaturanLama({ autoloaddata: "0" }, "kasir");
+  assert.equal(simpan.get("tokopro.tampilkanSemuaBarang"), "0", "dimatikan di Settings.ini");
 });
 
 test("USB: PortPrinter lama diabaikan, struk ke printer bawaan Windows seperti Toko Pro lama", () => {
