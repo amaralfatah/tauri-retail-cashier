@@ -238,21 +238,18 @@ export function CetakLabel({ mode }: { mode: LabelMode }) {
 
   return (
     <div className="flex size-full flex-col overflow-hidden bg-background font-sans text-xs text-foreground" data-form="FrmCetakBarcode">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-display px-3.5 py-2 text-display-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-display px-tepi py-2.5 text-display-foreground">
         <div className="flex items-center gap-4">
-          <div className="flex flex-col" data-vb="lblJudul">
-            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">Layar</span>
-            <span className="text-xl leading-none font-bold tracking-tight uppercase">{tag ? "Cetak Price Tag" : "Cetak Barcode"}</span>
+          <span className="font-heading text-lg leading-none font-bold" data-vb="lblJudul">{tag ? "Cetak Price Tag" : "Cetak Barcode"}</span>
+          <div className="h-7 w-px bg-display-foreground/15" />
+          <div className="flex flex-col">
+            <span className="text-xs leading-4 font-medium text-display-foreground/80">Jenis Barang</span>
+            <span className="angka text-2xl leading-none">{items.length}</span>
           </div>
           <div className="h-7 w-px bg-display-foreground/15" />
           <div className="flex flex-col">
-            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">Jenis Barang</span>
-            <span className="text-xl leading-none font-bold tabular-nums">{items.length}</span>
-          </div>
-          <div className="h-7 w-px bg-display-foreground/15" />
-          <div className="flex flex-col">
-            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">Total Label</span>
-            <span className="text-xl leading-none font-bold tabular-nums">{totalLabel}</span>
+            <span className="text-xs leading-4 font-medium text-display-foreground/80">Total Label</span>
+            <span className="angka text-2xl leading-none">{totalLabel}</span>
           </div>
         </div>
         <div className="text-xs font-medium text-display-foreground/80">
@@ -260,12 +257,12 @@ export function CetakLabel({ mode }: { mode: LabelMode }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 bg-muted/20 p-2.5" data-vb="tdBarang">
+      <div className="min-h-0 flex-1 bg-muted/20 px-tepi py-2.5" data-vb="tdBarang">
         {renderGrid()}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-3 py-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-bilah px-tepi py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {!tag && (
             <div className="flex items-center gap-1.5 pr-1" data-vb="cKode">
               <Label className="text-xs font-medium text-foreground">Sumber Barcode</Label>
@@ -275,22 +272,22 @@ export function CetakLabel({ mode }: { mode: LabelMode }) {
               </NativeSelect>
             </div>
           )}
-          <Button type="button" variant="outline" size="default" className="h-8 gap-1.5 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => setCari(true)}>
+          <Button type="button" variant="outline" size="default" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={() => setCari(true)}>
             <SearchIcon className="size-3.5" />
             <span>Cari Barang</span>
             <Kbd className="border border-border bg-muted text-foreground">F10</Kbd>
           </Button>
-          <Button type="button" variant="outline" size="default" data-vb="cFilter" className="h-8 gap-1.5 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => setFilter(true)}>
+          <Button type="button" variant="outline" size="default" data-vb="cFilter" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={() => setFilter(true)}>
             <FilterIcon className="size-3.5" />
             <span>Filter Barang</span>
           </Button>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => go("home")}>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={() => go("home")}>
             <span>Tutup</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
           </Button>
-          <Button type="button" variant="default" size="default" data-vb="cCetak" className="h-8 gap-1.5 px-3.5 text-xs font-semibold shadow-xs" onClick={() => void cetak()}>
+          <Button type="button" variant="default" size="default" data-vb="cCetak" className="h-8 gap-1.5 px-3.5 text-xs font-semibold" onClick={() => void cetak()}>
             <PrinterIcon className="size-3.5" />
             <span>Cetak</span>
           </Button>

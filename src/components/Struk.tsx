@@ -113,11 +113,31 @@ function bulatVb(x: number): number {
   return f % 2 === 0 ? f : f + 1;
 }
 
-/** Right(Space(n) & s, n) gaya VB: rata kanan sepanjang n, kelebihan di kiri terpotong. */
-const kananVb = (s: unknown, n: number) => String(s ?? "").padStart(n).slice(-n);
+/** Rata kanan sepanjang n. Yang lebih panjang tidak dipotong; Right() di aplikasi lama memotongnya dari kiri, jadi 12 karton tercetak "2,00 KARTON". */
+const kananVb = (s: unknown, n: number) => String(s ?? "").padStart(n);
 /** Left(s & Space(n), n) gaya VB. */
 const kiriVb = (s: unknown, n: number) => String(s ?? "").padEnd(n).slice(0, n);
 const angkaBulat = (n: unknown) => String(Math.round(Number(n) || 0));
+
+/**
+ * Satu baris struk dari potongan [isi, lebar kolom], masing-masing rata kanan di kolomnya. Isi yang lebih panjang dari kolomnya
+ * memakai ruang kosong di sebelahnya; kalau tetap tidak muat, sisanya turun ke baris kedua. Angka tidak pernah terpotong.
+ */
+function barisKolom(...kolom: [isi: string, lebar: number][]): string[] {
+  const penuh = kolom.reduce((n, [, lebar]) => n + lebar, 0);
+  const susun = (k: typeof kolom) => {
+    let baris = "", tepi = 0;
+    for (const [isi, lebar] of k) baris += isi.padStart((tepi += lebar) - baris.length);
+    const lebih = baris.length - penuh;
+    return lebih > 0 ? baris.slice(Math.min(lebih, baris.search(/\S/))) : baris;
+  };
+  let n = kolom.length;
+  while (n > 1 && susun(kolom.slice(0, n)).length > penuh) n--;
+  const atas = susun(kolom.slice(0, n));
+  return n < kolom.length ? [atas, susun(kolom.slice(n)).padStart(penuh)] : [atas];
+}
+/** Baris "label nilai", mis. "Total : 125.000". */
+const barisNilai = (label: string, nilai: string, lebar: number) => barisKolom([label, label.length], [nilai, lebar]);
 
 /**
  * Isi struk penjualan sebagai teks monospasi (kotak "tStruk" pada jendela Struk Penjualan dan cetak langsung ESC/POS).
@@ -170,12 +190,12 @@ export function strukTeks(trans: { header: Row; detail: Row[] }, setting: Row | 
     const sub = rp(harga * jml);
     if (kecil) {
       L.push(kiriVb(d.namabarang, 31));
-      L.push(`${kananVb(`${qty(jml)} ${String(d.satuanjual ?? "").slice(0, 3)}`, 9)} X ${kananVb(`@${rp(harga)}`, 9)}:${kananVb(sub, 10)}`);
-      if (Number(d.disknilai)) L.push(`            Potongan :${kananVb(polaAngka("-###,##0", Number(d.disknilai)), 10)}`);
+      L.push(...barisKolom([`${qty(jml)} ${String(d.satuanjual ?? "").slice(0, 3)}`, 9], [" X ", 3], [`@${rp(harga)}`, 9], [":", 1], [sub, 10]));
+      if (Number(d.disknilai)) L.push(...barisNilai("            Potongan :", polaAngka("-###,##0", Number(d.disknilai)), 10));
     } else {
       L.push(kiriVb(d.namabarang, 39));
-      L.push(`${kananVb(`${qty(jml)} ${d.satuanjual ?? ""}`, 11)} X${kananVb(`@${rp(harga)}`, 11)} :${kananVb(sub, 13)}`);
-      if (Number(d.disknilai)) L.push(`                Potongan :${kananVb(polaAngka("-###,##0", Number(d.disknilai)), 13)}`);
+      L.push(...barisKolom([`${qty(jml)} ${d.satuanjual ?? ""}`, 11], [" X", 2], [`@${rp(harga)}`, 11], [" :", 2], [sub, 13]));
+      if (Number(d.disknilai)) L.push(...barisNilai("                Potongan :", polaAngka("-###,##0", Number(d.disknilai)), 13));
     }
   }
   L.push(garis);
@@ -191,7 +211,7 @@ export function strukTeks(trans: { header: Row; detail: Row[] }, setting: Row | 
         biaya: "            Biaya Lain   :", total: "            Total        :", dp: "            Uang Muka    :", tunai: "            Tunai        :",
         nontunai: "            Non Tunai    :", piutang: "            Piutang      :", tempo: "            Jatuh Tempo  :", kembali: "            Kembali      :",
         card: "            Card : ", belum: "  Piutang belum terbayar :" };
-  const baris = (k: string, nilai: string, lebar = W) => L.push(label[k] + kananVb(nilai, lebar));
+  const baris = (k: string, nilai: string, lebar = W) => L.push(...barisNilai(label[k], nilai, lebar));
   const totalItem = trans.detail.reduce((n, d) => n + (Number(d.jmljual) || 0), 0);
   baris("jenis", polaAngka("###,##0", trans.detail.length));
   baris("item", qty(totalItem));
@@ -202,7 +222,7 @@ export function strukTeks(trans: { header: Row; detail: Row[] }, setting: Row | 
   // PPN tidak ada di aplikasi lama; dicetak hanya kalau toko memakainya, supaya total tetap terbaca.
   if (Number(h.ppnnilai)) {
     const ppn = `PPN ${qty(h.ppn)}%`;
-    L.push((kecil ? kiriVb(`       ${ppn}`, 19) + ": " : kiriVb(`            ${ppn}`, 25) + ":") + kananVb(rp(h.ppnnilai), W));
+    L.push(...barisNilai(kecil ? `${kiriVb(`       ${ppn}`, 19)}: ` : `${kiriVb(`            ${ppn}`, 25)}:`, rp(h.ppnnilai), W));
   }
   baris("total", rp(h.totaltrans));
   const uangMuka = Number(h.uangmuka) || 0;

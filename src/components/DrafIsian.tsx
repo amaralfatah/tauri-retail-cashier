@@ -127,7 +127,7 @@ export function KartuDraf(props: { kartu: IsiKartu; nama: string; aktif?: boolea
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
       <div role="status" data-slot="kartu-draf" onMouseDown={tahan}
-        className="pointer-events-auto flex max-w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-foreground/25 bg-card px-4 py-2.5 text-sm text-card-foreground shadow-lg">
+        className="pointer-events-auto flex max-w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-foreground/25 bg-card px-4 py-2.5 text-sm text-card-foreground shadow-lg">
         {dikosongkan ? (
           <>
             <span className="font-medium">{dikosongkan.jumlah} jenis barang baru saja dikosongkan.</span>

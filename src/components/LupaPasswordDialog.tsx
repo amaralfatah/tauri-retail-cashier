@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { CheckIcon, CopyIcon, XIcon } from "lucide-react";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
@@ -8,7 +9,9 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { api, errText, type AkunReset, type User } from "../api";
 import { useStatusPusat } from "../lib/statusPusat";
+import { LatarMerek } from "./Merek";
 import { Alert } from "./Modal";
+import { DIALOG_ISI, DIALOG_KAKI, DIALOG_KOTAK, JudulDialog } from "./KerangkaDialog";
 
 /**
  * Lupa kata sandi Manager tanpa internet: aplikasi menampilkan kode permintaan, pemilik toko mengirimnya ke pengembang
@@ -123,7 +126,7 @@ export function LupaPasswordDialog(props: { onSelesai: (u: User) => void; onTutu
           <>
             <div className="flex flex-col gap-2 rounded-md border border-border bg-muted p-3">
               <div className="flex items-center justify-between gap-3">
-                <span className="font-mono text-3xl font-bold tracking-widest text-foreground tabular-nums" data-vb="kodePermintaan">{kode}</span>
+                <span className="text-3xl font-bold tracking-widest text-foreground tabular-nums" data-vb="kodePermintaan">{kode}</span>
                 <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={salin}>
                   {tersalin ? <CheckIcon /> : <CopyIcon />}
                   <span>{tersalin ? "Tersalin" : "Salin"}</span>
@@ -143,7 +146,7 @@ export function LupaPasswordDialog(props: { onSelesai: (u: User) => void; onTutu
                   placeholder="XXXX-XXXX-XXXX"
                   autoComplete="off"
                   spellCheck={false}
-                  className="h-8 border-isian bg-background font-mono text-sm tracking-wider tabular-nums"
+                  className="h-8 border-isian bg-background text-sm tracking-wider tabular-nums"
                 />
               </div>
               <div className="flex flex-col gap-1.5" data-vb="baru">
@@ -162,36 +165,30 @@ export function LupaPasswordDialog(props: { onSelesai: (u: User) => void; onTutu
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-2.5 bg-muted/60"
+    <LatarMerek
       ref={root}
       onKeyDown={(e) => {
         if (e.key === "Escape") { e.preventDefault(); props.onTutup(); }
         else if (e.key === "Enter" && kode && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); void simpan(); }
       }}
     >
-      <div className="vb-modern flex w-[440px] max-w-[95vw] flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-2xl">
-        <div className="flex h-9 flex-none items-center gap-2 border-b bg-muted/40 pr-1.5 pl-3 select-none">
-          <span className="flex-1 truncate text-sm font-medium">{angkat ? "Buat Akun Manager" : "Lupa Kata Sandi"}</span>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Tutup" onClick={props.onTutup}><XIcon /></Button>
-        </div>
-        <div className="flex flex-col gap-3.5 p-5 font-sans text-xs text-foreground">
-          {isi}
-          <div className="flex justify-end gap-2 border-t border-border pt-3">
-            <Button type="button" variant="outline" className="h-8 min-w-20 text-xs font-medium" onClick={props.onTutup}>
-              <span>Tutup</span>
-              <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
+      <div className={cn(DIALOG_KOTAK, "w-[440px] max-w-[95vw] font-sans text-xs")}>
+        <JudulDialog judul={angkat ? "Buat Akun Manager" : "Lupa Kata Sandi"} onClose={props.onTutup} />
+        <div className={cn("flex flex-col gap-3.5", DIALOG_ISI)}>{isi}</div>
+        <div className={DIALOG_KAKI}>
+          <Button type="button" variant="outline" className="h-8 text-xs font-medium" onClick={props.onTutup}>
+            <span>Tutup</span>
+            <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
+          </Button>
+          {kode && !diKasir && (
+            <Button type="button" className="h-8 text-xs font-semibold" disabled={busy} onClick={simpan}>
+              <span>{angkat ? "Jadikan Manager" : "Ganti dan Masuk"}</span>
+              <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
             </Button>
-            {kode && !diKasir && (
-              <Button type="button" className="h-8 min-w-28 text-xs font-semibold" disabled={busy} onClick={simpan}>
-                <span>{angkat ? "Jadikan Manager" : "Ganti dan Masuk"}</span>
-                <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
-              </Button>
-            )}
-          </div>
+          )}
         </div>
       </div>
-      {err && <div className="w-[440px] max-w-[95vw]"><Alert>{err}</Alert></div>}
-    </div>
+      {err && <div className="w-[440px] max-w-[95vw] rounded-md bg-card"><Alert>{err}</Alert></div>}
+    </LatarMerek>
   );
 }

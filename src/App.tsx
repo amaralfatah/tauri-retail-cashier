@@ -1,7 +1,7 @@
 import { sekarang } from "@/format";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { jenisById, rincianTerakhir } from "./pages/laporan/defs";
-import { ChevronRight, CircleArrowDownIcon, LogOutIcon, MoonIcon, PowerIcon, SunIcon } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -41,7 +41,7 @@ import { layarBelumDisimpan } from "./lib/belumDisimpan";
 import {
   allowedFor, DEFAULT_CAPTION, DIALOG_FORM, isDialog, KETERANGAN_MENU, MENU_HEADER, MenuNode, Page, pisahMenu, TARGETS, tombolAktif, TOOLBAR, ToolBtn,
 } from "./vb/shell";
-import { GAMBAR_MENU } from "./vb/ikonMenu";
+import { IkonMenu } from "./components/IkonMenu";
 import { CobaLagiDialog } from "./components/CobaLagiDialog";
 import { IkonStatusPusat, PeringatanPusat, ringkasStatus } from "./components/StatusPusat";
 import { KomputerPusat } from "./pages/KomputerPusat";
@@ -156,6 +156,13 @@ function PopupItems(props: { nodes: MenuNode[]; kasir: boolean; ditolak: Readonl
     </ul>
   );
 }
+
+/** Tombol di atas bingkai biru: ikon dan nama putih. */
+const GAYA_BINGKAI = "relative border-0 font-heading text-xs font-semibold text-bingkai-foreground shadow-none transition-colors hover:bg-bingkai-foreground/14 hover:text-bingkai-foreground focus-visible:ring-2 focus-visible:ring-bingkai-foreground focus-visible:ring-offset-0 focus-visible:ring-inset aria-expanded:text-bingkai-foreground dark:hover:bg-bingkai-foreground/14";
+/** Tombol menu setinggi baris menu: ikon di atas, nama di bawah. */
+const UBIN_BINGKAI = "my-[5px] h-auto min-w-14 flex-col gap-0.5 self-stretch rounded-md px-1.5 @min-[1180px]/nav:min-w-20 @min-[1180px]/nav:px-2.5 @max-[1000px]/nav:min-w-11 @max-[1000px]/nav:px-0.5";
+/** Alat di kanan baris menu (versi baru, tema). Namanya selalu tampil, juga di layar 1366 dengan ukuran tampilan 125%; hanya di jendela setengah layar tinggal ikonnya, supaya Keluar tetap terlihat. */
+const UBIN_ALAT = "my-[5px] h-auto min-w-14 flex-col gap-0.5 self-stretch rounded-md px-1.5 @max-[1000px]/nav:min-w-7.5 @max-[1000px]/nav:px-0.5";
 
 export default function App() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -323,7 +330,7 @@ export default function App() {
   const lokasiData = dbPath && (namaKomputerData ? `${namaKomputerData}:${dbPath}` : dbPath);
 
   // Judul pendek: nama toko lalu layar yang sedang dibuka.
-  const windowTitle = `${setting.namausaha || "KasirJet"} — ${child.caption}`;
+  const windowTitle = `${setting.namausaha || "KasirJet"} - ${child.caption}`;
   useEffect(() => {
     document.title = user ? windowTitle : "KasirJet";
     try { getCurrentWindow().setTitle(document.title).catch(() => undefined); } catch { /* bukan di jendela Tauri */ }
@@ -423,58 +430,46 @@ export default function App() {
 
   const page = child.page;
   const activeKey = tombolAktif(page, child.tab);
-  /**
-   * Tombol menu: gambar besar dengan nama di bawahnya, supaya menu dikenali dari bentuk dan warnanya tanpa dibaca dulu.
-   * `kecil` untuk Ganti Pengguna dan Keluar di bar judul macOS yang rendah: ikon garis di samping nama.
-   */
-  const renderToolBtn = (b: ToolBtn, showSep: boolean, kecil = false) => {
+  /** Tombol menu: ikon besar dengan nama di bawahnya, supaya menu dikenali dari bentuknya tanpa dibaca dulu. Di jendela setengah layar dirapatkan supaya Keluar tetap terlihat. */
+  const renderToolBtn = (b: ToolBtn, showSep: boolean) => {
     const active = activeKey === b.key;
     const openMenu = popup?.key === b.key;
     const bukaMenu = !!MENU_HEADER.find((m) => m.nama === b.menu)?.children.length;
     const nama = b.key === "home" && getLocal("home") === "Dashboard" ? "Dashboard" : b.caption;
-    // Di Windows semua tombol berbagi satu baris (tidak ada bar judul gabungan), jadi di jendela setengah layar dirapatkan supaya Keluar tetap terlihat.
-    const sempitWindows = !kecil && !bilahMac;
-    const IkonKecil = b.key === "keluar" ? PowerIcon : LogOutIcon;
     return (
-      <span key={b.key} className={cn("flex shrink-0", kecil ? "items-center" : "items-stretch")}>
-        {showSep && <Separator orientation="vertical" className={cn("mx-1.5 bg-foreground/20 data-vertical:self-center", kecil ? "h-5" : "h-9", sempitWindows && "@max-[860px]/nav:mx-0.5")} />}
+      <span key={b.key} className="flex shrink-0 items-stretch">
+        {showSep && <Separator orientation="vertical" className="mx-1.5 h-8 bg-bingkai-foreground/25 data-vertical:self-center @max-[1000px]/nav:mx-0.5" />}
         <Button
           type="button"
           variant="ghost"
           size="default"
-          data-slot={kecil ? "tombol-sesi" : "tombol-menu"}
+          data-slot="tombol-menu"
           aria-haspopup={bukaMenu ? "menu" : undefined}
           aria-expanded={bukaMenu ? openMenu : undefined}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "relative border-0 text-xs font-medium text-foreground shadow-none transition-colors hover:bg-foreground/7 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-            kecil
-              ? "h-8 gap-1.5 px-2"
-              : "h-full min-w-14 flex-col gap-1 rounded-none px-1.5 @min-[900px]/nav:min-w-20 @min-[900px]/nav:px-2.5",
-            sempitWindows && "@max-[860px]/nav:min-w-11 @max-[860px]/nav:px-0.5",
-            b.key === "keluar" && "hover:bg-destructive/12 hover:text-destructive",
-            openMenu && "bg-foreground/10 aria-expanded:bg-foreground/10",
-            // Menu aktif: latar putih dan garis biru di bawah. Ikonnya sudah berwarna, jadi warna saja tidak cukup sebagai penanda.
-            active && "bg-card hover:bg-card after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-primary",
+            GAYA_BINGKAI,
+            UBIN_BINGKAI,
+            openMenu && "bg-bingkai-foreground/18 aria-expanded:bg-bingkai-foreground/18",
+            // Menu aktif berupa kotak putih di atas bingkai biru: terbedakan dari terang dan bentuknya, bukan dari warna saja.
+            active && "bg-bingkai-aktif text-bingkai-aktif-foreground hover:bg-bingkai-aktif hover:text-bingkai-aktif-foreground aria-expanded:bg-bingkai-aktif aria-expanded:text-bingkai-aktif-foreground",
           )}
           // Klik mouse tidak memindahkan fokus dari kolom scan, supaya scan berikutnya tetap masuk ke kasir.
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => press(b, e.currentTarget)}
         >
-          {kecil
-            ? <IkonKecil aria-hidden className="size-4 shrink-0 text-current opacity-70" />
-            : <img src={GAMBAR_MENU[b.key]} alt="" draggable={false} data-slot="gambar-menu" className="size-7.5 shrink-0 [@media(max-height:640px)]:size-6" />}
+          <IkonMenu nama={b.key} className={cn("size-7 [@media(max-height:640px)]:size-5", active && "text-bingkai-ikon")} />
           {/* Ruang untuk huruf tebal sudah disiapkan (before), jadi tombol lain tidak bergeser saat menu aktif berganti. */}
           <span data-nama={nama}
-            className={cn("leading-4 before:block before:h-0 before:overflow-hidden before:font-semibold before:content-[attr(data-nama)] before:invisible",
-              active && "font-semibold", sempitWindows && "@max-[860px]/nav:text-2xs")}>
+            className={cn("leading-4 before:block before:h-0 before:overflow-hidden before:font-bold before:content-[attr(data-nama)] before:invisible @max-[1000px]/nav:text-2xs",
+              active && "font-bold")}>
             {nama}
           </span>
         </Button>
       </span>
     );
   };
-  // Status Pusat, versi baru, dan tema. Di macOS ada di kiri bar judul (seperti AutoSave di Excel); di Windows di kanan navigasi.
+  // Status Pusat, versi baru, dan tema, di kanan baris menu.
   const alatStatus = (
     <>
       <IkonStatusPusat onBuka={() => { void muatStatusPusat(); setBukaPusat(true); }} />
@@ -482,30 +477,32 @@ export default function App() {
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="default"
           data-slot="tombol-versi-baru"
           aria-label={`Versi baru ${versiBaru.versi} tersedia. Klik untuk memperbarui.`}
           title={`Versi baru ${versiBaru.versi} tersedia`}
-          className="relative h-8 gap-1.5 self-center px-2 text-xs @max-[860px]/nav:px-1.5 font-medium text-foreground hover:bg-foreground/6 hover:text-foreground"
+          className={cn(GAYA_BINGKAI, UBIN_ALAT)}
           onMouseDown={(e) => e.preventDefault()}
           onClick={bukaPembaruan}
         >
-          <CircleArrowDownIcon className="size-4 text-primary" />
-          <span className="hidden @min-[1480px]/nav:inline">Versi Baru</span>
-          <span aria-hidden className="absolute top-1 left-[18px] size-2 rounded-full bg-primary ring-2 ring-bilah" />
+          <span className="relative">
+            <IkonMenu nama="versiBaru" className="size-7 @max-[1000px]/nav:size-6 [@media(max-height:640px)]:size-5" />
+            <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-warning ring-2 ring-bingkai" />
+          </span>
+          <span className="hidden leading-4 @min-[1000px]/nav:inline">Versi Baru</span>
         </Button>
       )}
       <Button
         type="button"
         variant="ghost"
-        size="sm"
+        size="default"
         aria-label={resolvedTheme === "dark" ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
         title={resolvedTheme === "dark" ? "Mode Terang (ramah mata di ruangan terang)" : "Mode Gelap (redup)"}
-        className="h-8 gap-1.5 self-center px-2 text-xs @max-[860px]/nav:px-1.5 font-medium text-foreground/80 hover:bg-foreground/6 hover:text-foreground"
+        className={cn(GAYA_BINGKAI, UBIN_ALAT)}
         onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       >
-        {resolvedTheme === "dark" ? <SunIcon className="size-4 text-warning" /> : <MoonIcon className="size-4" />}
-        <span className="hidden @min-[1080px]/nav:inline">{resolvedTheme === "dark" ? "Terang" : "Gelap"}</span>
+        <IkonMenu nama={resolvedTheme === "dark" ? "terang" : "gelap"} className="size-7 @max-[1000px]/nav:size-6 [@media(max-height:640px)]:size-5" />
+        <span className="hidden leading-4 @min-[1000px]/nav:inline">{resolvedTheme === "dark" ? "Terang" : "Gelap"}</span>
       </Button>
     </>
   );
@@ -513,29 +510,21 @@ export default function App() {
     <AppCtx.Provider value={{ user, setting, reloadSetting, go, ditolak, setJudul, keLupaSandi }}>
       <div className="mdi-app">
         {bilahMac && (
-          // Bar judul gabungan macOS, seperti Excel: tombol jendela di kiri, judul di tengah, alat di kanan.
+          // Bar judul gabungan macOS: tombol jendela di kiri dan judul di tengah. Semua tombol aplikasi ada di baris menu, sama seperti di Windows.
           // Tingginya dibagi zoom tampilan supaya tetap sejajar dengan tombol jendela (trafficLightPosition di tauri.conf.json).
-          <header className="mdi-bilah-judul no-print @container/nav grid min-w-0 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 bg-bilah px-2.5" data-tauri-drag-region>
-            {/* Kolom kiri dan kanan sama lebar, jadi judul tepat di tengah jendela; kalau sempit, judul yang terpotong. */}
-            <div className="mdi-bilah-kiri flex items-center gap-0.5 self-stretch" data-tauri-drag-region>{alatStatus}</div>
+          <header className="mdi-bilah-judul no-print flex min-w-0 items-center justify-center bg-bingkai px-20 text-bingkai-foreground" data-tauri-drag-region>
             {/* Seperti nama file di Excel: nama toko tebal, nama layar lebih redup. */}
-            <span className="pointer-events-none truncate text-center text-xs text-foreground/70">
-              <span className="font-semibold text-foreground">{setting.namausaha || "KasirJet"}</span> — {child.caption}
+            <span className="pointer-events-none truncate text-xs text-bingkai-foreground/80">
+              <span className="mr-2 font-bold text-bingkai-foreground">{setting.namausaha || "KasirJet"}</span>
+              {child.caption}
             </span>
-            <div className="flex items-center justify-end gap-0.5 self-stretch" data-tauri-drag-region>
-              {sessionButtons.map((b, i) => renderToolBtn(b, i > 0, true))}
-            </div>
           </header>
         )}
-        <nav className="mdi-toolbar no-print @container/nav flex h-16 items-stretch overflow-x-auto border-b border-border bg-bilah px-1.5 [scrollbar-width:none] [@media(max-height:640px)]:h-13 [&::-webkit-scrollbar]:hidden" aria-label="Menu utama" ref={toolbarRef}>
+        <nav className="mdi-toolbar no-print @container/nav flex h-16 items-stretch gap-0.5 overflow-x-auto bg-bingkai px-tepi text-bingkai-foreground max-[1180px]:gap-0 max-[800px]:px-1 [scrollbar-width:none] [@media(max-height:640px)]:h-13 [&::-webkit-scrollbar]:hidden" aria-label="Menu utama" ref={toolbarRef}>
           {mainButtons.map((b, i) => renderToolBtn(b, i > 0 && !!b.sepBefore))}
-          {!bilahMac && (
-            <>
-              <span className="flex-1" />
-              {alatStatus}
-              {sessionButtons.map((b, i) => renderToolBtn(b, i === 0))}
-            </>
-          )}
+          <span className="flex-1" />
+          {alatStatus}
+          {sessionButtons.map((b, i) => renderToolBtn(b, i === 0))}
         </nav>
         {popup && popNode && (
           <div className="no-print fixed z-40 mt-1" style={{ left: popup.left, top: popup.top }} ref={popupRef}>
@@ -583,7 +572,7 @@ export default function App() {
             </div>
           </section>
         </main>
-        <footer className="mdi-status no-print flex h-7 min-w-0 items-center gap-2.5 border-t border-border bg-muted px-3 text-xs text-foreground/80">
+        <footer className="mdi-status no-print flex h-7 min-w-0 items-center gap-2.5 border-t border-border bg-bilah px-tepi text-xs text-foreground/80">
           {/* Nama layar yang sedang dibuka (di VB tampil sebagai [Nama Layar] di judul jendela). */}
           <span className="shrink-0 truncate font-semibold text-foreground" aria-live="polite">{child.caption}</span>
           <Separator orientation="vertical" className="h-3.5 bg-foreground/20 data-vertical:self-center" />
@@ -612,7 +601,7 @@ export default function App() {
       </div>
       {dialogs.map((d) => {
         const customSize: Partial<Record<Page, { width: number; height: number }>> = {
-          database: { width: 540, height: 430 },
+          database: { width: 580, height: 440 },
           katalog: { width: 760, height: 560 },
           barcode: { width: 760, height: 520 },
           pricetag: { width: 760, height: 520 },
@@ -621,10 +610,10 @@ export default function App() {
           piutang: { width: 760, height: 520 },
           hutang: { width: 760, height: 520 },
           poin: { width: 720, height: 520 },
-          nontunai: { width: 580, height: 440 },
-          satuan: { width: 560, height: 410 },
-          kelompok: { width: 560, height: 410 },
-          kategori: { width: 560, height: 450 },
+          nontunai: { width: 600, height: 490 },
+          satuan: { width: 600, height: 460 },
+          kelompok: { width: 600, height: 460 },
+          kategori: { width: 600, height: 500 },
         };
         const sz = customSize[d.page];
         const { width, height } = sz ?? formSize(DIALOG_FORM[d.page] ?? "");
@@ -639,10 +628,10 @@ export default function App() {
       <CobaLagiDialog />
       {bukaPusat && (
         <ModalFrame title="Komputer Pusat" width={640} height={600} onClose={() => setBukaPusat(false)}>
-          <div className="p-4"><KomputerPusat /></div>
+          <div className="p-5"><KomputerPusat /></div>
         </ModalFrame>
       )}
-      <Notifikasi aktif onBuka={() => pindah("piutang", undefined, "jatuhtempo" as Tab)} />
+      <Notifikasi aktif tempat={page} sudahTerlihat={(page === "home" && user.level !== "Kasir") || page === "piutang"} onBuka={() => pindah("piutang", undefined, "jatuhtempo" as Tab)} />
       {info && (
         <Modal title="Informasi" onClose={() => setInfo("")} footer={<Button autoFocus onClick={() => setInfo("")}>Tutup</Button>}>
           <p>{info}</p>
@@ -681,9 +670,14 @@ function Jam() {
     const t = setInterval(() => setNow(sekarang()), 15000);
     return () => clearInterval(t);
   }, []);
-  const tgl = now.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-  const jam = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-  return <span className="shrink-0 font-semibold text-foreground tabular-nums">{tgl} · {jam}</span>;
+  const tgl = (panjang: "long" | "short") => now.toLocaleDateString("id-ID", { weekday: panjang, day: "numeric", month: panjang, year: "numeric" });
+  return (
+    <span className="flex shrink-0 items-center gap-2.5 text-foreground tabular-nums">
+      <span className="max-[1200px]:hidden">{tgl("long")}</span>
+      <span className="min-[1200px]:hidden">{tgl("short")}</span>
+      <span className="font-semibold">{now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</span>
+    </span>
+  );
 }
 
 

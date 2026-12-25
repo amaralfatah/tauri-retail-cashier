@@ -127,17 +127,18 @@ jobs:
           # Bagian "Yang baru" tampil sebagai catatan di dialog pembaruan di aplikasi (latest.json memakai isi ini).
           releaseBody: |
             ### Yang baru
-            - Menu di bilah atas memakai gambar berwarna yang lebih besar, dan tulisan di seluruh aplikasi lebih mudah dibaca.
-            - Barang yang belum sempat dibayar atau disimpan tidak hilang kalau listrik padam atau Anda ganti pengguna. Buka lagi layarnya, lalu klik Lanjutkan.
-            - Nota yang salah bisa dibatalkan Manager dari laporan Penjualan atau Pembelian. Stok, kas, dan piutang atau hutangnya kembali seperti semula.
-            - Barang yang belum terdaftar bisa langsung didaftarkan saat mencatat pembelian, stok awal, atau stok opname.
-            - Kotak isian lebih jelas, dan semua tabel serta dialog bisa dipakai penuh dengan keyboard.
-            - Struk penjualan kembali dicetak seperti Toko Pro lama: printer struk USB langsung ke printer bawaan Windows dengan huruf printer, dan faktur (A4, A5, atau lewat jendela cetak) memakai susunan faktur lama.
-            - Riwayat Stok per barang di Data Barang.
-            - Menu di bilah atas disusun menurut pekerjaan, dan Pengaturan Program menurut topik.
-            - Laporan dalam satu layar dengan filter, ringkasan, dan rincian, lalu dicetak di kertas A4 seperti layout lama.
-            - Kalender tanggal baru di semua layar.
-            - Garis putus-putus pada faktur tercetak utuh.
+            - Tampilan baru di semua layar: bingkai biru, tombol yang jelas bisa ditekan, dan garis tabel yang lebih tegas. Home menampilkan grafik penjualan 15 hari terakhir.
+            - Satuan dengan harga sendiri, seperti HRW untuk harga warung atau BND10, selalu tampil di kasir dengan harganya, juga kalau isinya hanya 1 barang.
+            - Setelah penjualan disimpan, KasirJet bertanya "Cetak struk?", seperti Toko Pro lama. Anda bisa mematikannya di Pengaturan Program, tab Komputer Ini.
+            - Kalau Anda scan barang saat jendela Pembayaran masih terbuka, KasirJet memberi tahu dan notanya tidak ikut tersimpan.
+            - Jumlah barang tercetak utuh di struk, misalnya 120 PCS atau 1.000 PCS.
+            - Jumlah 1.500 dibaca seribu lima ratus. Untuk satu setengah, ketik 1,5 atau 1.5.
+            - Tombol QRIS langsung memilih QRIS yang ada di Data Jenis Non Tunai.
+            - Data Barang dan Cari Barang langsung terisi saat dibuka.
+            - Data toko bisa dipindahkan ke drive lain, misalnya D, supaya tidak ikut hilang saat Windows dipasang ulang.
+            - Komputer kasir tersambung tanpa mengetik kode: pilih Pusat dari daftar, lalu klik Izinkan di komputer Pusat. Kasir yang tidak lagi dikenali Pusat bisa disambungkan ulang dari layar Login.
+            - Pilihan level pengguna sekarang Kasir, Admin, dan Manager. Supervisor dan Direktur menjadi Admin.
+            - KasirJet bertanya dulu kalau Anda menutup Pengaturan sebelum perubahannya disimpan.
 
             ### Pasang manual
             Installer aplikasi desktop **KasirJet v__VERSION__** untuk Windows.

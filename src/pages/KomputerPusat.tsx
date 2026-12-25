@@ -11,6 +11,7 @@ import { PermintaanKasir } from "../components/PermintaanKasir";
 import { PetunjukManager } from "../components/PetunjukManager";
 import { PilihanPeran, terapkanPeran, type IsianPeran } from "../components/PilihanPeran";
 import { PilihPusat, SambungBatal, tujuanPusat, useIzinPusat, type IsianPusat } from "../components/PilihPusat";
+import { IkonMenu } from "../components/IkonMenu";
 import { ringkasStatus, teksJamBeda, WARNA_NADA } from "../components/StatusPusat";
 import { bacaVersi, bukaPembaruan, cekPembaruan, usePembaruan } from "../lib/pembaruan";
 import { bandingVersi, muatStatusPusat, useStatusPusat } from "../lib/statusPusat";
@@ -25,7 +26,7 @@ function Salin(props: { teks: string; label: string }) {
     window.setTimeout(() => setOk(false), 1500);
   };
   return (
-    <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 px-2.5 text-xs font-medium" aria-label={props.label} onClick={() => void salin()}>
+    <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs font-medium" aria-label={props.label} onClick={() => void salin()}>
       {ok ? <CheckIcon className="text-success" /> : <CopyIcon />}
       <span>{ok ? "Tersalin" : "Salin"}</span>
     </Button>
@@ -43,7 +44,7 @@ const waktuLalu = (detik: number) => {
 
 function Bagian(props: { judul: string; children: React.ReactNode; aksi?: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3.5">
+    <section className="flex flex-col gap-2.5 rounded-md border border-border bg-card p-3.5">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-foreground">{props.judul}</h3>
         {props.aksi}
@@ -156,12 +157,12 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
       </Bagian>
 
       <Bagian judul="Kalau Pusat ini tidak muncul di komputer kasir" aksi={manager && (
-        <Button type="button" variant="outline" size="sm" className="h-7 bg-background px-3 text-xs font-semibold" onClick={() => void buatKode()}>Buat kode sambung</Button>
+        <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-3 text-xs font-semibold" onClick={() => void buatKode()}>Buat kode sambung</Button>
       )}>
         <div className="flex flex-col gap-2 text-xs">
           <div className="text-muted-foreground">Di komputer kasir, tekan &ldquo;Ketik nama komputer Pusat&rdquo;, lalu isi:</div>
           <div className="flex items-center justify-between gap-3 rounded-md bg-display px-3 py-2 text-display-foreground">
-            <span className="font-mono text-base font-bold tracking-wide" data-slot="nama-pusat">{k.namaKomputer}</span>
+            <span className="text-base font-bold tracking-wide tabular-nums" data-slot="nama-pusat">{k.namaKomputer}</span>
             <Salin teks={k.namaKomputer} label="Salin nama komputer Pusat" />
           </div>
           {k.alamatIp.length > 0 && (
@@ -169,7 +170,7 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
               <div className="text-muted-foreground">Kalau nama ini tidak ditemukan, ketik alamatnya:</div>
               {k.alamatIp.map((ip) => (
                 <div key={ip} className="flex items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-1.5">
-                  <span className="font-mono text-sm font-semibold tabular-nums">{ip}</span>
+                  <span className="text-sm font-semibold tabular-nums">{ip}</span>
                   <Salin teks={ip} label={`Salin alamat ${ip}`} />
                 </div>
               ))}
@@ -177,7 +178,7 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
           )}
           {manager && kode && (
             <div className="flex flex-col gap-1">
-              <div className="rounded-md bg-display px-3 py-2 text-center font-mono text-2xl font-bold tracking-[0.2em] text-display-foreground tabular-nums" aria-live="polite" aria-label="Kode sambung">{rapikKode(kode.kode)}</div>
+              <div className="rounded-md bg-display px-3 py-2 text-center text-2xl font-bold tracking-[0.2em] text-display-foreground tabular-nums" aria-live="polite" aria-label="Kode sambung">{rapikKode(kode.kode)}</div>
               <p>Dengan kode sambung ini, Anda tidak perlu menekan Izinkan. Ketik di komputer kasir dalam {Math.max(1, Math.ceil(sisa / 60))} menit. Kode hanya bisa dipakai sekali.</p>
             </div>
           )}
@@ -215,7 +216,7 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
                   <TableCell>{p.pengguna ?? "-"}</TableCell>
                   <TableCell className="text-muted-foreground">{waktuLalu(p.terakhirTerlihat)}</TableCell>
                   <TableCell className="text-right">
-                    <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs font-medium text-destructive" onClick={() => putuskan(p)}>Putuskan</Button>
+                    <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs font-medium text-destructive" onClick={() => putuskan(p)}>Putuskan</Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -257,14 +258,13 @@ function IsiKasir(props: { k: StatusKomputer; manager: boolean }) {
   };
   const pusatBaru = !!versi && !!k.kasir.versiPusat && bandingVersi(k.kasir.versiPusat, versi) > 0;
   const jamBeda = teksJamBeda(jam);
-  const Ikon = r?.ikon;
 
   return (
     <div className="flex flex-col gap-3">
       <Bagian judul="Sambungan ke Pusat">
-        {r && Ikon && (
+        {r && (
           <div className="flex items-center gap-2 text-sm font-semibold" aria-live="polite">
-            <Ikon className={cn("size-5", WARNA_NADA[r.nada].teks)} />
+            <IkonMenu nama={r.ikon} className={cn("size-5", WARNA_NADA[r.nada].teks)} />
             <span>{r.teks}</span>
           </div>
         )}
@@ -273,7 +273,7 @@ function IsiKasir(props: { k: StatusKomputer; manager: boolean }) {
           <div><Button type="button" size="sm" className="h-8 px-3 text-xs font-semibold" onClick={() => { void cekPembaruan().then(() => bukaPembaruan()); }}>Perbarui Sekarang</Button></div>
         )}
         {jamBeda && <Alert kind="info">{jamBeda}. Transaksi tetap memakai jam Pusat, tetapi sebaiknya benarkan jam Windows di komputer ini.</Alert>}
-        {k.kasir.alamat && <p className="text-xs text-muted-foreground">Alamat Pusat saat ini: <span className="font-mono tabular-nums">{k.kasir.alamat}</span></p>}
+        {k.kasir.alamat && <p className="text-xs text-muted-foreground">Alamat Pusat saat ini: <span className="tabular-nums">{k.kasir.alamat}</span></p>}
       </Bagian>
 
       {manager ? (
@@ -312,7 +312,7 @@ export function KomputerPusat() {
   const [info, setInfo] = useState("");
   useEffect(() => { void muatStatusPusat(); }, []);
 
-  if (!k) return <div className="p-4 text-xs text-muted-foreground">Memuat…</div>;
+  if (!k) return <div className="p-4 text-xs text-muted-foreground">Memuat keadaan Komputer Pusat…</div>;
 
   const bukaUbah = () => {
     setN({ mode: k.mode, nama: k.kasir.pusat ?? "", kode: "" });

@@ -5,10 +5,27 @@ const qtyFmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 
 export const rp = (n: unknown) => rpFmt.format(Math.round(Number(n) || 0));
 export const qty = (n: unknown) => qtyFmt.format(Number(n) || 0);
+/** Angka dari kotak yang memasang titik ribuannya sendiri: semua titik dibuang. Untuk ketikan mentah pakai `bacaAngka`. */
 export const num = (s: string) => {
   const n = Number(String(s).replace(/\./g, "").replace(",", "."));
   return Number.isFinite(n) ? n : 0;
 };
+/**
+ * Angka dari ketikan mentah. Koma selalu desimal. Titik dibaca ribuan kalau susunannya memang ribuan ("1.500" jadi 1500); selain itu desimal
+ * ("1.5" jadi 1,5 dan "0.250" jadi 0,25), karena tombol desimal di papan angka mengetik titik. Yang bukan angka menjadi 0.
+ */
+export function bacaAngka(teks: string): number {
+  const t = teks.trim();
+  const ribuan = t.includes(",") || t.split(".").length > 2 || /^-?[1-9]\d{0,2}\.\d{3}$/.test(t);
+  return Number(ribuan ? t.replace(/\./g, "").replace(",", ".") : t) || 0;
+}
+/** Isi kotak scan. "3*kode" berarti 3 barang dengan kode itu, dan tanpa jumlah berarti satu. Kalau yang di depan bintang bukan angka, seluruhnya kode. */
+export function pisahJumlah(teks: string): { jml: number; kode: string } {
+  const m = /^(\d*[.,]?\d+|\d{1,3}(?:\.\d{3})+(?:,\d+)?)\*(.+)$/.exec(teks);
+  return m ? { jml: bacaAngka(m[1]), kode: m[2] } : { jml: 1, kode: teks };
+}
+/** Isi kotak angka saat dimasuki: memakai koma seperti tampilannya, dan terbaca kembali oleh `bacaAngka` sebagai angka yang sama. */
+export const teksAngka = (n: number) => String(n).replace(".", ",");
 
 // Selisih jam DINDING Pusat terhadap komputer ini (ms): tanggal dan jam yang terbaca di jam Pusat dikurangi yang terbaca di jam komputer ini,
 // tanpa memperhitungkan zona waktu. Nol di mode Tunggal dan di komputer Pusat. Diisi `terapkanJamPusat` (lewat `sinkronJamPusat`, src/api/pusat.ts).
@@ -69,30 +86,57 @@ export interface Unit {
   konversi: number;
   hargaJual: number;
   hargaBeli: number;
+  /** Satuan tambahan yang punya harga jual sendiri. Namanya bebas dari toko, mis. HRW atau BND10 untuk harga warung. */
+  hargaSendiri?: boolean;
 }
+
+/** Isi satuan tambahan. Toko Pro lama menerima isi kosong atau 0 (penjualannya tidak mengurangi stok). Di sini dihitung 1 barang. */
+export const isiSatuan = (konversi: unknown): number => {
+  const k = Number(konversi) || 0;
+  return k > 0 ? k : 1;
+};
 
 export function unitsOf(b: Row): Unit[] {
   const base: Unit = { satuan: b.kodesatuan || "PCS", konversi: 1, hargaJual: Number(b.hrgjual) || 0, hargaBeli: Number(b.hrgbeli) || 0 };
   const list = [base];
   for (let n = 1; n <= 5; n++) {
     const sat = (b[`satuan${n}`] || "").trim();
-    const k = Number(b[`konversi${n}`]) || 0;
-    if (!sat || k <= 0) continue;
     const multi = Number(b[`hrgmultisatuan${n}`]) || 0;
     const per = Number(b[`hrgsatuan${n}`]) || 0;
+    const hargaSendiri = multi > 0 || per > 0;
+    // Tanpa isi dan tanpa harga berarti barisnya memang belum diisi.
+    if (!sat || (!(Number(b[`konversi${n}`]) > 0) && !hargaSendiri)) continue;
+    const k = isiSatuan(b[`konversi${n}`]);
     list.push({
       satuan: sat,
       konversi: k,
       hargaJual: multi > 0 ? multi : per > 0 ? per * k : base.hargaJual * k,
       hargaBeli: base.hargaBeli * k,
+      hargaSendiri,
     });
   }
   return list;
 }
 
-/** Harga jual per satuan dengan aturan harga level pelanggan dan harga grosir (tingkat). */
+/**
+ * Posisi satuan sebuah baris nota di daftar satuan barangnya; -1 kalau satuannya sudah tidak ada.
+ * Nama saja tidak cukup, karena toko bisa memakai nama yang sama dua kali, mis. PCS eceran dan PCS isi 10.
+ */
+export function indeksSatuan(units: Unit[], satuan: string, konversi: unknown, harga: unknown): number {
+  const senama = units.map((_, i) => i).filter((i) => units[i].satuan === satuan);
+  const seisi = senama.filter((i) => units[i].konversi === Number(konversi));
+  const calon = seisi.length ? seisi : senama;
+  return calon.find((i) => units[i].hargaJual === Number(harga)) ?? calon[0] ?? -1;
+}
+
+/**
+ * Harga jual per satuan dengan aturan harga level pelanggan dan harga grosir (tingkat).
+ * Seperti Toko Pro lama, satuan yang dipilih kasir memakai harganya sendiri walaupun isinya 1.
+ * Harga level tidak menimpanya, dan harga grosir hanya dipakai kalau lebih murah.
+ */
 export function hargaJual(b: Row, unit: Unit, jml: number, levelPelanggan: string, aktifLevel: boolean): number {
   if (unit.konversi !== 1) return unit.hargaJual;
+  const sendiri = unit.hargaSendiri ? unit.hargaJual : 0;
   let harga = Number(b.hrgjual) || 0;
   const m = /(\d)/.exec(levelPelanggan || "");
   if (aktifLevel && m) {
@@ -108,5 +152,6 @@ export function hargaJual(b: Row, unit: Unit, jml: number, levelPelanggan: strin
       harga = h;
     }
   }
+  if (sendiri > 0) return minTerpenuhi > 0 ? Math.min(sendiri, harga) : sendiri;
   return harga;
 }

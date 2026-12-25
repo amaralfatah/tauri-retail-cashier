@@ -20,6 +20,7 @@ import {
   CONTOH_HRG, CONTOH_QTY, FORMAT_HRG, FORMAT_QTY, HOME, JENIS_PORT, JENIS_PRINTER, KODE_DRAWER_BAWAAN, LABEL_JENIS_PRINTER, LABEL_MODE_SCAN,
   LocalKey, LocalSettings, UKURAN_KERTAS, formatPola, loadLocal, rapikan, saveLocal,
 } from "./localSettings";
+import { DIALOG_ISI, DIALOG_KAKI } from "../components/KerangkaDialog";
 
 export { Pengguna } from "./Pengguna";
 
@@ -30,17 +31,20 @@ const ANGKA = ["tempopiutang", "mintranspoin", "jmlpointrans"];
 
 const TEMA: [Theme, string][] = [["light", "Terang"], ["dark", "Gelap"], ["system", "Ikut Sistem"]];
 
+/** Kelompok pengaturan berjajar dua kalau panelnya cukup lebar. */
+const DUA_KOLOM = "grid grid-cols-1 gap-x-10 gap-y-7 @3xl:grid-cols-2";
+
 const muatLokal = () => rapikan(loadLocal());
 
 /** Kosong, null, dan 0 dianggap sama: kolom tseting yang belum pernah diisi bernilai null. */
 const samakan = (x: unknown) => (x == null || x === "" || Number(x) === 0 ? "" : String(x));
 const beda = (a: object, b: object) => Object.keys(a).some((k) => samakan((a as Row)[k]) !== samakan((b as Row)[k]));
 
-/** Satu kelompok pengaturan dengan judul. */
+/** Satu kelompok pengaturan dengan judul. Tanpa kotak sendiri: panel tab sudah membingkainya, dan jaraknya cukup untuk memisahkan. */
 function Bagian(p: { judul: string; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("flex flex-col gap-2.5 rounded-md border border-border p-3", p.className)}>
-      <h3 className="text-xs font-semibold text-foreground">{p.judul}</h3>
+    <section className={cn("flex min-w-0 flex-col gap-3", p.className)}>
+      <h3 className="font-heading text-sm font-bold text-foreground">{p.judul}</h3>
       {p.children}
     </section>
   );
@@ -200,8 +204,8 @@ export function Pengaturan() {
   const penandaToko = !bisaUbah && <Penanda ikon={<LockIcon />}>Akun Kasir tidak bisa mengubah pengaturan toko. Minta bantuan Admin atau Manager.</Penanda>;
 
   return (
-    <div className="vb-modern flex h-full min-h-0 flex-col justify-between bg-background p-3 font-sans text-xs text-foreground" data-form="FrmZPengaturan">
-      <div className="flex min-h-0 flex-1 flex-col">
+    <div className="vb-modern flex h-full min-h-0 flex-col justify-between bg-background font-sans text-xs text-foreground" data-form="FrmZPengaturan">
+      <div className="flex min-h-0 flex-1 flex-col px-tepi pt-tepi-atas pb-3">
         <div className="flex gap-1 border-b border-border" data-vb="xTab" role="tablist">
           {TABS.map((t, i) => (
             <button
@@ -222,48 +226,50 @@ export function Pengaturan() {
           ))}
         </div>
 
-        <div className="tp-scroll-always min-h-0 flex-1 rounded-b-md rounded-tr-md border border-t-0 border-border bg-card p-4">
+        <div className="tp-scroll @container min-h-0 flex-1 rounded-b-md rounded-tr-md border border-t-0 border-border bg-card p-5">
           {tab === 0 && (
-            <div className="flex flex-col gap-3" data-vb="picTab(0)">
+            <div className="flex flex-col gap-5" data-vb="picTab(0)">
               {penandaToko}
-              <Bagian judul="Info usaha">
-                <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
-                  <Isian vb="tNamaUsaha" label="Nama usaha" className="sm:col-span-2">{teks("namausaha")}</Isian>
-                  <Isian vb="tBidangUsaha" label="Bidang usaha">{teks("bidangusaha")}</Isian>
-                  <Isian vb="tPemilik" label="Nama pemilik">{teks("pemilik")}</Isian>
-                  <Isian vb="tAlamat" label="Alamat" className="sm:col-span-2">{teks("alamat")}</Isian>
-                  <Isian vb="tKota" label="Kota">{teks("kota")}</Isian>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Isian vb="tProvinsi" label="Provinsi">{teks("provinsi")}</Isian>
-                    <Isian vb="tKodePos" label="Kode pos">{teks("kodepos")}</Isian>
-                  </div>
-                  <Isian vb="tNoTlp" label="No. telepon">{teks("tlp")}</Isian>
-                  <Isian vb="tFax" label="Fax">{teks("fax")}</Isian>
-                  <Isian vb="tEmail" label="Email">{teks("email")}</Isian>
-                  <Isian vb="tWeb" label="Website">{teks("website")}</Isian>
-                  <Isian vb="tLogo" label="File logo" className="sm:col-span-2" ket="Logo hanya berlaku untuk komputer ini.">
-                    <div className="flex gap-1">
-                      <Input aria-label="File logo" value={l.logo} onChange={(e) => setLocalVal("logo", e.target.value)} className="h-8 flex-1 text-xs" />
-                      <Button type="button" variant="outline" size="sm" data-vb="cOpenLogo" title="Pilih file logo" aria-label="Pilih file logo" className="h-8 px-2" onClick={() => void pilihLogo()}>...</Button>
+              <div className={DUA_KOLOM}>
+                <Bagian judul="Info usaha">
+                  <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+                    <Isian vb="tNamaUsaha" label="Nama usaha" className="sm:col-span-2">{teks("namausaha")}</Isian>
+                    <Isian vb="tBidangUsaha" label="Bidang usaha">{teks("bidangusaha")}</Isian>
+                    <Isian vb="tPemilik" label="Nama pemilik">{teks("pemilik")}</Isian>
+                    <Isian vb="tAlamat" label="Alamat" className="sm:col-span-2">{teks("alamat")}</Isian>
+                    <Isian vb="tKota" label="Kota">{teks("kota")}</Isian>
+                    <div className="grid grid-cols-2 gap-4">
+                      <Isian vb="tProvinsi" label="Provinsi">{teks("provinsi")}</Isian>
+                      <Isian vb="tKodePos" label="Kode pos">{teks("kodepos")}</Isian>
                     </div>
-                  </Isian>
-                </div>
-              </Bagian>
-              <Bagian judul="Tulisan di struk">
-                <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
-                  <Isian vb="tHeader1" label="Atas struk, baris 1">{teks("header1")}</Isian>
-                  <Isian vb="tFooter1" label="Bawah struk, baris 1">{teks("footer1")}</Isian>
-                  <Isian vb="tHeader2" label="Atas struk, baris 2">{teks("header2")}</Isian>
-                  <Isian vb="tFooter2" label="Bawah struk, baris 2">{teks("footer2")}</Isian>
-                </div>
-              </Bagian>
+                    <Isian vb="tNoTlp" label="No. telepon">{teks("tlp")}</Isian>
+                    <Isian vb="tFax" label="Fax">{teks("fax")}</Isian>
+                    <Isian vb="tEmail" label="Email">{teks("email")}</Isian>
+                    <Isian vb="tWeb" label="Website">{teks("website")}</Isian>
+                    <Isian vb="tLogo" label="File logo" className="sm:col-span-2" ket="Logo hanya berlaku untuk komputer ini.">
+                      <div className="flex gap-1">
+                        <Input aria-label="File logo" value={l.logo} onChange={(e) => setLocalVal("logo", e.target.value)} className="h-8 flex-1 text-xs" />
+                        <Button type="button" variant="outline" size="sm" data-vb="cOpenLogo" title="Pilih file logo" aria-label="Pilih file logo" className="h-8 px-2" onClick={() => void pilihLogo()}>...</Button>
+                      </div>
+                    </Isian>
+                  </div>
+                </Bagian>
+                <Bagian judul="Tulisan di struk">
+                  <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+                    <Isian vb="tHeader1" label="Atas struk, baris 1">{teks("header1")}</Isian>
+                    <Isian vb="tFooter1" label="Bawah struk, baris 1">{teks("footer1")}</Isian>
+                    <Isian vb="tHeader2" label="Atas struk, baris 2">{teks("header2")}</Isian>
+                    <Isian vb="tFooter2" label="Bawah struk, baris 2">{teks("footer2")}</Isian>
+                  </div>
+                </Bagian>
+              </div>
             </div>
           )}
 
           {tab === 1 && (
-            <div className="flex flex-col gap-3" data-vb="picTab(1)">
+            <div className="flex flex-col gap-5" data-vb="picTab(1)">
               {penandaToko}
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <div className={DUA_KOLOM}>
                 <Bagian judul="Kasir">
                   <CheckRow vb="chkIzinHrg" label="Kasir boleh mengubah harga jual" checked={chkChecked("izinharga")} onChange={(on) => setChk("izinharga", on)} disabled={!bisaUbah} />
                   <CheckRow vb="chkIzinDiskon" label="Kasir boleh mengisi diskon" checked={chkChecked("izindiskon")} onChange={(on) => setChk("izindiskon", on)} disabled={!bisaUbah} />
@@ -292,9 +298,9 @@ export function Pengaturan() {
           )}
 
           {tab === 2 && (
-            <div className="flex flex-col gap-3" data-vb="picTab(2)">
+            <div className="flex flex-col gap-5" data-vb="picTab(2)">
               {penandaToko}
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <div className={DUA_KOLOM}>
                 <Bagian judul="Pembelian">
                   <CheckRow vb="chkUpdateharga" label="Update harga beli saat pembelian" checked={bitChecked("updateharga", 1)} onChange={(on) => setBit("updateharga", 1, on)} disabled={!bisaUbah} />
                   <CheckRow vb="chkUpdatehargaJual" label="Update harga jual dari margin saat pembelian" checked={bitChecked("updateharga", 2)} onChange={(on) => setBit("updateharga", 2, on)} disabled={!bisaUbah} />
@@ -317,9 +323,9 @@ export function Pengaturan() {
           )}
 
           {tab === 3 && (
-            <div className="flex flex-col gap-3" data-vb="picTab(3)">
+            <div className="flex flex-col gap-5" data-vb="picTab(3)">
               {penandaToko}
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <div className={DUA_KOLOM}>
                 <Bagian judul="Login">
                   <CheckRow vb="chkAktifLogin" label="Minta nama pengguna dan kata sandi setiap KasirJet dibuka" checked={!loginMati} onChange={ubahLogin} disabled={!bisaUbah} />
                   {loginMati && (
@@ -342,9 +348,9 @@ export function Pengaturan() {
           )}
 
           {tab === 4 && (
-            <div className="flex flex-col gap-3" data-vb="picTab(4)">
+            <div className="flex flex-col gap-5" data-vb="picTab(4)">
               <Penanda ikon={<MonitorIcon />}>Pengaturan di tab ini hanya berlaku untuk komputer ini.</Penanda>
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <div className={DUA_KOLOM}>
                 <Bagian judul="Printer struk">
                   <div className="grid grid-cols-2 gap-2.5">
                     <Isian vb="cUkuranKertas" label="Ukuran kertas" htmlFor="pengaturan-kertas">
@@ -381,17 +387,17 @@ export function Pengaturan() {
                   </datalist>
                   <CheckRow vb="chkKonfirmasiCetak" label="Tanya dulu sebelum mencetak struk" checked={l.tanyaCetakStruk === "1"} onChange={setLocalChk("tanyaCetakStruk")} />
                   <div>
-                    <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={sibukUji !== null} onClick={() => void tesCetak()}>
+                    <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" disabled={sibukUji !== null} onClick={() => void tesCetak()}>
                       {sibukUji === "cetak" ? "Mengirim..." : "Tes Cetak"}
                     </Button>
                   </div>
                 </Bagian>
 
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-7">
                   <Bagian judul="Laci kasir">
                     <CheckRow vb="chkDrawer" label="Buka laci kasir setiap penjualan disimpan" checked={l.drawer === "1"} onChange={setLocalChk("drawer")} />
                     <div>
-                      <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={sibukUji !== null} onClick={() => void tesBukaLaci()}>
+                      <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" disabled={sibukUji !== null} onClick={() => void tesBukaLaci()}>
                         {sibukUji === "laci" ? "Membuka..." : "Tes Buka Laci"}
                       </Button>
                     </div>
@@ -422,7 +428,7 @@ export function Pengaturan() {
                   </Bagian>
                 </div>
 
-                <Bagian judul="Tampilan" className="lg:col-span-2">
+                <Bagian judul="Tampilan" className="@3xl:col-span-2">
                   <div className="flex flex-wrap items-end gap-x-4 gap-y-2.5">
                     <Isian vb="cmbHome" label="Layar pertama setelah masuk" htmlFor="pengaturan-home" className="w-44">
                       <NativeSelect id="pengaturan-home" value={l.home} onChange={(e) => setLocalVal("home", e.target.value)} className="w-full">
@@ -450,14 +456,14 @@ export function Pengaturan() {
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2" data-vb="Picture1">
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cBatal" className="h-8 border-destructive/40 bg-background px-2.5 text-xs font-medium text-destructive shadow-xs hover:bg-destructive/10 hover:text-destructive" onClick={batal}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-bilah px-tepi py-2.5" data-vb="Picture1">
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="destructive" size="default" data-vb="cBatal" className="h-8 px-2.5 text-xs font-semibold" onClick={batal}>
             Batal
           </Button>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => go("home")}>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={() => go("home")}>
             <span>Tutup</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
           </Button>
@@ -469,13 +475,11 @@ export function Pengaturan() {
 
       {msg.node}
       {mulaiUlang && (
-        <ModalFrame title="KasirJet" onClose={() => window.location.reload()} width={380}>
-          <div className="flex flex-col gap-3 p-4 text-sm">
+        <ModalFrame title="KasirJet" onClose={() => window.location.reload()} width={400}
+          footer={<Button type="button" autoFocus onClick={() => window.location.reload()}>Muat Ulang</Button>}>
+          <div className="flex flex-col gap-3 text-sm">
             <p>Pengaturan tersimpan.</p>
             <p>Aplikasi akan dimuat ulang supaya pengaturan baru berlaku.</p>
-            <div className="flex justify-end">
-              <Button type="button" className="min-w-20" autoFocus onClick={() => window.location.reload()}>Muat Ulang</Button>
-            </div>
           </div>
         </ModalFrame>
       )}
@@ -503,7 +507,8 @@ function Profil({ onClose }: { onClose: () => void }) {
 
   return (
     <ModalFrame title="Profil Pengguna" width={400} onClose={onClose}>
-      <div className="flex flex-col gap-3.5 p-4 font-sans text-xs text-foreground" data-form="FrmZEditProfil">
+      <div className="flex flex-col font-sans text-xs text-foreground" data-form="FrmZEditProfil">
+        <div className={cn("flex flex-col gap-3.5", DIALOG_ISI)}>
         <div className="grid grid-cols-2 gap-2 rounded-md border border-border bg-muted/40 p-2.5">
           <div>
             <div className="text-xs text-muted-foreground">Kode Karyawan</div>
@@ -544,7 +549,8 @@ function Profil({ onClose }: { onClose: () => void }) {
             </Button>
           </div>
         </div>
-        <div className="flex justify-end gap-2 border-t border-border pt-3">
+        </div>
+        <div className={DIALOG_KAKI}>
           <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 px-3 text-xs font-medium" onClick={onClose}>
             Tutup
           </Button>

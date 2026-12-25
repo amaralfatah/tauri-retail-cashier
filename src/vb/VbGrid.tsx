@@ -1,5 +1,5 @@
 import { isValidElement, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Kbd } from "@/components/ui/kbd";
 import { useFokusDialog } from "../lib/fokusDialog";
 import { formSize, useTinggiJudul, useVbForm, VbWindow, Bind } from "./VbForm";
+import { DIALOG_ISI, DIALOG_KAKI, DIALOG_KOTAK, JudulDialog } from "../components/KerangkaDialog";
 
 /** Ekstrak teks polos dari isi sel (termasuk elemen React sederhana seperti badge stok menipis). */
 function isiTeks(n: ReactNode): string | undefined {
@@ -96,8 +97,12 @@ export function VbGrid<T>(props: {
   sortable?: boolean;
   storageKey?: string;
   showStatus?: boolean;
+  /** Jumlah baris sebelum disaring. Tampil di kaki tabel kalau lebih banyak dari baris yang terlihat. */
+  dari?: number;
+  /** Keterangan halaman di kanan kaki tabel, supaya halaman tidak perlu bilah sendiri di bawahnya. Digantikan jumlah kolom yang sedang dipilih. */
+  ket?: ReactNode;
 }) {
-  const { cols, rows, rowKey, selected, onSelect, onOpen, onDelete, sortable = true, storageKey, showStatus = true } = props;
+  const { cols, rows, rowKey, selected, onSelect, onOpen, onDelete, sortable = true, storageKey, showStatus = true, dari = 0, ket } = props;
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const [vh, setVh] = useState(300);
@@ -380,7 +385,7 @@ export function VbGrid<T>(props: {
   };
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden rounded-md border border-border bg-card font-sans [font-size:var(--text-tabel)] text-foreground has-[[data-slot=vbg]:focus-visible]:border-ring has-[[data-slot=vbg]:focus-visible]:ring-1 has-[[data-slot=vbg]:focus-visible]:ring-ring">
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-md border border-garis-kepala bg-card font-sans [font-size:var(--text-tabel)] text-foreground has-[[data-slot=vbg]:focus-visible]:border-ring has-[[data-slot=vbg]:focus-visible]:ring-1 has-[[data-slot=vbg]:focus-visible]:ring-ring">
       <div
         data-slot="vbg"
         role="grid"
@@ -393,7 +398,7 @@ export function VbGrid<T>(props: {
         onBlur={() => setFocused(false)}
         onScroll={(e) => setTop(e.currentTarget.scrollTop)}
         onKeyDown={onKey}
-        className="vbg tp-scroll-always relative min-h-0 flex-1 overflow-auto outline-none"
+        className="vbg tp-scroll tp-tabel relative min-h-0 flex-1 overflow-auto outline-none"
       >
         <div
           role="row"
@@ -411,10 +416,10 @@ export function VbGrid<T>(props: {
                 role="columnheader"
                 aria-sort={isSorted ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
                 className={cn(
-                  "relative flex flex-none items-center overflow-hidden border-r border-foreground/20 px-2 font-semibold tracking-tight text-foreground last:border-r-0",
+                  "relative flex flex-none items-center overflow-hidden border-r border-garis px-2 font-semibold tracking-tight text-foreground last:border-r-0",
                   canSort && "cursor-pointer hover:bg-foreground/6",
                   isSorted && "bg-primary/10 text-foreground",
-                  isActiveCol ? "bg-primary/15 border-b-2 border-b-primary" : "border-b border-b-foreground/25",
+                  isActiveCol ? "bg-primary/15 border-b-2 border-b-primary" : "border-b border-b-garis-kepala",
                   c.align === "right" && "justify-end text-right",
                   c.align === "center" && "justify-center text-center",
                 )}
@@ -457,7 +462,7 @@ export function VbGrid<T>(props: {
                 aria-selected={isSel}
                 data-state={isSel ? "selected" : undefined}
                 className={cn(
-                  "absolute right-0 left-0 flex cursor-default border-b border-foreground/15 text-foreground transition-colors",
+                  "absolute right-0 left-0 flex cursor-default border-b border-garis text-foreground transition-colors",
                   isSel
                     ? focused
                       ? "z-[5] bg-[color-mix(in_oklab,var(--primary)_20%,var(--card))]"
@@ -477,7 +482,7 @@ export function VbGrid<T>(props: {
                       key={j}
                       role="gridcell"
                       className={cn(
-                        "flex flex-none items-center border-r border-foreground/15 px-2 tabular-nums last:border-r-0",
+                        "flex flex-none items-center border-r border-garis px-2 tabular-nums last:border-r-0",
                         isActiveCell ? "overflow-visible" : "overflow-hidden",
                         isRowNo && !isSel && "bg-muted text-xs font-semibold text-foreground/85",
                         isRowNo && isSel && "bg-primary text-xs font-semibold text-primary-foreground",
@@ -506,12 +511,13 @@ export function VbGrid<T>(props: {
         </div>
       </div>
       {showStatus && (
-        <div className="flex h-6 flex-none items-center justify-between gap-2 border-t border-border bg-muted/70 px-2.5 text-xs text-muted-foreground tabular-nums select-none">
+        <div className="flex h-6 flex-none items-center justify-between gap-2 border-t border-garis-kepala bg-muted/70 px-2.5 text-xs text-muted-foreground tabular-nums select-none">
           <div className="flex items-center gap-2 truncate">
             <span>
               {selIdx >= 0
                 ? `Baris ${(selIdx + 1).toLocaleString("id-ID")} / ${displayRows.length.toLocaleString("id-ID")}`
                 : `${displayRows.length.toLocaleString("id-ID")} baris`}
+              {dari > displayRows.length && `, disaring dari ${dari.toLocaleString("id-ID")}`}
             </span>
             {copied && (
               <span className="rounded bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">
@@ -519,11 +525,11 @@ export function VbGrid<T>(props: {
               </span>
             )}
           </div>
-          {colSummary && (
+          {colSummary ? (
             <div className="truncate font-medium text-foreground/80">
               Jumlah {colSummary.title}: {colSummary.formatted}
             </div>
-          )}
+          ) : ket && <div className="truncate">{ket}</div>}
         </div>
       )}
     </div>
@@ -541,31 +547,30 @@ export interface ToolItem {
 }
 
 /** Nama aksi tetap seperti di aplikasi lama (dipakai sebagai kunci); yang tampil di tombol memakai kata sehari-hari. */
-const LABEL_AKSI: Record<string, string> = { Edit: "Ubah", Refresh: "Muat Ulang", Export: "Ekspor", "Import Foto": "Impor Foto" };
+/** Tulisan di tombol untuk nama aksi dari form VB. Teks yang menyebut tombolnya memakai ini juga, supaya namanya sama. */
+export const LABEL_AKSI: Record<string, string> = { Edit: "Ubah", Refresh: "Muat Ulang", Export: "Ekspor", "Import Foto": "Impor Foto" };
 
 export function VbToolbar({ items }: { items: ToolItem[] }) {
   return (
-    <div data-slot="vb-toolbar" className="flex w-full flex-wrap items-center gap-1 border-b border-border bg-muted px-2.5 py-1.5">
+    <div data-slot="vb-toolbar" className="flex w-full flex-wrap items-center gap-2 border-b border-border bg-bilah px-tepi py-2.5 max-[900px]:gap-1">
       {items.map((b) => {
         const isPrimary = b.primary ?? b.caption === "Baru";
         const isDanger = b.caption === "Hapus";
         const isClose = b.caption === "Tutup";
         return (
           <span key={b.caption} className={cn("flex items-center", isClose && "ml-auto")}>
-            {b.sepBefore && !isClose && <span className="ml-0.5 mr-1.5 h-5 w-px bg-foreground/20" />}
+            {b.sepBefore && !isClose && <span className="mr-2 h-5 w-px bg-foreground/20 max-[900px]:mr-1" />}
             {(() => {
               const tombol = (
                 <Button
                   type="button"
-                  variant={isPrimary ? "default" : "outline"}
+                  variant={isPrimary ? "default" : b.bahaya ? "destructive" : "outline"}
                   size="sm"
                   onClick={b.menu ? undefined : b.onClick}
                   className={cn(
-                    "h-8 px-2.5 text-xs max-[900px]:px-1.5",
+                    "h-8 px-3 text-xs max-[900px]:px-1.5",
                     isPrimary ? "font-semibold" : "font-medium",
-                    !isPrimary && "border-foreground/20 bg-background text-foreground hover:bg-accent hover:text-foreground",
-                    b.bahaya && "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive",
-                    isDanger && "hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive",
+                    isDanger && "hover:bg-destructive/12 hover:text-destructive",
                   )}
                 >
                   {LABEL_AKSI[b.caption] ?? b.caption}
@@ -654,24 +659,24 @@ export function useMsgBox() {
   const labelYa = typeof msg?.bahaya === "string" ? msg.bahaya : msg?.bahaya ? "Ya, hapus" : "Ya";
   const node = msg && (
     <ModalFrame title={msg.title ?? (msg.yes ? "Konfirmasi" : "Pemberitahuan")} onClose={() => setMsg(null)} width={400}>
-      <div className="flex flex-col gap-4 p-4 text-sm"
+      <div className="flex flex-col text-sm"
         onKeyDown={(e) => {
           if (!msg.yes || e.altKey || e.ctrlKey || e.metaKey) return;
           const k = e.key.toLowerCase();
           if (k === "y") { e.preventDefault(); ya(); }
           else if (k === "t" || k === "n") { e.preventDefault(); tidak(); }
         }}>
-        <p className="wrap-anywhere whitespace-pre-line">{msg.text}</p>
-        <div className="flex justify-end gap-2">
+        <p className={cn("wrap-anywhere whitespace-pre-line", DIALOG_ISI)}>{msg.text}</p>
+        <div className={DIALOG_KAKI}>
           {msg.yes ? (
             <>
-              <Button type="button" variant="outline" className="h-8 min-w-20 text-xs" autoFocus={!!msg.bahaya} onClick={tidak}><u>T</u>idak</Button>
-              <Button type="button" variant={msg.bahaya ? "destructive" : "default"} className="h-8 min-w-20 text-xs" autoFocus={!msg.bahaya} onClick={ya}><u>Y</u>{labelYa.slice(1)}</Button>
+              <Button type="button" variant="outline" className="h-8 text-xs" autoFocus={!!msg.bahaya} onClick={tidak}><span><u>T</u>idak</span></Button>
+              <Button type="button" variant={msg.bahaya ? "destructive" : "default"} className="h-8 text-xs" autoFocus={!msg.bahaya} onClick={ya}><span><u>Y</u>{labelYa.slice(1)}</span></Button>
             </>
           ) : (
             <>
               {msg.aksi && <Button type="button" variant="outline" className="h-8 text-xs" onClick={() => { const a = msg.aksi; setMsg(null); a?.onClick(); }}>{msg.aksi.label}</Button>}
-              <Button type="button" className="h-8 min-w-20 text-xs" autoFocus onClick={() => setMsg(null)}>Tutup</Button>
+              <Button type="button" className="h-8 text-xs" autoFocus onClick={() => setMsg(null)}>Tutup</Button>
             </>
           )}
         </div>
@@ -717,17 +722,10 @@ function ModalFrame(props: { title: string; onClose?: () => void; width: number;
   return (
     <div className="no-print fixed inset-0 z-50 grid place-items-center bg-black/45 p-2">
       <div {...fokus} role="dialog" aria-modal="true" aria-label={props.title} style={{ width: props.width, height: props.height }}
-        className="vb-modern flex max-h-[94vh] max-w-[96vw] flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-2xl">
-        <div className="flex h-10 flex-none items-center gap-2 border-b border-border bg-muted/40 pr-1.5 pl-4 select-none">
-          <span className="flex-1 truncate text-sm font-semibold">{props.title}</span>
-          {props.onClose && <Button type="button" variant="ghost" size="icon-sm" aria-label="Tutup" onClick={props.onClose}><XIcon /></Button>}
-        </div>
-        <div className={cn("min-h-0 flex-1 overflow-auto", props.footer && "p-4")}>{props.children}</div>
-        {props.footer && (
-          <div className="flex flex-none items-center justify-end gap-2 border-t border-border bg-muted/30 px-4 py-2.5">
-            {props.footer}
-          </div>
-        )}
+        className={cn(DIALOG_KOTAK, "max-h-[94vh] max-w-[96vw]")}>
+        <JudulDialog judul={props.title} onClose={props.onClose} />
+        <div className={cn("min-h-0 flex-1 overflow-auto", props.footer && DIALOG_ISI)}>{props.children}</div>
+        {props.footer && <footer className={DIALOG_KAKI}>{props.footer}</footer>}
       </div>
     </div>
   );

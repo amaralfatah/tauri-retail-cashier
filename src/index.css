@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/archivo/standard.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -24,10 +25,25 @@
 }
 :root {
     --text-tabel: 0.9375rem;
+    /* Tepi lembar kerja: 24px di jendela lebar, 20px di laptop kecil, 16px di jendela setengah layar. */
+    --tepi: 1.25rem;
+    --tepi-atas: 1rem;
+}
+@media (min-width: 1200px) { :root { --tepi: 1.5rem; } }
+@media (max-width: 900px) { :root { --tepi: 1rem; } }
+@media (max-height: 640px) { :root { --tepi-atas: 0.625rem; } }
+
+/* Angka uang dan jumlah yang besar: rapat dan tebal seperti label harga, lebarnya sama setiap angka. */
+@utility angka {
+    font-family: var(--font-judul);
+    font-stretch: 80%;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
 }
 
 @theme inline {
-    --font-heading: var(--font-sans);
+    --font-heading: var(--font-judul);
     --font-sans: var(--font-app);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
@@ -50,8 +66,24 @@
     --color-success-foreground: var(--success-foreground);
     --color-warning: var(--warning);
     --color-warning-foreground: var(--warning-foreground);
+    --color-warning-ikon: var(--warning-ikon);
     --color-bilah: var(--bilah);
+    --color-garis: var(--garis);
+    --color-garis-kepala: var(--garis-kepala);
+    /* Jarak isi ke tepi lembar kerja (px-tepi, pt-tepi-atas). Satu ukuran untuk semua layar, supaya sisi kiri bilah, tabel, dan tombolnya segaris. */
+    --spacing-tepi: var(--tepi);
+    --spacing-tepi-atas: var(--tepi-atas);
+    --color-bingkai: var(--bingkai);
+    --color-bingkai-foreground: var(--bingkai-foreground);
+    --color-bingkai-aktif: var(--bingkai-aktif);
+    --color-bingkai-aktif-foreground: var(--bingkai-aktif-foreground);
+    --color-bingkai-ikon: var(--bingkai-ikon);
+    --color-ikon-menu: var(--ikon-menu);
+    --color-batang: var(--batang);
+    --color-batang-foreground: var(--batang-foreground);
     --color-isian: var(--isian);
+    --color-tombol-tepi: var(--tombol-tepi);
+    --color-tombol-utama-tepi: var(--tombol-utama-tepi);
     --color-display: var(--display);
     --color-display-foreground: var(--display-foreground);
     --color-accent-foreground: var(--accent-foreground);
@@ -68,48 +100,82 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    /* Pedoman desktop Windows: 4px untuk tombol, kotak isian, dan panel; 8px hanya untuk yang melayang (dialog, menu); siku untuk yang menempel ke tepi jendela. */
+    --radius-sm: calc(var(--radius) * 0.75);
+    --radius-md: var(--radius);
+    --radius-lg: calc(var(--radius) * 1.5);
+    --radius-xl: calc(var(--radius) * 2);
+    --radius-2xl: calc(var(--radius) * 2);
+    --radius-3xl: calc(var(--radius) * 2);
+    --radius-4xl: calc(var(--radius) * 2);
 }
 
 :root {
     /* Huruf aplikasi. Dipakai Tailwind (font-sans) dan CSS biasa (var(--font-app)). */
     --font-app: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-    /* Netral seperti aplikasi Apple: abu-abu murni (chroma 0); biru hanya untuk aksi utama, tautan, pilihan, dan fokus. */
-    --background: oklch(0.985 0 0);
-    --foreground: oklch(0.2 0 0);
+    /*
+     * Huruf judul (kelas font-heading) dan angka uang (kelas angka). Archivo punya pengatur lebar: angkanya dirapatkan seperti label harga
+     * di rak toko, jadi bisa lebih besar di kotak yang sama. Label, menu, tombol, dan isi tabel tetap Inter.
+     */
+    --font-judul: 'Archivo Variable', var(--font-app);
+    /*
+     * Satu keluarga biru untuk seluruh layar (rona 249-262). Tidak ada abu-abu murni, karena di sebelah biru warnanya tampak kusam.
+     * Bingkainya biru KasirJet yang utuh (--bingkai, sama dengan ikon aplikasi), tempat bekerjanya putih, dan panel uang biru tua (--display).
+     * Biru muda hanya untuk hal kecil di dalam tempat bekerja: tombol biasa, kepala tabel, dan kotak yang hanya bisa dibaca.
+     */
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.215 0.03 262);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.2 0 0);
+    --card-foreground: oklch(0.215 0.03 262);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.2 0 0);
+    --popover-foreground: oklch(0.215 0.03 262);
     /* Lebih gelap dari biru sistem Apple supaya tulisan putih di atasnya 5:1 (tombol Bayar, label pintasan). */
     --primary: oklch(0.54 0.196 253);
     --primary-foreground: oklch(1 0 0);
-    --secondary: oklch(0.96 0 0);
-    --secondary-foreground: oklch(0.2 0 0);
-    --muted: oklch(0.965 0 0);
-    --muted-foreground: oklch(0.48 0 0);
-    --accent: oklch(0.945 0 0);
-    --accent-foreground: oklch(0.2 0 0);
+    --secondary: oklch(0.945 0.024 256);
+    --secondary-foreground: oklch(0.215 0.03 262);
+    --muted: oklch(0.965 0.011 256);
+    --muted-foreground: oklch(0.455 0.032 259);
+    --accent: oklch(0.92 0.034 255);
+    --accent-foreground: oklch(0.215 0.03 262);
     --destructive: oklch(0.53 0.215 27);
     --success: oklch(0.527 0.154 150.069);
     --success-foreground: oklch(0.982 0.018 155.826);
-    --warning: oklch(0.769 0.188 70.08);
-    --warning-foreground: oklch(0.279 0.077 45.635);
-    /* Panel angka besar (total belanja): selalu gelap netral dengan teks terang. */
-    /* Latar header (bar judul dan menu): sedikit kebiruan dan lebih gelap dari isi layar, supaya menu dan tempat bekerja langsung terbedakan. */
-    --bilah: oklch(0.925 0.016 253);
-    --display: oklch(0.23 0 0);
-    --display-foreground: oklch(0.98 0 0);
-    --border: oklch(0.88 0 0);
-    --input: oklch(0.86 0 0);
+    /* Kuning label harga di rak toko: alas untuk hal yang perlu diurus, dengan tulisan gelap di atasnya. Ikon dan garisnya di latar terang memakai --warning-ikon. */
+    --warning: oklch(0.86 0.172 91);
+    --warning-foreground: oklch(0.215 0.03 262);
+    --warning-ikon: oklch(0.56 0.12 70);
+    /* Bilah tombol bawah, toolbar, dan status bar: bagian dari tempat bekerja, dipisah garis tipis saja. */
+    --bilah: oklch(1 0 0);
+    /* Bingkai aplikasi: bar judul, menu, dan Home. Biru ikon KasirJet, sedikit lebih tua supaya tulisan putihnya 6,9:1. */
+    --bingkai: oklch(0.47 0.166 257);
+    --bingkai-foreground: oklch(1 0 0);
+    /* Menu yang sedang dibuka: kotak putih di atas bingkai. */
+    --bingkai-aktif: oklch(1 0 0);
+    --bingkai-aktif-foreground: oklch(0.262 0.085 262);
+    --bingkai-ikon: oklch(0.54 0.196 253);
+    /* Ikon pintasan di papan putih Home: biru yang sama dengan ikon menu aktif di header. */
+    --ikon-menu: oklch(0.54 0.196 253);
+    /* Batang grafik hari-hari yang sudah lewat di panel angka Home: minimal 4,5:1 terhadap --display. Hari ini putih. Juga batang logo di layar sebelum masuk. */
+    --batang: oklch(0.67 0.145 252);
+    --batang-foreground: oklch(0.262 0.085 262);
+    /* Panel uang di layar kerja (total belanja, saldo): hal paling gelap di layar, jadi angkanya paling menonjol. Juga biru tua di mode gelap. */
+    --display: oklch(0.262 0.085 262);
+    --display-foreground: oklch(1 0 0);
+    --border: oklch(0.905 0.014 256);
+    --input: oklch(0.89 0.018 256);
     /* Garis kotak isian, pilihan, dan centang: minimal 3:1 terhadap sekitarnya, supaya jelas bagian mana yang bisa diisi (WCAG 1.4.11). */
-    --isian: oklch(0.635 0 0);
+    --isian: oklch(0.605 0.04 257);
+    /* Garis sel tabel 2:1 terhadap putih, supaya tetap terlihat di layar HD. Garis bawah kepala tabel lebih tegas. */
+    --garis: oklch(0.782 0.03 257);
+    --garis-kepala: oklch(0.665 0.045 257);
+    /*
+     * Tombol biasa bertepi biru dan sisi bawahnya lebih gelap, seperti tuts, supaya langsung dikenali bisa ditekan
+     * (sebagian pengguna lanjut usia, dan layar kasir sering pudar). Kotak isian kebalikannya: putih bergaris --isian.
+     */
+    --tombol-tepi: oklch(0.79 0.06 256);
+    --tombol-bawah: oklch(0.87 0.045 256);
+    --tombol-utama-tepi: oklch(0.44 0.165 256);
     /* Cincin fokus biru (sama dengan primer), supaya posisi kursor keyboard selalu jelas. */
     --ring: oklch(0.54 0.196 253);
     --chart-1: oklch(0.809 0.105 251.813);
@@ -117,65 +183,82 @@
     --chart-3: oklch(0.546 0.245 262.881);
     --chart-4: oklch(0.488 0.243 264.376);
     --chart-5: oklch(0.424 0.199 265.638);
-    --radius: 0.375rem;
-    --sidebar: oklch(0.97 0 0);
-    --sidebar-foreground: oklch(0.2 0 0);
+    --radius: 0.25rem;
+    --sidebar: oklch(0.95 0.022 254);
+    --sidebar-foreground: oklch(0.215 0.03 262);
     --sidebar-primary: oklch(0.54 0.196 253);
     --sidebar-primary-foreground: oklch(1 0 0);
-    --sidebar-accent: oklch(0.945 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.88 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar-accent: oklch(0.915 0.04 254);
+    --sidebar-accent-foreground: oklch(0.215 0.03 262);
+    --sidebar-border: oklch(0.876 0.028 255);
+    --sidebar-ring: oklch(0.54 0.196 253);
 }
 
 .dark {
     /*
-     * Mode gelap ramah mata kasir (abu-abu netral, chroma 0):
-     * - Latar tidak hitam pekat (0.21-0.25) dan teks tidak putih menyilaukan (0.92),
+     * Mode gelap ramah mata kasir, dengan keluarga biru yang sama:
+     * - Latar tidak hitam pekat (0.19-0.25) dan teks tidak putih menyilaukan (0.93),
      *   supaya tidak terjadi efek halation / silau saat menatap tabel berjam-jam.
      * - Biru primer dipakai sebagai latar tombol (tulisan putih 4,5:1). Teks dan ikon biru memakai --ring yang lebih terang.
      */
-    --background: oklch(0.2 0 0);
-    --foreground: oklch(0.93 0 0);
-    --card: oklch(0.235 0 0);
-    --card-foreground: oklch(0.93 0 0);
-    --popover: oklch(0.25 0 0);
-    --popover-foreground: oklch(0.93 0 0);
+    --background: oklch(0.19 0.016 262);
+    --foreground: oklch(0.935 0.006 256);
+    --card: oklch(0.228 0.02 262);
+    --card-foreground: oklch(0.935 0.006 256);
+    --popover: oklch(0.25 0.023 262);
+    --popover-foreground: oklch(0.935 0.006 256);
     --primary: oklch(0.56 0.19 253);
     --primary-foreground: oklch(1 0 0);
-    --secondary: oklch(0.28 0 0);
-    --secondary-foreground: oklch(0.93 0 0);
-    --muted: oklch(0.265 0 0);
-    --muted-foreground: oklch(0.72 0 0);
-    --accent: oklch(0.31 0 0);
-    --accent-foreground: oklch(0.95 0 0);
-    --destructive: oklch(0.72 0.155 24);
+    --secondary: oklch(0.285 0.028 261);
+    --secondary-foreground: oklch(0.935 0.006 256);
+    --muted: oklch(0.265 0.026 261);
+    --muted-foreground: oklch(0.735 0.022 257);
+    --accent: oklch(0.315 0.032 261);
+    --accent-foreground: oklch(0.95 0.006 256);
+    --destructive: oklch(0.735 0.15 24);
     --success: oklch(0.68 0.15 158);
     --success-foreground: oklch(0.18 0.03 160);
-    --warning: oklch(0.80 0.15 80);
-    --warning-foreground: oklch(0.24 0.05 50);
-    /* Panel angka besar (total belanja): gelap netral yang tegas namun tidak hitam pekat. */
-    --bilah: oklch(0.295 0.016 253);
-    --display: oklch(0.13 0 0);
-    --display-foreground: oklch(0.95 0 0);
-    --border: oklch(0.34 0 0);
-    --input: oklch(0.36 0 0);
-    --isian: oklch(0.565 0 0);
+    --warning: oklch(0.84 0.155 90);
+    --warning-foreground: oklch(0.215 0.03 262);
+    --warning-ikon: oklch(0.84 0.155 90);
+    --bilah: oklch(0.228 0.02 262);
+    --bingkai: oklch(0.285 0.08 260);
+    --bingkai-foreground: oklch(0.985 0.004 255);
+    --bingkai-aktif: oklch(0.56 0.19 253);
+    --bingkai-aktif-foreground: oklch(1 0 0);
+    --bingkai-ikon: oklch(1 0 0);
+    --ikon-menu: oklch(0.72 0.14 252);
+    --batang: oklch(0.7 0.12 250);
+    --batang-foreground: oklch(0.262 0.085 262);
+    --display: oklch(0.335 0.105 260);
+    --display-foreground: oklch(0.985 0.004 255);
+    --border: oklch(0.345 0.03 261);
+    --input: oklch(0.365 0.032 261);
+    --isian: oklch(0.57 0.035 259);
+    --garis: oklch(0.418 0.032 261);
+    --garis-kepala: oklch(0.505 0.038 260);
+    --tombol-tepi: oklch(0.46 0.045 260);
+    --tombol-bawah: oklch(0.225 0.026 261);
+    --tombol-utama-tepi: oklch(0.44 0.155 256);
     --ring: oklch(0.66 0.17 253);
     --chart-1: oklch(0.78 0.11 252);
     --chart-2: oklch(0.66 0.16 258);
     --chart-3: oklch(0.58 0.16 262);
     --chart-4: oklch(0.52 0.16 264);
     --chart-5: oklch(0.46 0.14 265);
-    --sidebar: oklch(0.225 0 0);
-    --sidebar-foreground: oklch(0.93 0 0);
+    --sidebar: oklch(0.265 0.026 261);
+    --sidebar-foreground: oklch(0.935 0.006 256);
     --sidebar-primary: oklch(0.56 0.19 253);
     --sidebar-primary-foreground: oklch(1 0 0);
-    --sidebar-accent: oklch(0.28 0 0);
-    --sidebar-accent-foreground: oklch(0.93 0 0);
-    --sidebar-border: oklch(0.34 0 0);
+    --sidebar-accent: oklch(0.315 0.032 261);
+    --sidebar-accent-foreground: oklch(0.95 0.006 256);
+    --sidebar-border: oklch(0.345 0.03 261);
     --sidebar-ring: oklch(0.62 0.15 253);
 }
+
+.font-heading { word-spacing: 0.06em; }
+/* Ikon garis (Lucide) berujung dan bersudut tegas, supaya sejalan dengan tombol dan kotak isian yang sudutnya kecil. */
+.lucide { stroke-linecap: square; stroke-linejoin: miter; }
 
 @layer base {
   * {
@@ -212,8 +295,4 @@
 /* Mode gelap: tautan dan ikon biru memakai biru yang lebih terang dari latar tombol supaya tetap terbaca. */
 .dark .text-primary {
     color: var(--ring);
-}
-/* Mode gelap: panel angka besar lebih gelap dari latar dan diberi garis atas-bawah supaya tetap terbaca sebagai panel tersendiri. */
-.dark .bg-display {
-    box-shadow: inset 0 1px 0 var(--border), inset 0 -1px 0 var(--border);
 }

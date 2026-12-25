@@ -303,6 +303,27 @@ fn bangun_sqlite_dari_sumber_palsu() {
 }
 
 #[test]
+fn harga_warung_ikut_pindah() {
+    let d = tmp("warung");
+    let mut p = palsu_dasar();
+    p.isi("MDSATUAN", &["KODESATUAN", "NAMASATUAN"], &[&[s("HRW"), s("HARGA WARUNG")], &[s("BANDIT"), s("BANDIT")]]);
+    p.isi(
+        "MDBARANG",
+        &["KODEBARANG", "NAMABARANG", "HRGJUAL", "SATUAN1", "KONVERSI1", "HRGSATUAN1", "HRGMULTISATUAN1", "SATUAN5", "KONVERSI5", "HRGSATUAN5", "HRGMULTISATUAN5"],
+        &[&[s("R1"), s("Rokok"), s("30000.00"), s("HRW"), s("1.00"), s("28500.00"), s("28500.00"), s("BANDIT"), s("0.00"), None, s("28000.00")]],
+    );
+    let file = d.join("baru.db");
+    bangun_sqlite(&p, &file, &mut |_| {}).unwrap();
+    let c = Connection::open(&file).unwrap();
+    let b: (String, f64, f64, String, f64, f64) = c
+        .query_row("SELECT satuan1, konversi1, hrgmultisatuan1, satuan5, konversi5, hrgmultisatuan5 FROM mdbarang", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))
+        .unwrap();
+    assert_eq!(b, ("HRW".into(), 1.0, 28500.0, "BANDIT".into(), 0.0, 28000.0));
+    assert_eq!(c.query_row("SELECT COUNT(*) FROM mdsatuan", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn bangun_sqlite_lapor_foreign_key() {
     let d = tmp("fk");
     let mut p = palsu_dasar();
@@ -436,5 +457,121 @@ fn pindahkan_dari_backup_fdk_docker() {
     let h = pindahkan(&db, &fdk, Some(&d.join("backup").display().to_string()), &Firebird::docker(&container), &mut |_| {}).unwrap();
     assert_eq!(h.hasil.iter().find(|x| x.tabel == "MDBARANG").unwrap().jumlah, 2535);
     assert_eq!(db.lock().unwrap().query_row("SELECT COUNT(*) FROM transaksi", [], |r| r.get::<_, i64>(0)).unwrap(), 762);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// Harga warung (BANDIT, HRW) dari Firebird sungguhan: ikut pindah apa adanya, lalu dijual oleh Kasir tanpa izin harga.
+/// `TOKOPRO_UJI_HASIL` (opsional) menyimpan database hasilnya di alamat itu untuk diperiksa.
+#[test]
+fn harga_warung_dari_firebird_docker() {
+    let Ok(container) = std::env::var("TOKOPRO_FB_DOCKER") else { return };
+    let d = tmp("warung-fb");
+    let sh = |args: &[&str]| {
+        let o = std::process::Command::new("docker").args(args).output().unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    };
+    // Hanya salinannya yang diisi harga warung.
+    let dir = format!("/tmp/uji-warung-{}", std::process::id());
+    let sql = "insert into mdsatuan (kodesatuan, namasatuan) values ('HRW', 'HARGA WARUNG');
+        update mdbarang set hrgjual=30000, satuan1='HRW', konversi1=1, hrgsatuan1=28500, hrgmultisatuan1=28500,
+          satuan2='BANDIT', konversi2=0, hrgsatuan2=0, hrgmultisatuan2=28000 where kodebarang='0401100896';
+        update mdbarang set satuan5='BANDIT', konversi5=null, hrgsatuan5=null, hrgmultisatuan5=9000 where kodebarang='0401100877';
+        commit;";
+    sh(&["exec", "-u", "root", &container, "sh", "-c", &format!("mkdir -p {dir} && cp /data/DATAPOS.FDB {dir}/warung.fdb && chmod -R 777 {dir}")]);
+    sh(&["exec", &container, "sh", "-c", &format!("echo \"{sql}\" | /usr/local/firebird/bin/isql -b -user SYSDBA -password masterkey {dir}/warung.fdb")]);
+    let lama = d.join("warung.fdb");
+    sh(&["cp", &format!("{container}:{dir}/warung.fdb"), &lama.display().to_string()]);
+    sh(&["exec", "-u", "root", &container, "rm", "-rf", &dir]);
+
+    let db = Db(Mutex::new(db::open(&d.join("tokopro.db")).unwrap()));
+    pindahkan(&db, &lama, Some(&d.join("backup").display().to_string()), &Firebird::docker(&container), &mut |_| {}).unwrap();
+    let mut c = db.lock().unwrap();
+    if let Ok(hasil) = std::env::var("TOKOPRO_UJI_HASIL") {
+        c.execute("VACUUM INTO ?1", [&hasil]).unwrap();
+    }
+    let mild = c
+        .query_row(
+            "SELECT satuan1, konversi1, hrgmultisatuan1, satuan2, konversi2, hrgmultisatuan2 FROM mdbarang WHERE kodebarang='0401100896'",
+            [],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, String>(3)?, r.get::<_, f64>(4)?, r.get::<_, f64>(5)?)),
+        )
+        .unwrap();
+    assert_eq!(mild, ("HRW".into(), 1.0, 28500.0, "BANDIT".into(), 0.0, 28000.0));
+    let kretek: (String, Option<f64>, f64) =
+        c.query_row("SELECT satuan5, konversi5, hrgmultisatuan5 FROM mdbarang WHERE kodebarang='0401100877'", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+    assert_eq!(kretek, ("BANDIT".into(), None, 9000.0));
+
+    // Jual seperti layar kasir: konversi 0 sudah dihitung 1.
+    c.execute("UPDATE tseting SET izinharga=0, izindiskon=0, izinstokmin=1, aktifpromo=0", []).unwrap();
+    let stok = |c: &Connection| c.query_row("SELECT stokakhir FROM mdbarang WHERE kodebarang='0401100896'", [], |r| r.get::<_, f64>(0)).unwrap();
+    let awal = stok(&c);
+    let baris = |sat: &str, jml: f64, harga: f64| {
+        serde_json::json!({ "kodebarang": "0401100896", "namabarang": "SAMPOERNA MILD 12", "kodesatuan": "PCS", "satuanjual": sat, "konversi": 1.0, "jmljual": jml, "harga": harga })
+    };
+    let nota = |items: Vec<serde_json::Value>, bayar: f64| -> crate::trans::TransInput {
+        serde_json::from_value(serde_json::json!({ "tgl": "2026-12-25", "items": items, "carabayar": "Tunai", "jmlbayar": bayar })).unwrap()
+    };
+    let kasir = crate::auth::User { iduser: "kasir".into(), kodekaryawan: "".into(), namakaryawan: "Kasir".into(), level: "Kasir".into(), must_change: false };
+    let r = crate::trans::penjualan(&mut c, &kasir, &nota(vec![baris("HRW", 2.0, 28500.0), baris("BANDIT", 1.0, 28000.0)], 85000.0)).unwrap();
+    assert_eq!(r["total"], 85000.0);
+    assert_eq!(stok(&c), awal - 3.0);
+    // Harga karangan tetap ditolak.
+    assert!(crate::trans::penjualan(&mut c, &kasir, &nota(vec![baris("HRW", 1.0, 20000.0)], 20000.0)).is_err());
+    drop(c);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// Pindahkan database Toko Pro lama milik sebuah toko, lalu cocokkan jumlah baris semua tabel dan semua kolom harga barangnya.
+/// `TOKOPRO_FB_TOKO` = alamat file itu di dalam container, mis. `/data/TOKO.FDB`. Filenya hanya disalin, tidak diubah.
+#[test]
+fn harga_satuan_dari_database_toko() {
+    let (Ok(container), Ok(asal)) = (std::env::var("TOKOPRO_FB_DOCKER"), std::env::var("TOKOPRO_FB_TOKO")) else { return };
+    let d = tmp("toko");
+    let lama = d.join("toko.fdb");
+    let cp = std::process::Command::new("docker").args(["cp", &format!("{container}:{asal}"), &lama.display().to_string()]).output().unwrap();
+    assert!(cp.status.success(), "{}", String::from_utf8_lossy(&cp.stderr));
+
+    let db = Db(Mutex::new(db::open(&d.join("tokopro.db")).unwrap()));
+    let fb = Firebird::docker(&container);
+    let h = pindahkan(&db, &lama, Some(&d.join("backup").display().to_string()), &fb, &mut |_| {}).unwrap();
+    let c = db.lock().unwrap();
+    for t in &h.hasil {
+        let n: i64 = c.query_row(&format!("SELECT COUNT(*) FROM {}", t.tabel.to_lowercase()), [], |r| r.get(0)).unwrap();
+        println!("{:24} {:>7}", t.tabel, t.jumlah);
+        assert_eq!(n as usize, t.jumlah, "{}", t.tabel);
+    }
+    for p in &h.peringatan {
+        println!("peringatan: {p}");
+    }
+    if let Ok(hasil) = std::env::var("TOKOPRO_UJI_HASIL") {
+        c.execute("VACUUM INTO ?1", [&hasil]).unwrap();
+    }
+
+    let mut kolom: Vec<String> = vec!["KODEBARANG".into(), "KODESATUAN".into(), "HRGBELI".into(), "HRGJUAL".into()];
+    for i in 1..=5 {
+        for k in ["SATUAN", "KONVERSI", "HRGSATUAN", "HRGMULTISATUAN", "HRGLEVEL", "HRGTINGKAT", "MINHRG"] {
+            kolom.push(format!("{k}{i}"));
+        }
+    }
+    let baris = SumberFirebird { fb: &fb, db_path: asal }.baris("MDBARANG", &kolom).unwrap();
+    let mut st = c.prepare(&format!("SELECT {} FROM mdbarang WHERE kodebarang = ?1", kolom.join(","))).unwrap();
+    for r in &baris {
+        let kode = r[0].clone().unwrap();
+        let baru: Vec<Option<String>> = st
+            .query_row([&kode], |x| (0..kolom.len()).map(|i| x.get_ref(i).map(|v| match v {
+                rusqlite::types::ValueRef::Null => None,
+                rusqlite::types::ValueRef::Integer(n) => Some(n.to_string()),
+                rusqlite::types::ValueRef::Real(n) => Some(n.to_string()),
+                rusqlite::types::ValueRef::Text(t) | rusqlite::types::ValueRef::Blob(t) => Some(String::from_utf8_lossy(t).into_owned()),
+            })).collect())
+            .unwrap();
+        for (i, k) in kolom.iter().enumerate() {
+            let sama = if k.starts_with("KODE") || k.starts_with("SATUAN") { r[i] == baru[i] } else { (angka(&r[i]) - angka(&baru[i])).abs() < 0.001 };
+            assert!(sama, "{kode} {k}: lama {:?}, baru {:?}", r[i], baru[i]);
+        }
+    }
+    println!("harga dicocokkan: {} barang x {} kolom", baris.len(), kolom.len());
+    drop(st);
+    drop(c);
     let _ = std::fs::remove_dir_all(d);
 }

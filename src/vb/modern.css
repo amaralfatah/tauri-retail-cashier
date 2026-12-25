@@ -22,38 +22,44 @@
 @keyframes tp-flash-1 { from { background-color: color-mix(in oklab, var(--success) 30%, var(--card)); } }
 .tp-flash-0 > td { animation: tp-flash-0 0.9s ease-out; }
 .tp-flash-1 > td { animation: tp-flash-1 0.9s ease-out; }
+/* Cahaya scanner yang lewat satu kali di batang barcode Splash. Tepinya miring 12 derajat (tan = 0,2126), sama dengan batangnya.
+   Tanpa animasi, lapisan terangnya tidak terlihat sama sekali. */
+@keyframes tp-pindai {
+  from { clip-path: polygon(-30% 0, 0 0, -21.26vh 100%, calc(-30% - 21.26vh) 100%); }
+  to { clip-path: polygon(calc(100% + 21.26vh) 0, calc(130% + 21.26vh) 0, 130% 100%, 100% 100%); }
+}
+.tp-pindai { clip-path: inset(0 100% 0 0); animation: tp-pindai 1.9s ease-in-out 0.25s backwards; }
 @media (prefers-reduced-motion: reduce) {
-  .tp-flash-0 > td, .tp-flash-1 > td { animation: none; }
+  .tp-flash-0 > td, .tp-flash-1 > td, .tp-pindai { animation: none; }
 }
 
-/* Bilah gulir (scrollbar) tabel selalu tampil di macOS/WebKit supaya kasir bisa menyeret atau melihat posisi baris. */
-.tp-scroll-always {
-  overflow-y: scroll !important;
-  overflow-x: auto;
-}
-.tp-scroll-always::-webkit-scrollbar {
-  width: 12px;
-  height: 12px;
-}
-.tp-scroll-always::-webkit-scrollbar-track {
-  background: color-mix(in oklab, var(--muted) 75%, var(--card));
-  border-left: 1px solid var(--border);
-}
-.tp-scroll-always::-webkit-scrollbar-thumb {
-  background: color-mix(in oklab, var(--foreground) 28%, var(--muted));
+/*
+ * Bilah gulir 12px yang tetap terlihat selama isinya tidak muat (macOS biasanya menyembunyikannya), supaya posisi baris jelas dan bisa diseret.
+ * Kalau isinya muat, bilahnya tidak ada, jadi sisi kiri dan kanan tabel sama.
+ */
+.tp-scroll { overflow-y: auto; }
+.tp-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
+.tp-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, currentColor 45%, transparent) padding-box;
+  border: 2px solid transparent;
   border-radius: 9999px;
-  border: 2px solid color-mix(in oklab, var(--muted) 75%, var(--card));
   min-height: 28px;
 }
-.tp-scroll-always::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in oklab, var(--foreground) 45%, var(--muted));
+.tp-scroll::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklab, currentColor 65%, transparent); }
+/* Tabel dengan kepala 32px: kepalanya diteruskan sampai tepi kanan, dan pegangannya mulai di bawah kepala. */
+.tp-tabel::-webkit-scrollbar:vertical {
+  border-left: 1px solid var(--garis);
+  background: linear-gradient(var(--muted) 31px, var(--garis-kepala) 31px 32px, transparent 32px);
 }
-.tp-scroll-always::-webkit-scrollbar-thumb:active {
-  background: var(--primary);
-}
-.tp-scroll-always::-webkit-scrollbar-corner {
-  background: color-mix(in oklab, var(--muted) 75%, var(--card));
-}
+.tp-tabel::-webkit-scrollbar-track:vertical { margin-top: 32px; }
+
+/*
+ * Tabel isian: baris kosongnya mengisi sampai bingkai bawah, jadi garis baris terakhir tidak digambar lagi di sebelah bingkai,
+ * dan pegangan sel aktifnya tetap di dalam (kalau keluar, bilah gulir ikut muncul).
+ */
+.tp-isian tbody tr { height: var(--tinggi-baris, auto); }
+.tp-isian tbody tr:last-child > td { border-bottom-color: transparent; }
+.tp-isian tbody tr:last-child > td::after { bottom: 0 !important; }
 
 /* Tabel detail (.tj-grid) dan tabel bonus (.tj-bonus) pada layar gaya VB maupun layar modern */
 .tj-grid,
@@ -63,7 +69,7 @@
   font-family: var(--font-app);
   color: var(--foreground);
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--garis-kepala);
   border-radius: var(--radius-md);
 }
 .tj-grid:focus-visible,
@@ -87,8 +93,8 @@
   color: var(--foreground);
   background: var(--muted);
   border: 0;
-  border-right: 1px solid color-mix(in oklab, var(--foreground) 20%, transparent);
-  border-bottom: 1px solid color-mix(in oklab, var(--foreground) 25%, transparent);
+  border-right: 1px solid var(--garis);
+  border-bottom: 1px solid var(--garis-kepala);
 }
 .tj-grid th:last-child,
 .vb-modern .tj-grid th:last-child,
@@ -105,8 +111,8 @@
   font-variant-numeric: tabular-nums;
   color: var(--foreground);
   border: 0;
-  border-right: 1px solid color-mix(in oklab, var(--foreground) 15%, transparent);
-  border-bottom: 1px solid color-mix(in oklab, var(--foreground) 15%, transparent);
+  border-right: 1px solid var(--garis);
+  border-bottom: 1px solid var(--garis);
 }
 .tj-grid td:last-child,
 .vb-modern .tj-grid td:last-child,
@@ -122,22 +128,21 @@
   font-weight: 600;
   text-align: right;
 }
+/* Baris yang sedang diisi: hanya nomornya yang satu tingkat lebih gelap, sama dengan layar Penjualan (KEPALA_AKTIF_BARIS). Barisnya tidak diwarnai, seperti Excel. */
 .tj-grid tr.cur > td.no,
 .vb-modern .tj-grid tr.cur > td.no,
 .tj-grid tr:has(input:focus) > td.no,
 .tj-grid tr:has(td[data-active-cell="1"]) > td.no,
 .vb-modern .tj-grid tr:has(input:focus) > td.no,
 .vb-modern .tj-grid tr:has(td[data-active-cell="1"]) > td.no {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: color-mix(in oklab, var(--primary) 15%, var(--muted));
+  border-right-color: var(--ring);
 }
-.tj-grid tr.cur > td:not(.no),
-.vb-modern .tj-grid tr.cur > td:not(.no),
-.tj-grid tr:has(input:focus) > td:not(.no),
-.tj-grid tr:has(td[data-active-cell="1"]) > td:not(.no),
-.vb-modern .tj-grid tr:has(input:focus) > td:not(.no),
-.vb-modern .tj-grid tr:has(td[data-active-cell="1"]) > td:not(.no) {
-  background: color-mix(in oklab, var(--primary) 20%, var(--card));
+/* Yang ditandai satu baris saja: selama kursor ada di baris lain, baris yang terakhir dipilih kembali biasa. */
+.tj-grid tbody:has(tr:not(.cur) input:focus) tr.cur > td.no,
+.vb-modern .tj-grid tbody:has(tr:not(.cur) input:focus) tr.cur > td.no {
+  background: var(--muted);
+  border-right-color: var(--garis);
 }
 .tj-grid tr.warn > td:not(.no),
 .vb-modern .tj-grid tr.warn > td:not(.no) {
@@ -205,7 +210,7 @@
 .vb-modern .tj-grid input,
 .vb-modern .tj-grid select {
   height: 100%;
-  padding: 0 4px;
+  padding: 0 8px;
   font-family: var(--font-app);
   font-size: var(--text-sm);
   color: var(--foreground);
@@ -278,7 +283,7 @@
   height: 100%;
   overflow: auto;
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--garis-kepala);
   border-radius: var(--radius-md);
   outline: none;
   font: var(--text-xs) var(--font-app);
@@ -299,7 +304,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Sel yang berisi kotak isian tidak diberi jarak sendiri: jaraknya ada di kotaknya dan sama dengan sel biasa, jadi angkanya tidak bergeser saat selnya aktif. */
 .tj-grid td.kd,
+.tj-grid td:has(> input),
+.vb-modern .tj-grid td:has(> input),
 .tj-grid td:has(.kd-edit) {
   padding: 0;
 }
@@ -321,18 +329,19 @@
   .tj-grid td, .vb-modern .tj-grid td, .vb-modern .tj-bonus td { padding: 0 4px; }
   .tj-grid td, .vb-modern .tj-grid td, .vb-modern .tj-bonus td,
   .tj-grid input, .tj-grid select, .vb-modern .tj-grid input, .vb-modern .tj-grid select { font-size: var(--text-tabel); }
+  .tj-grid input, .tj-grid select, .vb-modern .tj-grid input, .vb-modern .tj-grid select { padding: 0 4px; }
   .tj-grid th, .vb-modern .tj-grid th, .vb-modern .tj-bonus th { font-size: 0.8125rem; }
-  .tj-grid th:first-child, .vb-modern .tj-grid th:first-child, .tj-grid td.no, .vb-modern .tj-grid td.no { padding: 0 3px; }
-  .tj-grid td.kd, .tj-grid td:has(.kd-edit), .vb-modern .tj-grid td.kd, .vb-modern .tj-grid td:has(.kd-edit) { padding: 0; }
+  .tj-grid th:first-child, .vb-modern .tj-grid th:first-child, .tj-grid td.no, .vb-modern .tj-grid td.no { padding: 0 4px; }
+  .tj-grid td.kd, .tj-grid td:has(> input), .tj-grid td:has(.kd-edit), .vb-modern .tj-grid td.kd, .vb-modern .tj-grid td:has(> input), .vb-modern .tj-grid td:has(.kd-edit) { padding: 0; }
 }
 
 /* ---- Laporan di layar (TabelLayar): baris sama dengan kertas cetak, gaya sama dengan VbGrid ---- */
-.vb-modern .lap-layar-wrap { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.vb-modern .lap-layar-wrap { border: 1px solid var(--garis-kepala); border-radius: var(--radius); background: var(--card); }
 .vb-modern .lap-layar { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--text-tabel); color: var(--foreground); font-variant-numeric: tabular-nums; }
-.vb-modern .lap-layar td { padding: 4px 8px; border-bottom: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent); vertical-align: top; overflow-wrap: anywhere; }
+.vb-modern .lap-layar td { padding: 4px 8px; border-bottom: 1px solid var(--garis); vertical-align: top; overflow-wrap: anywhere; }
 .vb-modern .lap-layar td.r { text-align: right; }
 .vb-modern .lap-layar td.c { text-align: center; }
-.vb-modern .lap-layar tr.head td { background: var(--muted); font-weight: 600; letter-spacing: -0.01em; border-bottom-color: color-mix(in oklab, var(--foreground) 25%, transparent); }
+.vb-modern .lap-layar tr.head td { background: var(--muted); font-weight: 600; letter-spacing: -0.01em; border-bottom-color: var(--garis-kepala); }
 .vb-modern .lap-layar tr.grp td { font-weight: 700; padding-top: 12px; border-bottom: none; }
 .vb-modern .lap-layar tr.info td { border-bottom: none; padding-top: 1px; padding-bottom: 1px; }
 .vb-modern .lap-layar tr.sub td, .vb-modern .lap-layar tr.sub2 td { font-weight: 600; background: color-mix(in oklab, var(--muted) 45%, var(--card)); }

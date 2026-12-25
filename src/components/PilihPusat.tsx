@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleCheckIcon, Loader2Icon, MonitorIcon, RefreshCwIcon } from "lucide-react";
+import { CircleCheckIcon, Loader2Icon, RefreshCwIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { kasir, type PusatDitemukan } from "@/api/pusat";
 import { tahanPantau } from "@/lib/statusPusat";
+import { IkonMenu } from "./IkonMenu";
 
 /** Pusat yang dituju komputer kasir: dipilih dari daftar, atau diketik sendiri (`manual`). */
 export interface IsianPusat {
@@ -118,7 +119,7 @@ export function PilihPusat(props: {
         </div>
         <div className="flex items-center justify-between gap-3 rounded-md bg-display px-3 py-2 text-display-foreground">
           <span>Angka ini harus sama di kedua komputer</span>
-          <span className="font-mono text-2xl font-bold tracking-[0.2em] tabular-nums" data-slot="angka-izin">{menunggu.angka}</span>
+          <span className="text-2xl font-bold tracking-[0.2em] tabular-nums" data-slot="angka-izin">{menunggu.angka}</span>
         </div>
         <div>
           <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-3 text-xs font-medium" onKeyDown={enterMilikTombol} onClick={props.onBatal}>Berhenti menunggu</Button>
@@ -157,7 +158,7 @@ export function PilihPusat(props: {
                   aktif ? "border-primary ring-1 ring-primary" : "border-isian hover:bg-muted")}
                 onKeyDown={(e) => { if (!aktif) enterMilikTombol(e); }}
                 onClick={() => props.onUbah({ ...nilai, dipilih: p, manual: false })}>
-                <MonitorIcon className="size-5 flex-none" aria-hidden />
+                <IkonMenu nama="pusat" className="size-6 text-ikon-menu" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-semibold">{p.namaToko || p.namaKomputer}</span>
                   <span className="truncate text-muted-foreground">Komputer {p.namaKomputer}</span>

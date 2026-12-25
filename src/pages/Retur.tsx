@@ -343,7 +343,7 @@ export function Retur({ mode }: { mode: ReturMode }) {
 
   return (
     <div className="flex size-full flex-col overflow-hidden bg-background font-sans text-foreground" data-form={FORM[mode]} onKeyDown={enterKepala}>
-      <div className="grid grid-cols-2 items-end gap-3 border-b bg-background px-3 py-1.5 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 items-end gap-3 border-b bg-background px-tepi pt-tepi-atas pb-3 sm:grid-cols-3 lg:grid-cols-6">
         <div className="flex flex-col gap-1" data-vb="tNoTrans">
           <Label className="block truncate text-xs leading-4 font-medium text-foreground">No. Retur</Label>
           <Input aria-label="No. Retur" readOnly tabIndex={-1} value={notrans} className="cursor-default border-transparent read-only:border-transparent bg-muted font-semibold text-foreground tabular-nums shadow-none focus-visible:ring-0" />
@@ -408,20 +408,20 @@ export function Retur({ mode }: { mode: ReturMode }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b bg-display px-4 py-2 text-display-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b bg-display px-tepi py-2 text-display-foreground">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <div className="flex shrink-0 flex-col" data-vb="lblJmlItem">
-            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">Jml. Jenis Retur</span>
-            <span className="text-2xl leading-none font-bold tabular-nums">{jenisItem}</span>
+            <span className="text-xs leading-4 font-medium text-display-foreground/80">Jml. Jenis Retur</span>
+            <span className="angka text-2xl leading-none">{jenisItem}</span>
           </div>
           <div className="h-8 w-px bg-display-foreground/15" />
           <div className="flex min-w-0 flex-col" data-vb="Label2">
-            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">
+            <span className="text-xs leading-4 font-medium text-display-foreground/80">
               {brg ? "Retur Pembelian per Barang" : "Transaksi Asal"}
             </span>
             <span className="text-sm font-semibold text-display-foreground/90">
               {sumber
-                ? `${sumber.header.notrans} (${tglID(sumber.header.tgltrans)}) · Tekan Alt+T ke tabel`
+                ? `${sumber.header.notrans} (${tglID(sumber.header.tgltrans)}). Tekan Alt+T untuk ke tabel.`
                 : brg
                   ? (selected ? `Stok Akhir: ${qty(barisan.find((x) => x.b.kodebarang === selected)?.b.stokakhir)}` : "Scan barcode atau ketik kode di tabel. F10 untuk mencari barang.")
                   : "Klik Cari Transaksi [F3] untuk memilih transaksi yang akan diretur"}
@@ -430,39 +430,39 @@ export function Retur({ mode }: { mode: ReturMode }) {
         </div>
         <div className="flex items-baseline gap-1.5" data-vb="lblTotal">
           <span className="text-sm font-medium text-display-foreground/70 lg:text-base">Rp</span>
-          <span className="text-3xl leading-none font-bold tracking-tight tabular-nums lg:text-[2.5rem]">{rp(total)}</span>
+          <span className="angka -my-1 text-4xl leading-none lg:text-5xl">{rp(total)}</span>
         </div>
       </div>
 
-      <div className="relative min-h-0 flex-1 bg-muted/20 p-2.5" data-vb="dtDetil">
+      <div className="relative min-h-0 flex-1 bg-muted/20 px-tepi py-2.5" data-vb="dtDetil">
         {renderGrid()}
         <KartuDraf kartu={draf.kartu} nama={mode === "jual" ? "retur penjualan" : "retur pembelian"} />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-3 py-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cBatal" className="h-8 border-destructive/40 bg-background px-2.5 text-xs font-medium text-destructive shadow-xs hover:bg-destructive/10 hover:text-destructive" onClick={batal}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-bilah px-tepi py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="destructive" size="default" data-vb="cBatal" className="h-8 px-2.5 text-xs font-semibold" onClick={batal}>
             <span>Batal</span>
-            <Kbd className="border border-destructive/35 bg-destructive/10 text-destructive">F1</Kbd>
+            <Kbd className="border border-destructive/35 bg-background text-destructive">F1</Kbd>
           </Button>
           {!brg ? (
-            <Button type="button" variant={cariUtama ? "default" : "outline"} size="default" data-vb="cAmbilOrder" className={cariUtama ? "h-8 gap-1.5 px-2.5 text-xs font-semibold shadow-xs" : "h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs"} onClick={() => setCariTrans(true)}>
+            <Button type="button" variant={cariUtama ? "default" : "outline"} size="default" data-vb="cAmbilOrder" className={cariUtama ? "h-8 gap-1.5 px-2.5 text-xs font-semibold" : "h-8 px-2.5 text-xs font-medium"} onClick={() => setCariTrans(true)}>
               <span>Cari Transaksi</span>
               <Kbd className={cariUtama ? "border border-primary-foreground/45 bg-transparent text-primary-foreground" : "border border-border bg-muted text-foreground"}>F3</Kbd>
             </Button>
           ) : (
-            <Button type="button" variant={cariUtama ? "default" : "outline"} size="default" className={cariUtama ? "h-8 gap-1.5 px-2.5 text-xs font-semibold shadow-xs" : "h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs"} onClick={() => setCariBarang(true)}>
+            <Button type="button" variant={cariUtama ? "default" : "outline"} size="default" className={cariUtama ? "h-8 gap-1.5 px-2.5 text-xs font-semibold" : "h-8 px-2.5 text-xs font-medium"} onClick={() => setCariBarang(true)}>
               <span>Cari Barang</span>
               <Kbd className={cariUtama ? "border border-primary-foreground/45 bg-transparent text-primary-foreground" : "border border-border bg-muted text-foreground"}>F10</Kbd>
             </Button>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => go("home")}>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 px-2.5 text-xs font-medium" onClick={() => go("home")}>
             <span>Tutup</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
           </Button>
-          <Button type="button" variant={cariUtama ? "outline" : "default"} size="default" data-vb="cSimpan" className={cariUtama ? "h-8 gap-1.5 border-foreground/20 bg-background px-3.5 text-xs font-medium text-foreground shadow-xs" : "h-8 gap-1.5 px-3.5 text-xs font-semibold shadow-xs"} onClick={() => void simpan()}>
+          <Button type="button" variant={cariUtama ? "outline" : "default"} size="default" data-vb="cSimpan" className={cariUtama ? "h-8 gap-1.5 px-3.5 text-xs font-medium" : "h-8 gap-1.5 px-3.5 text-xs font-semibold"} onClick={() => void simpan()}>
             <span>Simpan</span>
             <Kbd className={cariUtama ? "border border-border bg-muted text-foreground" : "border border-primary-foreground/45 bg-transparent text-primary-foreground"}>F4</Kbd>
           </Button>
@@ -511,7 +511,7 @@ function PilihPemasok(props: { onPick: (p: Row) => void; onClose: () => void }) 
 
   const cols: GridCol<Row>[] = [
     { title: "No", width: 42, align: "right", render: (_r, i) => i + 1 },
-    { title: "Kode", width: 120, render: (r) => <span className="font-mono">{r.kodepemasok}</span>, sortValue: (r) => String(r.kodepemasok ?? "") },
+    { title: "Kode", width: 120, render: (r) => <span className="tabular-nums">{r.kodepemasok}</span>, sortValue: (r) => String(r.kodepemasok ?? "") },
     { title: "Nama Supplier", width: 280, render: (r) => r.namapemasok },
   ];
 

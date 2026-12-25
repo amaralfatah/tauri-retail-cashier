@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
@@ -8,11 +9,11 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { errText, Row } from "../api";
 import { ntApi } from "../api/keuangan";
 import { useApp } from "../appContext";
-import { rp } from "../format";
 import { GridCol, ModalFrame, ToolItem, useMsgBox, useTopEscape, VbGrid, VbToolbar } from "../vb/VbGrid";
 import { useDaftarFile } from "./daftarFile";
-import { GridKosong, HAPUS_MERAH, kodeUrut } from "./masterLib";
+import { GridKosong, kodeUrut } from "./masterLib";
 import { s } from "./keuanganLib";
+import { DIALOG_ISI, DIALOG_KAKI } from "../components/KerangkaDialog";
 
 const kunci = (r: Row) => `${r.kode}|${r.namaitem}`;
 
@@ -126,7 +127,7 @@ export function JenisNonTunai() {
         <VbToolbar items={toolItems} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-muted/40 px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-muted/40 px-tepi py-2.5 text-xs">
         <div className="flex items-center gap-2" data-vb="cJenisNama">
           <Label className="text-xs font-semibold text-foreground">Jenis Pembayaran</Label>
           <NativeSelect aria-label="Jenis Pembayaran" value={filterJenis} onChange={(e) => setFilterJenis(e.target.value)} className="w-56">
@@ -153,7 +154,7 @@ export function JenisNonTunai() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 p-2.5" data-vb="lsData">
+      <div className="min-h-0 flex-1 px-tepi py-3" data-vb="lsData">
         <GridKosong kosong={rows.length === 0} teks={kosongTeks}>
           <VbGrid
             cols={cols}
@@ -163,26 +164,10 @@ export function JenisNonTunai() {
             onSelect={setSel}
             onOpen={openEdit}
             onDelete={hapusRow}
+            dari={item.length}
+            ket="Enter mengubah, Del menghapus, Ctrl+C menyalin"
           />
         </GridKosong>
-      </div>
-
-      <div className="flex items-center justify-between gap-4 border-t border-border bg-muted/40 px-3 py-1.5 text-xs font-semibold text-foreground" data-vb="lblTotal">
-        <span className="tabular-nums">
-          Jumlah Data : {rp(rows.length)}
-          {isFiltered && rows.length !== item.length && (
-            <span className="ml-1 font-normal text-muted-foreground">dari {rp(item.length)}</span>
-          )}
-        </span>
-        {current ? (
-          <span className="truncate text-muted-foreground">
-            Terpilih: <strong className="text-foreground">{current.namajenis} — {current.namaitem}</strong>
-          </span>
-        ) : (
-          <span className="truncate font-normal text-muted-foreground">
-            ↑↓←→ Navigasi · Enter/F2 Ubah · Del Hapus · Ctrl+C Salin
-          </span>
-        )}
       </div>
 
       {msg.node}
@@ -254,13 +239,13 @@ function ItemNonTunaiEdit(props: {
 
   return (
     <ModalFrame
-      title={asli ? `Edit Item Pembayaran — ${asli}` : "Tambah Item Pembayaran Non Tunai"}
+      title={asli ? `Edit Item Pembayaran ${asli}` : "Tambah Item Pembayaran Non Tunai"}
       width={480}
       onClose={props.onClose}
       footer={
         <>
-          <div className="mr-auto flex items-center gap-1.5">
-            <Button type="button" variant="outline" className={`h-8 text-xs ${HAPUS_MERAH}`} data-vb="cHapus" disabled={!asli} onClick={hapus}>
+          <div className="mr-auto flex items-center gap-2 [&>button]:min-w-24">
+            <Button type="button" variant="destructive" className="h-8 text-xs" data-vb="cHapus" disabled={!asli} onClick={hapus}>
               Hapus
             </Button>
             <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cBaru" onClick={() => { setAsli(null); setNama(""); }}>
@@ -278,7 +263,7 @@ function ItemNonTunaiEdit(props: {
     >
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1" data-vb="cJenisNama">
-          <Label htmlFor="nt-jenis" className="text-xs text-muted-foreground">
+          <Label htmlFor="nt-jenis" className="text-xs">
             Jenis Pembayaran <span className="text-destructive">*</span>
           </Label>
           <div className="flex gap-1.5">
@@ -289,7 +274,7 @@ function ItemNonTunaiEdit(props: {
               value={kode}
               onChange={(e) => setKode(e.target.value)}
             >
-              <NativeSelectOption value="">— Pilih Jenis —</NativeSelectOption>
+              <NativeSelectOption value="">Pilih jenis</NativeSelectOption>
               {props.jenis.map((j) => (
                 <NativeSelectOption key={j.kode} value={j.kode}>
                   {j.namajenis} ({j.kode})
@@ -303,7 +288,7 @@ function ItemNonTunaiEdit(props: {
         </div>
 
         <div className="flex flex-col gap-1" data-vb="tItemPembayaran">
-          <Label htmlFor="nt-nama" className="text-xs text-muted-foreground">
+          <Label htmlFor="nt-nama" className="text-xs">
             Nama Item Pembayaran (Bank / Kartu / QRIS) <span className="text-destructive">*</span>
           </Label>
           <Input
@@ -357,13 +342,14 @@ function JenisForm(props: { onClose: () => void }) {
   ];
 
   return (
-    <ModalFrame title="Kelola Jenis Pembayaran Non Tunai" width={540} height={420} onClose={props.onClose}>
-      <div className="vb-modern flex size-full min-h-0 flex-col justify-between gap-3 bg-background p-3 font-sans text-xs text-foreground" data-form="FrmDataJenisNonTunai">
+    <ModalFrame title="Kelola Jenis Pembayaran Non Tunai" width={580} height={470} onClose={props.onClose}>
+      <div className="vb-modern flex size-full min-h-0 flex-col bg-background font-sans text-xs text-foreground" data-form="FrmDataJenisNonTunai">
+        <div className={cn("flex min-h-0 flex-1 flex-col gap-3", DIALOG_ISI)}>
         <div className="grid grid-cols-1 items-end gap-2 rounded-md border border-border bg-card p-3 sm:grid-cols-[150px_1fr]">
           <div className="flex flex-col gap-1" data-vb="tKodeJenis">
-            <Label className="text-xs text-muted-foreground">Kode Jenis <span className="text-destructive">*</span></Label>
+            <Label className="text-xs">Kode Jenis <span className="text-destructive">*</span></Label>
             <InputGroup className="h-8">
-              <InputGroupInput aria-label="Kode Jenis" value={kode} onChange={(e) => setKode(e.target.value)} className="font-mono text-xs" />
+              <InputGroupInput aria-label="Kode Jenis" value={kode} onChange={(e) => setKode(e.target.value)} className="text-xs tabular-nums" />
               <InputGroupAddon align="inline-end">
                 <InputGroupButton data-vb="cAuto" onClick={() => setKode(kodeUrut(rows.map((r) => s(r.kode)), "", 2))}>
                   Auto
@@ -372,7 +358,7 @@ function JenisForm(props: { onClose: () => void }) {
             </InputGroup>
           </div>
           <div className="flex flex-col gap-1" data-vb="tNamaJenis">
-            <Label className="text-xs text-muted-foreground">Nama Jenis Pembayaran <span className="text-destructive">*</span></Label>
+            <Label className="text-xs">Nama Jenis Pembayaran <span className="text-destructive">*</span></Label>
             <Input aria-label="Nama Jenis Pembayaran"
               value={nama}
               onChange={(e) => setNama(e.target.value)}
@@ -395,24 +381,21 @@ function JenisForm(props: { onClose: () => void }) {
           </GridKosong>
         </div>
 
-        <div className="flex items-center justify-between border-t border-border pt-2">
-          <div className="flex items-center gap-1.5">
-            <Button type="button" variant="outline" size="default" data-vb="cHapus" className={`h-8 bg-background px-3 text-xs font-medium ${HAPUS_MERAH}`} disabled={!asli} onClick={hapus}>
-              Hapus
-            </Button>
-            <Button type="button" variant="outline" size="default" data-vb="cBaru" className="h-8 px-3 text-xs font-medium" onClick={baru}>
-              Baru
-            </Button>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={props.onClose}>
-              <span>Tutup</span>
-              <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
-            </Button>
-            <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 px-4 text-xs font-semibold" onClick={() => void simpan()}>
-              Simpan
-            </Button>
-          </div>
+        </div>
+        <div className={DIALOG_KAKI}>
+          <Button type="button" variant="destructive" size="default" data-vb="cHapus" className="h-8 px-3 text-xs font-medium" disabled={!asli} onClick={hapus}>
+            Hapus
+          </Button>
+          <Button type="button" variant="outline" size="default" data-vb="cBaru" className="mr-auto h-8 px-3 text-xs font-medium" onClick={baru}>
+            Baru
+          </Button>
+          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={props.onClose}>
+            <span>Tutup</span>
+            <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
+          </Button>
+          <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 px-4 text-xs font-semibold" onClick={() => void simpan()}>
+            Simpan
+          </Button>
         </div>
         {msg.node}
       </div>

@@ -743,7 +743,7 @@ Satu ikon kecil di header (dekat indikator pembaruan), dengan teks lengkap di to
 |---|---|---|
 | Pusat, ada kasir | titik hijau | "Pusat · 2 komputer kasir tersambung" |
 | Kasir tersambung | titik hijau | "Tersambung ke TOKO-PC" |
-| Kasir menyambung lagi | titik kuning berkedip | "Menyambung lagi ke TOKO-PC…" |
+| Kasir menyambung lagi | titik kuning | "Menyambung lagi ke TOKO-PC…" |
 | Kasir terputus | titik merah | "Pusat tidak terjangkau" |
 | Jam berbeda | ikon jam kuning | "Jam di komputer ini berbeda 5 menit dengan Pusat" |
 

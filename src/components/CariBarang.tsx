@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
@@ -8,6 +9,7 @@ import { kasirApi } from "../api/kasir";
 import { rp } from "../format";
 import { GridCol, ModalFrame, useMsgBox, VbGrid } from "../vb/VbGrid";
 import { getLocal } from "../pages/localSettings";
+import { DIALOG_ISI, DIALOG_KAKI } from "./KerangkaDialog";
 import { Alert } from "./Modal";
 
 /**
@@ -96,8 +98,9 @@ export function CariBarang(props: { initial?: string; onPick: (b: Row) => void; 
   ];
 
   return (
-    <ModalFrame title="Cari Data Barang" width={820} height={520} onClose={props.onClose}>
-      <div ref={root} data-form="FrmCariBarang" className="flex size-full min-h-0 flex-col justify-between gap-2.5 p-3 font-sans text-xs text-foreground">
+    <ModalFrame title="Cari Data Barang" width={840} height={568} onClose={props.onClose}>
+      <div ref={root} data-form="FrmCariBarang" className="flex size-full min-h-0 flex-col font-sans text-xs text-foreground">
+        <div className={cn("flex min-h-0 flex-1 flex-col gap-3", DIALOG_ISI)}>
         <div className="flex items-center gap-2">
           <Label className="shrink-0 text-xs font-medium text-foreground">Cari</Label>
           <div className="flex-1" data-vb="tData">
@@ -131,20 +134,20 @@ export function CariBarang(props: { initial?: string; onPick: (b: Row) => void; 
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border pt-2.5">
-          <span className="text-xs text-muted-foreground">
-            {list.length < BATAS ? `${list.length} barang ditemukan · Panah ↓ ke daftar` : `Hanya tampil ${BATAS} barang. Ketik nama barang yang Anda cari.`}
+        </div>
+
+        <div className={DIALOG_KAKI}>
+          <span className="mr-auto text-xs text-muted-foreground">
+            {list.length < BATAS ? `${list.length} barang ditemukan. Tekan ↓ untuk ke daftar.` : `Hanya tampil ${BATAS} barang. Ketik nama barang yang Anda cari.`}
           </span>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="default" data-vb="cClose" className="h-8 gap-1.5 px-3 text-xs font-medium" onClick={props.onClose}>
-              <span>Tutup</span>
-              <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
-            </Button>
-            <Button type="button" variant="default" size="default" data-vb="cAmbil" className="h-8 gap-1.5 px-3.5 text-xs font-semibold" onClick={() => ambil()}>
-              <span>Ambil</span>
-              <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
-            </Button>
-          </div>
+          <Button type="button" variant="outline" size="default" data-vb="cClose" className="h-8 gap-1.5 px-3 text-xs font-medium" onClick={props.onClose}>
+            <span>Tutup</span>
+            <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
+          </Button>
+          <Button type="button" variant="default" size="default" data-vb="cAmbil" className="h-8 gap-1.5 px-3.5 text-xs font-semibold" onClick={() => ambil()}>
+            <span>Ambil</span>
+            <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
+          </Button>
         </div>
         {msg.node}
       </div>

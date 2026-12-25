@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { dashApi } from "../api/dashboard";
 import { today } from "../format";
 import { formCaption } from "../vb/VbForm";
-import { TriangleAlertIcon, XIcon } from "lucide-react";
+import { IkonMenu } from "../components/IkonMenu";
+import { XIcon } from "lucide-react";
 
 /** Lama jendela tampil (frmNotification asli muncul dari bawah layar, lalu turun lagi). */
 const TAMPIL_MS = 8000;
@@ -13,11 +14,16 @@ const TAMPIL_MS = 8000;
  * setelah masuk, dan satu kali lagi tiap tombol Notification di Dashboard ditekan. Kalau tidak ada piutang jatuh tempo, tidak ada yang tampil (seperti aslinya). Tidak ada pengecekan berkala.
  * Isinya: piutang yang sudah jatuh tempo. Klik jendelanya untuk membuka Pelunasan Piutang.
  */
-export function Notifikasi(props: { aktif: boolean; onBuka: () => void }) {
+export function Notifikasi(props: { aktif: boolean; sudahTerlihat?: boolean; tempat?: string; onBuka: () => void }) {
   const [jml, setJml] = useState(0);
   const [naik, setNaik] = useState(false);
   const [ada, setAda] = useState(false);
   const timer = useRef<number | undefined>(undefined);
+  // Home sudah menampilkan jumlah piutang jatuh tempo dan Pelunasan Piutang menampilkan piutangnya, jadi pemberitahuan otomatis tidak mengulanginya di sana,
+  // dan yang sudah muncul di layar lain diturunkan saat pengguna membuka salah satunya.
+  const terlihat = useRef(false);
+  terlihat.current = !!props.sudahTerlihat;
+  useEffect(() => { if (props.sudahTerlihat) setNaik(false); }, [props.sudahTerlihat]);
 
   const cek = useCallback(async () => {
     try {
@@ -35,7 +41,7 @@ export function Notifikasi(props: { aktif: boolean; onBuka: () => void }) {
 
   useEffect(() => {
     if (!props.aktif) { setNaik(false); setAda(false); return; }
-    const awal = window.setTimeout(() => void cek(), 1500);
+    const awal = window.setTimeout(() => { if (!terlihat.current) void cek(); }, 1500);
     const manual = () => void cek();
     window.addEventListener("tokopro:notifikasi", manual);
     return () => {
@@ -47,18 +53,22 @@ export function Notifikasi(props: { aktif: boolean; onBuka: () => void }) {
   if (!props.aktif || !ada) return null;
   return (
     <div
-      className={`no-print fixed right-3 bottom-24 z-40 flex w-88 cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-card p-3 font-sans text-sm text-card-foreground shadow-xl transition-transform duration-500 ease-out hover:bg-muted/60 ${naik ? "translate-y-0" : "translate-y-[calc(100%+6rem)]"}`}
+      // Di atas bilah tombol layar kerja (dua baris di jendela sempit). Di Home ada di panel angka, supaya papan tombolnya tidak tertutup; di Cek Harga di atas panel harga.
+      // Di jendela sempit naik lagi selama kartu "belum selesai" (KartuDraf) tampil, supaya tombol Lanjutkan tidak tertutup.
+      className={`${props.tempat === "home" ? "bottom-34 left-[calc(var(--tepi)+1rem)]" : `right-tepi ${props.tempat === "katalog" ? "bottom-48" : props.tempat === "orderjual" ? "bottom-36" : "bottom-24 max-[1000px]:bottom-32"} max-[1280px]:[body:has([data-slot=kartu-draf])_&]:mb-20 max-[1060px]:[body:has([data-slot=kartu-draf])_&]:mb-32`} no-print fixed z-40 flex w-88 cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-4 font-sans text-sm text-card-foreground shadow-xl transition-transform duration-500 ease-out hover:bg-muted/60 ${naik ? "translate-y-0" : "translate-y-[calc(100%+12rem)]"}`}
       role="status"
       onTransitionEnd={() => !naik && setAda(false)}
       onClick={() => { setNaik(false); if (jml > 0) props.onBuka(); }}
       title={formCaption("frmNotification")}
     >
-      <TriangleAlertIcon aria-hidden className="size-7 shrink-0 text-warning" />
+      <IkonMenu nama="peringatan" className="size-7 text-warning-ikon" />
       <div className="min-w-0 flex-1">
-        <div className="font-semibold text-foreground">Notifikasi</div>
-        <div className="mt-0.5 text-foreground/85">
-          {`Ada ${jml} piutang yang jatuh tempo. Klik di sini untuk melihatnya.`}
-        </div>
+        <div className="font-semibold text-foreground">{`${jml} piutang sudah jatuh tempo`}</div>
+        {/* Kliknya ditangani kotak pembungkus; tombol ini supaya pemberitahuan juga bisa dibuka lewat keyboard. */}
+        <button type="button" data-slot="notif-buka"
+          className="mt-0.5 cursor-pointer rounded-xs text-xs font-semibold text-primary underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Lihat piutangnya
+        </button>
       </div>
       <button
         type="button"

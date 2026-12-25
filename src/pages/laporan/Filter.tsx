@@ -36,12 +36,12 @@ function Pilih(props: { who: Who; rows: Row[]; onPick: (kode: string) => void; o
   return (
     <Modal title={`Pilih ${JUDUL[props.who]}`} onClose={props.onClose} footer={<Button variant="outline" className="h-8 text-xs" onClick={props.onClose}>Tutup <Kbd>Esc</Kbd></Button>}>
       <Input aria-label="Cari kode atau nama" autoFocus className="h-8 text-xs" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ketik kode atau nama..." />
-      <div className="tp-scroll-always max-h-70 rounded-md border border-border bg-card font-sans text-xs text-foreground">
+      <div className="tp-scroll max-h-70 rounded-md border border-border bg-card font-sans text-xs text-foreground">
         <Table className="border-collapse">
           <TableBody>
             {list.map((r) => (
               <TableRow key={r[key]} className="cursor-pointer border-b border-border hover:bg-muted" onClick={() => props.onPick(String(r[key]))}>
-                <TableCell className="h-7 border-r border-border px-2 py-0 font-mono">{r[key]}</TableCell>
+                <TableCell className="h-7 border-r border-border px-2 py-0 tabular-nums">{r[key]}</TableCell>
                 <TableCell className="h-7 px-2 py-0">{r[name]}</TableCell>
               </TableRow>
             ))}
@@ -94,7 +94,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
 
   const renderWho = (who: Who, label: string, vbKode: string, vbBtn: string) => (
     <div className="col-span-2 flex flex-col gap-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <Label className="text-xs">{label}</Label>
       <div className="grid grid-cols-[150px_1fr] gap-2">
         <InputGroup className="h-8">
           <InputGroupInput aria-label={label}
@@ -134,18 +134,18 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
       >
         <div className="grid grid-cols-2 gap-x-4 gap-y-3">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="lap-d1" className="text-xs text-muted-foreground">Dari Tanggal</Label>
+            <Label htmlFor="lap-d1" className="text-xs">Dari Tanggal</Label>
             <InputTanggal id="lap-d1" data-vb="dtTgl1" className="h-8 text-xs tabular-nums" value={f.dari ?? ""} onChange={(e) => set("dari", e.target.value)} />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="lap-d2" className="text-xs text-muted-foreground">Sampai Tanggal</Label>
+            <Label htmlFor="lap-d2" className="text-xs">Sampai Tanggal</Label>
             <InputTanggal id="lap-d2" data-vb="dtTgl2" className="h-8 text-xs tabular-nums" value={f.sampai ?? ""} onChange={(e) => set("sampai", e.target.value)} />
           </div>
 
           {(isJual || isBeli || isPiutang || isHutang) && (
             <>
               <div className="col-span-2 flex flex-col gap-1">
-                <Label htmlFor="lap-notrans" className="text-xs text-muted-foreground">No. Transaksi</Label>
+                <Label htmlFor="lap-notrans" className="text-xs">No. Transaksi</Label>
                 <Input id="lap-notrans" data-vb="tNotrans" className="h-8 text-xs" value={f.notrans ?? ""} onChange={(e) => set("notrans", e.target.value)} placeholder="Kosongkan untuk semua" />
               </div>
               {(isJual || isPiutang) && renderWho("pelanggan", "Pelanggan", "tPelangganKode", "cOpenPelanggan")}
@@ -154,7 +154,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
               {isJual && renderWho("sales", "Sales", "tSalesKode", "cOpenSales")}
               {(isJual || isBeli) && (
                 <div className="col-span-2 flex flex-col gap-1">
-                  <Label htmlFor="lap-bayar" className="text-xs text-muted-foreground">Cara Bayar</Label>
+                  <Label htmlFor="lap-bayar" className="text-xs">Cara Bayar</Label>
                   <NativeSelect id="lap-bayar" size="sm" data-vb="cmbCaraBayar" className="w-full" value={f.carabayar ?? ""} onChange={(e) => set("carabayar", e.target.value)}>
                     <NativeSelectOption value="">Semua</NativeSelectOption>
                     <NativeSelectOption value="Tunai">Tunai</NativeSelectOption>
@@ -171,7 +171,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
               {isBarang && (
                 <>
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor="lap-status" className="text-xs text-muted-foreground">Status</Label>
+                    <Label htmlFor="lap-status" className="text-xs">Status</Label>
                     <NativeSelect id="lap-status" size="sm" data-vb="cmbStatus" className="w-full" value={f.status ?? ""} onChange={(e) => set("status", e.target.value)}>
                       <NativeSelectOption value="">Semua</NativeSelectOption>
                       <NativeSelectOption value="Aktif">Aktif</NativeSelectOption>
@@ -179,7 +179,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
                     </NativeSelect>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor="lap-jenis" className="text-xs text-muted-foreground">Jenis</Label>
+                    <Label htmlFor="lap-jenis" className="text-xs">Jenis</Label>
                     <NativeSelect id="lap-jenis" size="sm" data-vb="cJenis" className="w-full" value={f.jenis ?? ""} onChange={(e) => set("jenis", e.target.value)}>
                       <NativeSelectOption value="">Semua</NativeSelectOption>
                       <NativeSelectOption value="Barang">Barang</NativeSelectOption>
@@ -190,7 +190,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
               )}
 
               <div className="flex flex-col gap-1">
-                <Label htmlFor="lap-kel" className="text-xs text-muted-foreground">Kelompok</Label>
+                <Label htmlFor="lap-kel" className="text-xs">Kelompok</Label>
                 <NativeSelect
                   id="lap-kel"
                   size="sm"
@@ -204,7 +204,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
                 </NativeSelect>
               </div>
               <div className="flex flex-col gap-1">
-                <Label htmlFor="lap-kat" className="text-xs text-muted-foreground">Kategori</Label>
+                <Label htmlFor="lap-kat" className="text-xs">Kategori</Label>
                 <NativeSelect id="lap-kat" size="sm" data-vb="cKategoriNama" className="w-full" value={f.kategori ?? ""} onChange={(e) => set("kategori", e.target.value)}>
                   <NativeSelectOption value="">Semua</NativeSelectOption>
                   {katFiltered.map((r) => <NativeSelectOption key={r.kodekategori} value={r.kodekategori}>{r.namakategori}</NativeSelectOption>)}
@@ -212,42 +212,42 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label htmlFor="lap-kode" className="text-xs text-muted-foreground">Kode Barang</Label>
+                <Label htmlFor="lap-kode" className="text-xs">Kode Barang</Label>
                 <Input id="lap-kode" data-vb="tKode" className="h-8 text-xs" value={f.kode ?? ""} onChange={(e) => set("kode", e.target.value)} />
               </div>
               <div className="flex flex-col gap-1">
-                <Label htmlFor="lap-barcode" className="text-xs text-muted-foreground">Barcode</Label>
+                <Label htmlFor="lap-barcode" className="text-xs">Barcode</Label>
                 <Input id="lap-barcode" data-vb="tBarcode" className="h-8 text-xs" value={f.barcode ?? ""} onChange={(e) => set("barcode", e.target.value)} />
               </div>
 
               <div className="col-span-2 flex flex-col gap-1">
-                <Label htmlFor="lap-nama" className="text-xs text-muted-foreground">Nama Barang</Label>
+                <Label htmlFor="lap-nama" className="text-xs">Nama Barang</Label>
                 <Input id="lap-nama" data-vb="tNama" className="h-8 text-xs" value={f.nama ?? ""} onChange={(e) => set("nama", e.target.value)} placeholder="Mengandung teks..." />
               </div>
 
               {isBarang ? (
                 <>
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor="lap-sat" className="text-xs text-muted-foreground">Satuan</Label>
+                    <Label htmlFor="lap-sat" className="text-xs">Satuan</Label>
                     <NativeSelect id="lap-sat" size="sm" data-vb="cSatuan" className="w-full" value={f.satuan ?? ""} onChange={(e) => set("satuan", e.target.value)}>
                       <NativeSelectOption value="">Semua</NativeSelectOption>
                       {sat.map((r) => <NativeSelectOption key={r.kodesatuan} value={r.kodesatuan}>{r.namasatuan}</NativeSelectOption>)}
                     </NativeSelect>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor="lap-pem" className="text-xs text-muted-foreground">Supplier</Label>
+                    <Label htmlFor="lap-pem" className="text-xs">Supplier</Label>
                     <NativeSelect id="lap-pem" size="sm" data-vb="cPemasokNama" className="w-full" value={f.pemasok ?? ""} onChange={(e) => set("pemasok", e.target.value)}>
                       <NativeSelectOption value="">Semua</NativeSelectOption>
                       {pem.map((r) => <NativeSelectOption key={r.kodepemasok} value={r.kodepemasok}>{r.namapemasok}</NativeSelectOption>)}
                     </NativeSelect>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor="lap-s1" className="text-xs text-muted-foreground">Stok Minimal</Label>
+                    <Label htmlFor="lap-s1" className="text-xs">Stok Minimal</Label>
                     <Input id="lap-s1" data-vb="tStok1" className="h-8 text-right text-xs tabular-nums" value={f.stok1 ?? ""} onChange={(e) => set("stok1", e.target.value)} placeholder="0" />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor="lap-s2" className="text-xs text-muted-foreground">Stok Maksimal</Label>
-                    <Input id="lap-s2" data-vb="tStok2" className="h-8 text-right text-xs tabular-nums" value={f.stok2 ?? ""} onChange={(e) => set("stok2", e.target.value)} placeholder="∞" />
+                    <Label htmlFor="lap-s2" className="text-xs">Stok Maksimal</Label>
+                    <Input id="lap-s2" data-vb="tStok2" className="h-8 text-right text-xs tabular-nums" value={f.stok2 ?? ""} onChange={(e) => set("stok2", e.target.value)} placeholder="Tanpa batas" />
                   </div>
                 </>
               ) : (

@@ -148,6 +148,23 @@ pub fn login_bawaan(db: &Db, session: &Session) -> Res<Option<User>> {
     masuk_bawaan(&conn, &session)
 }
 
+/// Toko baru yang belum pernah dimasuki: satu-satunya akun masih `admin` dari data awal dan belum punya kata sandi. Selama itu layar masuk
+/// menyebut cara masuk pertama kali.
+pub(crate) fn masih_akun_awal(conn: &rusqlite::Connection) -> Res<bool> {
+    conn.query_row(
+        "SELECT COUNT(*) = 1 AND SUM(iduser = 'admin' AND COALESCE(pswduser,'') = '' AND COALESCE(aktif,1) <> 0) = 1 FROM mduser",
+        [],
+        |r| Ok(r.get::<_, Option<bool>>(0)?.unwrap_or(false)),
+    )
+    .map_err(e)
+}
+
+/// Khusus Pusat (`golongan.rs`), supaya komputer lain di jaringan tidak bisa mencari tahu bahwa akunnya belum berkata sandi.
+#[perintah]
+pub fn akun_awal(db: &Db) -> Res<bool> {
+    masih_akun_awal(&*db.lock()?)
+}
+
 /// Periksa nama user dan kata sandi seorang pengelola (bukan Kasir atau Lainnya, masih aktif). Dipakai untuk Verifikasi Admin.
 pub fn verifikasi_pengelola(conn: &rusqlite::Connection, iduser: &str, password: &str) -> Res<User> {
     let salah = "Nama user atau kata sandi salah. Silakan coba lagi.".to_string();

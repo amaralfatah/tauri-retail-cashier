@@ -101,7 +101,7 @@ export function CariMaster(props: { table: Extract<MasterTable, "mdpelanggan" | 
       >
         <div className="flex h-full min-h-0 flex-col gap-3">
           <div className="flex items-center gap-2">
-            <Label htmlFor="cari-master-q" className="shrink-0 text-xs text-muted-foreground">Cari Kode / Nama</Label>
+            <Label htmlFor="cari-master-q" className="shrink-0 text-xs">Cari Kode / Nama</Label>
             <Input
               id="cari-master-q"
               autoFocus
@@ -126,7 +126,7 @@ export function CariMaster(props: { table: Extract<MasterTable, "mdpelanggan" | 
 /** Daftar dengan kotak centang (ListBox gaya checkbox). */
 export function Checklist(props: { items: { kunci: string; nama: string }[]; picked: Set<string>; onToggle: (k: string) => void; radio?: boolean }) {
   return (
-    <div className="tp-scroll-always flex size-full flex-col gap-0.5 rounded-md border border-border bg-card p-1 font-sans text-xs text-foreground">
+    <div className="tp-scroll flex size-full flex-col gap-0.5 rounded-md border border-border bg-card p-1 font-sans text-xs text-foreground">
       {props.items.map((i) => {
         const checked = props.picked.has(i.kunci);
         return (

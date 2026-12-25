@@ -5,6 +5,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { MasterTable, Row } from "../api";
+import { bacaAngka } from "../format";
 import { ModalFrame } from "../vb/VbGrid";
 import { distinct, useList } from "./masterLib";
 
@@ -28,9 +29,8 @@ export function matchFilter(table: MasterTable, f: FilterVal, r: Row): boolean {
     if (f.satuan && r.kodesatuan !== f.satuan) return false;
     if (f.pemasok && r.kodepemasok !== f.pemasok) return false;
     const s = Number(r.stokakhir) || 0;
-    const angka = (x: string) => Number(x.replace(/\./g, "").replace(",", "."));
-    if (f.stok1?.trim() && s < angka(f.stok1)) return false;
-    if (f.stok2?.trim() && s > angka(f.stok2)) return false;
+    if (f.stok1?.trim() && s < bacaAngka(f.stok1)) return false;
+    if (f.stok2?.trim() && s > bacaAngka(f.stok2)) return false;
     return true;
   }
   const k = { mdpelanggan: ["kodepelanggan", "namapelanggan"], mdpemasok: ["kodepemasok", "namapemasok"], mdkaryawan: ["kodekaryawan", "namakaryawan"] }[table as string];
@@ -82,7 +82,7 @@ export function FilterWindow(props: { table: MasterTable; judul?: string; rows: 
       {table === "mdbarang" ? (
         <div className="grid grid-cols-2 gap-x-4 gap-y-3">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-status" className="text-xs text-muted-foreground">Status</Label>
+            <Label htmlFor="flt-status" className="text-xs">Status</Label>
             <NativeSelect id="flt-status" size="sm" data-vb="cmbStatus" className="w-full" value={f.status ?? ""} onChange={(e) => set("status", e.target.value)}>
               <NativeSelectOption value="">Semua</NativeSelectOption>
               <NativeSelectOption value="Aktif">Aktif</NativeSelectOption>
@@ -90,7 +90,7 @@ export function FilterWindow(props: { table: MasterTable; judul?: string; rows: 
             </NativeSelect>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-jenis" className="text-xs text-muted-foreground">Jenis</Label>
+            <Label htmlFor="flt-jenis" className="text-xs">Jenis</Label>
             <NativeSelect id="flt-jenis" size="sm" data-vb="cJenis" className="w-full" value={f.jenis ?? ""} onChange={(e) => set("jenis", e.target.value)}>
               <NativeSelectOption value="">Semua</NativeSelectOption>
               <NativeSelectOption value="Barang">Barang</NativeSelectOption>
@@ -99,7 +99,7 @@ export function FilterWindow(props: { table: MasterTable; judul?: string; rows: 
           </div>
 
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-kel" className="text-xs text-muted-foreground">Kelompok</Label>
+            <Label htmlFor="flt-kel" className="text-xs">Kelompok</Label>
             <NativeSelect
               id="flt-kel"
               size="sm"
@@ -113,7 +113,7 @@ export function FilterWindow(props: { table: MasterTable; judul?: string; rows: 
             </NativeSelect>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-kat" className="text-xs text-muted-foreground">Kategori</Label>
+            <Label htmlFor="flt-kat" className="text-xs">Kategori</Label>
             <NativeSelect id="flt-kat" size="sm" data-vb="cKategoriNama" className="w-full" value={f.kategori ?? ""} onChange={(e) => set("kategori", e.target.value)}>
               <NativeSelectOption value="">Semua</NativeSelectOption>
               {katFiltered.map((r) => <NativeSelectOption key={r.kodekategori} value={r.kodekategori}>{r.namakategori} ({r.kodekategori})</NativeSelectOption>)}
@@ -121,28 +121,28 @@ export function FilterWindow(props: { table: MasterTable; judul?: string; rows: 
           </div>
 
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-kode" className="text-xs text-muted-foreground">Kode Barang (Persis)</Label>
+            <Label htmlFor="flt-kode" className="text-xs">Kode Barang (Persis)</Label>
             <Input id="flt-kode" data-vb="tKode" className="h-8 text-xs" value={f.kode ?? ""} onChange={(e) => set("kode", e.target.value)} />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-barcode" className="text-xs text-muted-foreground">Barcode (Persis)</Label>
+            <Label htmlFor="flt-barcode" className="text-xs">Barcode (Persis)</Label>
             <Input id="flt-barcode" data-vb="tBarcode" className="h-8 text-xs" value={f.barcode ?? ""} onChange={(e) => set("barcode", e.target.value)} />
           </div>
 
           <div className="col-span-2 flex flex-col gap-1">
-            <Label htmlFor="flt-nama" className="text-xs text-muted-foreground">Nama Barang</Label>
+            <Label htmlFor="flt-nama" className="text-xs">Nama Barang</Label>
             <Input id="flt-nama" data-vb="tNama" className="h-8 text-xs" value={f.nama ?? ""} onChange={(e) => set("nama", e.target.value)} placeholder="Mengandung teks..." />
           </div>
 
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-sat" className="text-xs text-muted-foreground">Satuan</Label>
+            <Label htmlFor="flt-sat" className="text-xs">Satuan</Label>
             <NativeSelect id="flt-sat" size="sm" data-vb="cSatuan" className="w-full" value={f.satuan ?? ""} onChange={(e) => set("satuan", e.target.value)}>
               <NativeSelectOption value="">Semua</NativeSelectOption>
               {sat.map((r) => <NativeSelectOption key={r.kodesatuan} value={r.kodesatuan}>{r.namasatuan}</NativeSelectOption>)}
             </NativeSelect>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-pem" className="text-xs text-muted-foreground">Supplier</Label>
+            <Label htmlFor="flt-pem" className="text-xs">Supplier</Label>
             <NativeSelect id="flt-pem" size="sm" data-vb="cPemasokNama" className="w-full" value={f.pemasok ?? ""} onChange={(e) => set("pemasok", e.target.value)}>
               <NativeSelectOption value="">Semua</NativeSelectOption>
               {pem.map((r) => <NativeSelectOption key={r.kodepemasok} value={r.kodepemasok}>{r.namapemasok}</NativeSelectOption>)}
@@ -150,43 +150,43 @@ export function FilterWindow(props: { table: MasterTable; judul?: string; rows: 
           </div>
 
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-stok1" className="text-xs text-muted-foreground">Stok Minimal</Label>
+            <Label htmlFor="flt-stok1" className="text-xs">Stok Minimal</Label>
             <Input id="flt-stok1" data-vb="tStok1" className="h-8 text-right text-xs tabular-nums" value={f.stok1 ?? ""} onChange={(e) => set("stok1", e.target.value)} placeholder="0" />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-stok2" className="text-xs text-muted-foreground">Stok Maksimal</Label>
-            <Input id="flt-stok2" data-vb="tStok2" className="h-8 text-right text-xs tabular-nums" value={f.stok2 ?? ""} onChange={(e) => set("stok2", e.target.value)} placeholder="∞" />
+            <Label htmlFor="flt-stok2" className="text-xs">Stok Maksimal</Label>
+            <Input id="flt-stok2" data-vb="tStok2" className="h-8 text-right text-xs tabular-nums" value={f.stok2 ?? ""} onChange={(e) => set("stok2", e.target.value)} placeholder="Tanpa batas" />
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-x-4 gap-y-3">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-kode" className="text-xs text-muted-foreground">Kode</Label>
+            <Label htmlFor="flt-kode" className="text-xs">Kode</Label>
             <Input id="flt-kode" data-vb="tKode" className="h-8 text-xs" value={f.kode ?? ""} onChange={(e) => set("kode", e.target.value)} />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-nama" className="text-xs text-muted-foreground">Nama</Label>
+            <Label htmlFor="flt-nama" className="text-xs">Nama</Label>
             <Input id="flt-nama" data-vb="tNama" className="h-8 text-xs" value={f.nama ?? ""} onChange={(e) => set("nama", e.target.value)} />
           </div>
           {table === "mdpemasok" && (
             <div className="col-span-2 flex flex-col gap-1">
-              <Label htmlFor="flt-kontak" className="text-xs text-muted-foreground">Nama Kontak</Label>
+              <Label htmlFor="flt-kontak" className="text-xs">Nama Kontak</Label>
               <Input id="flt-kontak" data-vb="tNamaKontak" className="h-8 text-xs" value={f.kontak ?? ""} onChange={(e) => set("kontak", e.target.value)} />
             </div>
           )}
           <div className="col-span-2 flex flex-col gap-1">
-            <Label htmlFor="flt-alamat" className="text-xs text-muted-foreground">Alamat</Label>
+            <Label htmlFor="flt-alamat" className="text-xs">Alamat</Label>
             <Input id="flt-alamat" data-vb="tAlamat" className="h-8 text-xs" value={f.alamat ?? ""} onChange={(e) => set("alamat", e.target.value)} />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-kota" className="text-xs text-muted-foreground">Kota</Label>
+            <Label htmlFor="flt-kota" className="text-xs">Kota</Label>
             <NativeSelect id="flt-kota" size="sm" data-vb="cKota" className="w-full" value={f.kota ?? ""} onChange={(e) => set("kota", e.target.value)}>
               <NativeSelectOption value="">Semua</NativeSelectOption>
               {kotaList.map((o) => <NativeSelectOption key={o} value={o}>{o}</NativeSelectOption>)}
             </NativeSelect>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flt-prov" className="text-xs text-muted-foreground">Provinsi</Label>
+            <Label htmlFor="flt-prov" className="text-xs">Provinsi</Label>
             <NativeSelect id="flt-prov" size="sm" data-vb="cProvinsi" className="w-full" value={f.provinsi ?? ""} onChange={(e) => set("provinsi", e.target.value)}>
               <NativeSelectOption value="">Semua</NativeSelectOption>
               {provList.map((o) => <NativeSelectOption key={o} value={o}>{o}</NativeSelectOption>)}
@@ -194,7 +194,7 @@ export function FilterWindow(props: { table: MasterTable; judul?: string; rows: 
           </div>
           {table === "mdkaryawan" && (
             <div className="col-span-2 flex flex-col gap-1">
-              <Label htmlFor="flt-jab" className="text-xs text-muted-foreground">Jabatan</Label>
+              <Label htmlFor="flt-jab" className="text-xs">Jabatan</Label>
               <NativeSelect id="flt-jab" size="sm" data-vb="cJabatan" className="w-full" value={f.jabatan ?? ""} onChange={(e) => set("jabatan", e.target.value)}>
                 <NativeSelectOption value="">Semua</NativeSelectOption>
                 {jabList.map((o) => <NativeSelectOption key={o} value={o}>{o}</NativeSelectOption>)}

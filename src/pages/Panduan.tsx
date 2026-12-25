@@ -15,10 +15,10 @@ const BAGIAN: Bagian[] = [
   {
     id: "masuk", judul: "Masuk, kata sandi, dan level pengguna",
     isi: [
-      { p: "Ketik nama user dan kata sandi Anda di layar User Login. Tekan Enter atau klik Login." },
+      { p: "Ketik nama user dan kata sandi Anda di layar Login. Tekan Enter atau klik Login." },
       { p: "Kalau akun Anda masih memakai kata sandi sementara, program meminta Anda membuat kata sandi baru dulu. Tanyakan kata sandi sementaranya ke pemilik toko." },
       { p: "Untuk mengganti kata sandi kapan saja, buka Pengaturan, Pengaturan Program, buka tab Keamanan, lalu klik Profil Pengguna." },
-      { p: "Kalau Anda lupa kata sandi Manager, klik Lupa kata sandi? di layar User Login di komputer Pusat. Kirim kode yang tampil ke pengembang KasirJet lewat WA, lalu ketik kode balasannya dan buat kata sandi baru." },
+      { p: "Kalau Anda lupa kata sandi Manager, klik Lupa kata sandi? di layar Login di komputer Pusat. Kirim kode yang tampil ke pengembang KasirJet lewat WA, lalu ketik kode balasannya dan buat kata sandi baru." },
       { p: "Kalau toko Anda belum punya akun Manager, misalnya setelah pindah dari Toko Pro lama, cara yang sama menjadikan akun Admin sebagai Manager." },
       { p: "Klik Ganti Pengguna di bilah atas kalau orang lain ingin masuk tanpa menutup KasirJet. Klik Keluar untuk menutup KasirJet saat sudah selesai bekerja." },
       { p: "Level pengguna menentukan menu yang bisa Anda buka." },
@@ -43,8 +43,8 @@ const BAGIAN: Bagian[] = [
       { p: "Tombol bulan atau matahari di bilah atas (tertulis Gelap atau Terang kalau jendela cukup lebar) mengganti tampilan program antara mode terang dan mode gelap. Pilihan Tema di Pengaturan Program, tab Komputer Ini, juga bisa Ikut Sistem." },
       { p: "Pertanyaan yang menghapus atau membatalkan sesuatu memilih Tidak lebih dulu, jadi Enter yang tidak sengaja tidak menghapus apa pun. Anda bisa menjawab dengan huruf Y untuk Ya atau T untuk Tidak." },
       { p: "Pemilik toko bisa memilih layar utama berupa Dashboard. Pilihannya ada di Pengaturan Program, tab Komputer Ini, kolom Layar pertama setelah masuk. Pilihan ini hanya berlaku di komputer yang Anda pakai." },
-      { p: "Dashboard menampilkan penjualan dan laba hari ini, rata-rata 30 hari terakhir, grafik penjualan dan laba, lima pelanggan dengan transaksi terbanyak, serta daftar piutang pelanggan. Klik Muat Ulang untuk memuat data terbaru." },
-      { p: "Setelah Anda masuk, program memeriksa piutang yang sudah jatuh tempo. Kalau ada, jendela kecil Notifikasi muncul dari kanan bawah. Klik jendela itu untuk membuka Pelunasan Piutang, atau klik tanda × di pojoknya untuk menutupnya. Program memeriksa satu kali setelah Anda masuk, dan lagi setiap Anda mengklik Notifikasi di Ringkasan Toko. Jendela ini hanya muncul untuk pengguna yang boleh membuka Pelunasan Piutang." },
+      { p: "Dashboard menampilkan penjualan dan laba hari ini beserta rata-rata per hari selama 1 bulan terakhir, grafik penjualan dan laba, lima pelanggan dengan belanja terbesar, serta daftar piutang pelanggan. Klik Muat Ulang untuk memuat data terbaru." },
+      { p: "Setelah Anda masuk, program memeriksa piutang yang sudah jatuh tempo. Kalau ada, pemberitahuan kecil muncul dari kanan bawah. Klik pemberitahuan itu untuk membuka Pelunasan Piutang, atau klik tanda × di pojoknya untuk menutupnya. Program memeriksa satu kali setelah Anda masuk, dan lagi setiap Anda mengklik Notifikasi di Ringkasan Toko. Pemberitahuan ini hanya muncul untuk pengguna yang boleh membuka Pelunasan Piutang." },
     ],
   },
   {
@@ -53,6 +53,7 @@ const BAGIAN: Bagian[] = [
       { p: "Buka Penjualan, lalu Transaksi Penjualan. Kursor sudah ada di kolom Scan Barcode." },
       { p: "Scan barcode barang, atau ketik kode barangnya, lalu tekan Enter. Barang masuk ke tabel. Scan barang yang sama lagi untuk menambah jumlahnya." },
       { p: "Untuk langsung mengisi jumlah, ketik jumlah, tanda bintang, lalu kode. Contohnya 3*A001 memasukkan 3 barang dengan kode A001." },
+      { p: "Jumlah boleh pecahan, misalnya 1,5 atau 1,25. Titik yang diikuti tiga angka dibaca ribuan, jadi 1.250 berarti seribu dua ratus lima puluh." },
       { p: "Kalau kolom scan kosong lalu Anda tekan Enter, daftar barang terbuka untuk dicari." },
       { p: "Klik baris di tabel untuk mengubah jumlah atau harga. Pilih barang lalu tekan Delete untuk menghapusnya dari tabel." },
       { p: "Pilih kasir, pelanggan, sales, dan isi catatan kalau perlu. Klik ikon kaca pembesar di samping kolomnya untuk membuka daftar." },
@@ -87,7 +88,7 @@ const BAGIAN: Bagian[] = [
         "Kalau uang yang diterima kurang dari total, pilih dulu pelanggannya di layar transaksi. Kekurangannya dicatat sebagai piutang, dan Anda mengatur tanggal jatuh temponya di jendela yang sama.",
         "Alt+P menyalakan atau mematikan Lihat struk dulu.",
       ] },
-      { p: "Klik Simpan atau tekan Enter. Setelah penjualan tersimpan, KasirJet bertanya apakah struknya dicetak. Tekan Enter atau Y untuk mencetak, dan T kalau tidak perlu. Kalau Lihat struk dulu dicentang, struknya tampil dulu di layar. Anda juga bisa membuat struk langsung tercetak: matikan Tanya dulu sebelum mencetak struk di Pengaturan Program, tab Komputer Ini. Esc menutup jendela Pembayaran tanpa menyimpan." },
+      { p: "Klik Simpan atau tekan Enter. Setelah penjualan tersimpan, KasirJet bertanya apakah struknya dicetak. Tekan Enter atau Y untuk mencetak, dan T kalau tidak perlu. Jawab dulu sebelum Anda scan barang untuk pelanggan berikutnya. Kalau Lihat struk dulu dicentang, struknya tampil dulu di layar. Anda juga bisa membuat struk langsung tercetak: matikan Tanya dulu sebelum mencetak struk di Pengaturan Program, tab Komputer Ini. Esc menutup jendela Pembayaran tanpa menyimpan." },
       { p: "Klik Cetak Ulang kalau struk transaksi terakhir perlu dicetak lagi. Tombol Surat Jalan dan SPK Gudang mencetak dokumen untuk gudang." },
       { p: "Kalau pengaturan Izinkan stok minus saat penjualan mati, Anda tidak bisa menjual lebih dari stok. Jumlah yang terlalu banyak dikembalikan ke stok yang ada, dan barang yang stoknya habis tidak muncul saat dicari." },
     ],
@@ -155,11 +156,11 @@ const BAGIAN: Bagian[] = [
       { ul: [
         "Baru membuka isian kosong. Isi, lalu klik Simpan.",
         "Ubah membuka data yang Anda pilih di daftar.",
-        "Filter menyaring daftar. Muat Ulang menghapus saringan.",
+        "Filter menyaring daftar. Untuk menampilkan semuanya lagi, klik Filter, lalu Reset Filter dan Tampilkan. Muat Ulang mengambil data terbaru.",
         "Ekspor menyimpan daftar ke file. Cetak mencetak daftarnya.",
       ] },
       { p: "Untuk melihat asal angka stok, pilih barang di Data Barang lalu klik Riwayat Stok. Di sana tampil penjualan, pembelian, retur, stok opname, dan stok awal barang itu. Kolom Sisa dihitung dari stok awal, jadi baris terakhirnya sama dengan Stok Akhir. Baris Tanpa nota berasal dari data Toko Pro lama yang notanya sudah tidak ada, dan tetap ikut dihitung. Kalau KasirJet memberi tahu angkanya tidak cocok, Manager bisa membetulkannya di Alat Bantu Program, Perbaiki Stok dan Harga, Hitung Ulang Stok Akhir Barang." },
-      { p: "Barang bisa memakai beberapa satuan dengan harga masing-masing (Harga Multi Satuan) dan harga khusus tiap level pelanggan (Harga Level). Fitur ini aktif kalau dinyalakan di Pengaturan Program, tab Penjualan." },
+      { p: "Barang bisa memakai beberapa satuan dengan harga masing-masing (Harga Multi Satuan) dan harga khusus tiap level pelanggan (Harga Level). Satu satuan boleh berisi 1 barang saja, misalnya HRW untuk harga warung. Fitur ini aktif kalau dinyalakan di Pengaturan Program, tab Penjualan." },
       { p: "Data yang sudah dipakai di transaksi tidak bisa dihapus. Program memberi tahu Anda, dan Anda bisa menonaktifkan datanya saja." },
       { p: "Akun Kasir tidak bisa membuka daftar ini." },
     ],
@@ -195,7 +196,7 @@ const BAGIAN: Bagian[] = [
       { p: "Buka Keuangan untuk melihat Transaksi Kas. Di sini Anda mencatat uang masuk dan uang keluar di luar penjualan dan pembelian, misalnya biaya listrik." },
       { ul: [
         "Klik Baru, lalu isi tanggal, jenis (Masuk atau Keluar), kategori, jumlah, dan keterangan. Klik Simpan.",
-        "Pilih data kas lalu klik Hapus. Program bertanya dulu sebelum menghapus. Filter, Muat Ulang, Ekspor, dan Cetak bekerja seperti di Data Barang.",
+        "Pilih data kas lalu klik Hapus. Program bertanya dulu sebelum menghapus. Muat Ulang menampilkan lagi kas hari ini. Filter, Ekspor, dan Cetak bekerja seperti di Data Barang.",
       ] },
       { p: "Kalau Catat penjualan, pembelian, retur, dan pelunasan ke Transaksi Kas menyala di Pengaturan Program, tab Pembelian dan Kas, transaksi itu juga masuk ke kas. Laporan Laba Rugi Kas membaca data ini." },
     ],
@@ -222,7 +223,7 @@ const BAGIAN: Bagian[] = [
       { p: "Buka Pengaturan, lalu Pengaturan Pengguna. Daftar pengguna ada di sebelah kiri, isian di sebelah kanan." },
       { ol: [
         "Pilih pengguna di daftar, atau klik Baru untuk menambah pengguna.",
-        "Isi Nama Pengguna, Level, dan pilih karyawannya lewat tombol Pilih Karyawan. Kata sandi boleh dikosongkan untuk akun baru, dan pengguna itu masuk dengan kata sandi sementara.",
+        "Isi Nama Pengguna, Level, dan pilih karyawannya lewat tombol Pilih Karyawan. Kata sandi boleh dikosongkan untuk akun baru. Pengguna itu masuk dengan kata sandi sementara admin, lalu membuat kata sandinya sendiri.",
         "Di bagian Hak Akses, centang menu yang boleh dibuka pengguna itu. Centang Buka semua item menu untuk membuka semua cabangnya. Klik tanda panah di depan nama menu untuk membuka atau menutup satu cabang.",
         "Klik Simpan.",
       ] },
@@ -326,17 +327,17 @@ function Isi({ b }: { b: Blok }): ReactNode {
   if ("ul" in b) return <ul className="my-2 max-w-3xl list-disc space-y-1 pl-5 text-foreground/90">{b.ul.map((x, i) => <li key={i}>{x}</li>)}</ul>;
   if ("ol" in b) return <ol className="my-2 max-w-3xl list-decimal space-y-1 pl-5 text-foreground/90">{b.ol.map((x, i) => <li key={i}>{x}</li>)}</ol>;
   return (
-    <div className="my-2.5 max-w-3xl overflow-hidden rounded-md border border-border bg-card">
+    <div className="my-2.5 max-w-3xl overflow-hidden rounded-md border border-garis-kepala bg-card">
       <table className="w-full border-collapse text-xs">
         <thead>
-          <tr className="border-b border-border bg-muted text-left font-semibold text-foreground">
+          <tr className="border-b border-garis-kepala bg-muted text-left font-semibold text-foreground">
             <th className="px-3 py-1.5">{b.kepala[0]}</th>
             <th className="px-3 py-1.5">{b.kepala[1]}</th>
           </tr>
         </thead>
         <tbody>
           {b.tabel.map((r, i) => (
-            <tr key={i} className="border-b border-border/60 last:border-b-0">
+            <tr key={i} className="border-b border-garis last:border-b-0">
               <td className="px-3 py-1.5 align-top font-semibold whitespace-nowrap text-foreground">{r[0]}</td>
               <td className="px-3 py-1.5 align-top text-foreground/90">{r[1]}</td>
             </tr>
@@ -360,7 +361,7 @@ function VersiAplikasi() {
     else setPesan("Belum bisa memeriksa versi baru. Periksa koneksi internet Anda, lalu coba lagi.");
   };
   return (
-    <div className="mt-3 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted px-4 py-3" data-slot="versi-aplikasi">
+    <div className="mt-4 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted px-4 py-3" data-slot="versi-aplikasi">
       <div>
         <div className="text-xs font-semibold text-foreground">KasirJet{versi ? ` versi ${versi}` : ""}</div>
         <div className="mt-0.5 text-xs text-muted-foreground" aria-live="polite">
@@ -384,7 +385,7 @@ export function Panduan() {
     area.current?.querySelector(`#pnd-${id}`)?.scrollIntoView({ block: "start" });
   };
   return (
-    <div className="pnd flex h-full gap-2 bg-muted/40 p-2 font-sans text-xs text-foreground">
+    <div className="pnd flex h-full gap-3 bg-muted/40 px-tepi pt-tepi-atas pb-3 font-sans text-xs text-foreground">
       <nav className="pnd-isi flex w-64 flex-none flex-col overflow-hidden rounded-md border border-border bg-card" aria-label="Daftar isi">
         <div className="pnd-isi-judul border-b border-border bg-muted/70 px-3 py-2 text-xs font-semibold text-foreground">Daftar Isi</div>
         <ul className="m-0 list-none divide-y divide-border/50 overflow-auto p-1">
@@ -406,13 +407,13 @@ export function Panduan() {
           ))}
         </ul>
       </nav>
-      <div className="pnd-area min-w-0 flex-1 overflow-auto rounded-md border border-border bg-card px-6 pt-4 pb-12 text-sm leading-relaxed" ref={area}>
-        <h1 className="text-lg font-bold text-foreground">Panduan Penggunaan</h1>
+      <div className="pnd-area min-w-0 flex-1 overflow-auto rounded-md border border-border bg-card px-6 pt-5 pb-12 text-sm leading-relaxed" ref={area}>
+        <h1 className="font-heading text-xl font-extrabold text-foreground">Panduan Penggunaan</h1>
         <p className="pnd-awal mt-1 text-xs text-muted-foreground">Panduan ini untuk pemilik toko dan kasir. Klik judul di daftar isi untuk membuka bagian yang Anda perlukan.</p>
         <VersiAplikasi />
         {BAGIAN.map((b, i) => (
           <section key={b.id} id={`pnd-${b.id}`}>
-            <h2 className="mt-6 mb-2 border-b border-border pb-1 text-sm font-semibold text-foreground">{i + 1}. {b.judul}</h2>
+            <h2 className="mt-8! mb-3! max-w-3xl border-b border-border pb-2 font-heading text-base font-bold text-foreground">{i + 1}. {b.judul}</h2>
             {b.isi.map((x, k) => <Isi key={k} b={x} />)}
           </section>
         ))}

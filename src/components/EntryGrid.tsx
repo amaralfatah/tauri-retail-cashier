@@ -12,9 +12,14 @@ export interface EntryGridCol {
 }
 
 export const GRID_TH =
-  "sticky top-0 z-20 h-8! truncate border-r border-b border-foreground/20 border-b-foreground/25 bg-muted px-2! py-0! text-xs font-semibold tracking-tight text-foreground select-none last:border-r-0";
+  "sticky top-0 z-20 h-8! truncate border-r border-b border-garis border-b-garis-kepala bg-muted px-2! max-[900px]:px-1! py-0! text-xs font-semibold tracking-tight text-foreground select-none last:border-r-0";
 
-/** Hitung jumlah baris kosong pengisi agar tabel entry selalu memenuhi tinggi kontainer dengan rapi. */
+/** Ruang untuk baris di dalam tabel, tanpa bingkai, bilah gulir mendatar, dan kepalanya. Dibulatkan ke bawah supaya bilah gulir tidak muncul karena pecahan piksel. */
+export function ruangBaris(el: HTMLElement, headH: number): number {
+  return Math.floor(el.getBoundingClientRect().height) - (el.offsetHeight - el.clientHeight) - headH;
+}
+
+/** Hitung jumlah baris kosong pengisi, dan tinggi tiap baris (`--tinggi-baris`) supaya baris terakhir berhenti tepat di bingkai bawah. */
 export function useEntryMinRows(
   gridRef: React.RefObject<HTMLDivElement | null>,
   rowH = 28,
@@ -26,8 +31,11 @@ export function useEntryMinRows(
     const el = gridRef.current;
     if (!el) return;
     const update = () => {
-      const avail = el.clientHeight - 2 - headH;
-      if (avail > 0) setMinRows(Math.max(1, Math.floor(avail / rowH)));
+      const avail = ruangBaris(el, headH);
+      if (avail <= 0) return;
+      const n = Math.max(1, Math.floor(avail / rowH));
+      setMinRows(n);
+      el.style.setProperty("--tinggi-baris", `${avail / n}px`);
     };
     update();
     const ro = new ResizeObserver(update);
@@ -83,7 +91,7 @@ export function GridKodeInput({
         autoComplete="off"
         {...rest}
         className={cn(
-          "h-full w-full border-0 bg-transparent px-1.5 py-0 text-sm text-foreground outline-none",
+          "h-full w-full border-0 bg-transparent px-2! max-[900px]:px-1! py-0 text-sm text-foreground outline-none",
           tampilCari && "pr-6!",
           className,
         )}
@@ -212,7 +220,8 @@ export function EntryGrid({
       const gaya = window.getComputedStyle(th);
       ctx.font = `${gaya.fontWeight} ${gaya.fontSize} ${gaya.fontFamily}`;
       // Kolom yang sengaja dipersempit pengguna dibiarkan sesuai pilihannya.
-      const min = cols.map((c, i) => (colWidths[i] < c.width - 0.5 ? 0 : Math.ceil(ctx.measureText(c.label).width) + 20));
+      const jarak = parseFloat(gaya.paddingLeft) + parseFloat(gaya.paddingRight) + 4;
+      const min = cols.map((c, i) => (colWidths[i] < c.width - 0.5 ? 0 : Math.ceil(ctx.measureText(c.label).width) + jarak));
       setSempit(lebarSempit(colWidths, min, el.clientWidth));
     };
     ukur();
@@ -478,7 +487,7 @@ export function EntryGrid({
       onMouseDownCapture={handleMouseDownCapture}
       onBlurCapture={handleBlurCapture}
       className={cn(
-        "tp-scroll-always relative size-full rounded-md border border-border bg-card font-sans text-foreground outline-none [&>[data-slot=table-container]]:overflow-visible [&_td]:py-0! [&_th]:py-0!",
+        "tp-scroll tp-tabel tp-isian relative size-full rounded-md border border-garis-kepala bg-card font-sans text-foreground outline-none [&>[data-slot=table-container]]:overflow-visible [&_td]:py-0! [&_th]:py-0!",
         cellStyles && "tj-grid vb-modern",
         className,
       )}
@@ -497,8 +506,8 @@ export function EntryGrid({
                 className={cn(
                   GRID_TH,
                   h.align === "right" ? "text-right" : h.align === "center" ? "text-center" : "text-left",
-                  // Kepala kolom sel aktif: latar abu, teks tetap warna biasa. Garis bawahnya (1px) ikut biru karena menutupi 1px atas bingkai sel aktif.
-                  activeCol === i && "bg-[color-mix(in_oklab,var(--foreground)_7%,var(--muted))]! border-b-ring!",
+                  // Kepala kolom sel aktif: latar satu tingkat lebih gelap, teks tetap warna biasa. Garis bawahnya (1px) ikut biru karena menutupi 1px atas bingkai sel aktif.
+                  activeCol === i && "bg-[color-mix(in_oklab,var(--primary)_15%,var(--muted))]! border-b-ring!",
                 )}
               >
                 {h.label}

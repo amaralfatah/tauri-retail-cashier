@@ -104,7 +104,7 @@ export function renderModern(c: VbCtrl, b: BindObj, g: Geom): ReactNode {
       const variant = b.variant ?? "outline";
       return (
         <Button type="button" variant={variant} data-variant={variant} disabled={b.disabled} onClick={b.onClick} style={extra}
-          className={cn(ISI, "gap-0.5 px-1", variant === "outline" && "bg-background shadow-xs", b.className)}>
+          className={cn(ISI, "gap-0.5 px-1", b.className)}>
           <Caption text={cap} />
           {b.children}
         </Button>
@@ -229,11 +229,11 @@ export function renderModern(c: VbCtrl, b: BindObj, g: Geom): ReactNode {
         {...(b.value !== undefined ? { value: String(b.value) } : {})} />
     );
   }
-  if (/ProgressBar/.test(cls)) return <div style={extra} className={cn("h-full w-full overflow-hidden rounded-full bg-muted", b.className)} />;
+  if (/ProgressBar/.test(cls)) return <div style={extra} className={cn("h-full w-full overflow-hidden rounded-xs bg-muted", b.className)} />;
   // ListView / tabel / OCX lain: kotak penampung.
   return (
     <div style={extra} className={cn("relative h-full w-full overflow-auto rounded-md border bg-card", b.className)}>
-      {b.children ?? <span className="absolute top-1 left-1.5 text-2xs text-muted-foreground">{cls.split(".").pop()} · {c.name}</span>}
+      {b.children ?? <span className="absolute top-1 left-1.5 text-2xs text-muted-foreground">{cls.split(".").pop()} {c.name}</span>}
     </div>
   );
 }

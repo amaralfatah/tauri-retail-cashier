@@ -93,7 +93,7 @@ export function OpsiTextDialog(props: { nama: string; onClose: () => void; onSim
     >
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <Label htmlFor="eks-path" className="text-xs text-muted-foreground">Lokasi File</Label>
+          <Label htmlFor="eks-path" className="text-xs">Lokasi File</Label>
           <InputGroup className="h-8">
             <InputGroupInput id="eks-path" data-vb="txtFileName" className="text-xs" value={path} onChange={(e) => setPath(e.target.value)} />
             <InputGroupAddon align="inline-end">
@@ -103,12 +103,12 @@ export function OpsiTextDialog(props: { nama: string; onClose: () => void; onSim
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="eks-kol" className="text-xs text-muted-foreground">Pemisah Kolom</Label>
-            <Input id="eks-kol" data-vb="txtFieldDelimiter" className="h-8 text-xs font-mono" value={kol} onChange={(e) => setKol(e.target.value)} />
+            <Label htmlFor="eks-kol" className="text-xs">Pemisah Kolom</Label>
+            <Input id="eks-kol" data-vb="txtFieldDelimiter" className="h-8 text-xs" value={kol} onChange={(e) => setKol(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="eks-hal" className="text-xs text-muted-foreground">Pemisah Halaman</Label>
-            <Input id="eks-hal" data-vb="txtPageDelimiter" className="h-8 text-xs font-mono" value={hal} onChange={(e) => setHal(e.target.value)} placeholder="Opsional" />
+            <Label htmlFor="eks-hal" className="text-xs">Pemisah Halaman</Label>
+            <Input id="eks-hal" data-vb="txtPageDelimiter" className="h-8 text-xs" value={hal} onChange={(e) => setHal(e.target.value)} placeholder="Opsional" />
           </div>
         </div>
         <div className="flex flex-col gap-2 pt-1">

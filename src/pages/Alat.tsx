@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Kbd } from "@/components/ui/kbd";
@@ -21,6 +22,7 @@ import { PindahLama } from "./PindahLama";
 import { Checklist } from "./keuanganLib";
 import { KunciPusat, useKunciPusat } from "../components/KunciPusat";
 import { KomputerPusat } from "./KomputerPusat";
+import { DIALOG_ISI, DIALOG_KAKI } from "../components/KerangkaDialog";
 
 const TABS = ["Backup Data", "Restore Data", "Hapus Data", "Import Data", "SQL Editor", "Perbaiki Stok dan Harga", "Hapus Transaksi", "Komputer Pusat"];
 /** Tab yang hanya bisa dipakai di komputer Pusat (perintahnya "Khusus Pusat"): terkunci di komputer kasir. */
@@ -222,8 +224,8 @@ export function Alat() {
   const jenisNama = jenisImpor.find((j) => j.kunci === imporPick)?.nama ?? "";
 
   return (
-    <div className="vb-modern flex h-full min-h-0 flex-col justify-between bg-background p-3 font-sans text-xs text-foreground" data-form="FrmZAlat">
-      <div className="flex min-h-0 flex-1 flex-col">
+    <div className="vb-modern flex h-full min-h-0 flex-col justify-between bg-background font-sans text-xs text-foreground" data-form="FrmZAlat">
+      <div className="flex min-h-0 flex-1 flex-col px-tepi pt-tepi-atas pb-3">
         <div className="flex flex-wrap gap-1 border-b border-border" data-vb="xTab" role="tablist" aria-label="Alat">
           {URUT_TAB.map((i) => {
             const t = TABS[i];
@@ -257,12 +259,12 @@ export function Alat() {
             <div className="flex flex-col gap-3.5" data-vb="picTab(0)">
               <div className="flex flex-col gap-1.5" data-vb="tLokasiData">
                 <Label className="text-xs font-medium text-foreground">Lokasi Database</Label>
-                <Input aria-label="Lokasi Database" readOnly value={lokasi} className="h-8 bg-muted font-mono text-xs" />
+                <Input aria-label="Lokasi Database" readOnly value={lokasi} className="h-8 bg-muted text-xs" />
               </div>
               <div className="flex flex-col gap-1.5" data-vb="tLokasiBackup">
                 <Label className="text-xs font-medium text-foreground">Lokasi Backup</Label>
                 <div className="flex gap-1.5">
-                  <Input aria-label="Lokasi Backup" value={folder} onChange={(e) => { setFolder(e.target.value); folderBackup.set(e.target.value); }} className="h-8 flex-1 font-mono text-xs" />
+                  <Input aria-label="Lokasi Backup" value={folder} onChange={(e) => { setFolder(e.target.value); folderBackup.set(e.target.value); }} className="h-8 flex-1 text-xs" />
                   <Button
                     type="button"
                     variant="outline"
@@ -302,12 +304,12 @@ export function Alat() {
             <div className="flex flex-col gap-3.5" data-vb="picTab(1)">
               <div className="flex flex-col gap-1.5" data-vb="tLokasiDataRestore">
                 <Label className="text-xs font-medium text-foreground">Lokasi Database</Label>
-                <Input aria-label="Lokasi Database" readOnly value={lokasi} className="h-8 bg-muted font-mono text-xs" />
+                <Input aria-label="Lokasi Database" readOnly value={lokasi} className="h-8 bg-muted text-xs" />
               </div>
               <div className="flex flex-col gap-1.5" data-vb="tFileBackup">
                 <Label className="text-xs font-medium text-foreground">File Backup yang Akan Dipulihkan</Label>
                 <div className="flex gap-1.5">
-                  <Input aria-label="File Backup yang Akan Dipulihkan" value={fileRestore} onChange={(e) => setFileRestore(e.target.value)} placeholder="Pilih file backup..." className="h-8 flex-1 font-mono text-xs" />
+                  <Input aria-label="File Backup yang Akan Dipulihkan" value={fileRestore} onChange={(e) => setFileRestore(e.target.value)} placeholder="Pilih file backup..." className="h-8 flex-1 text-xs" />
                   <Button type="button" variant="outline" size="default" data-vb="cOpenBackup" className="h-8 px-2.5 text-xs" title="Pilih file backup" aria-label="Pilih file backup" onClick={() => void bukaDaftar()}>
                     ...
                   </Button>
@@ -399,13 +401,13 @@ export function Alat() {
                 Pakai alat di bawah ini kalau stok akhir tidak cocok atau harga pokok di laporan laba rugi terlihat janggal.
               </p>
               <div className="flex flex-col gap-2 sm:max-w-sm">
-                <Button type="button" variant="outline" size="default" data-vb="cHitungUlangStok" className="h-9 justify-start px-3.5 text-xs font-medium" onClick={hitungStok}>
+                <Button type="button" variant="outline" size="default" data-vb="cHitungUlangStok" className="h-8 justify-start px-3.5 text-xs font-medium" onClick={hitungStok}>
                   Hitung Ulang Stok Akhir Barang
                 </Button>
-                <Button type="button" variant="outline" size="default" data-vb="cRepairLaba" className="h-9 justify-start px-3.5 text-xs font-medium" onClick={sinkronHarga}>
+                <Button type="button" variant="outline" size="default" data-vb="cRepairLaba" className="h-8 justify-start px-3.5 text-xs font-medium" onClick={sinkronHarga}>
                   Perbaiki Harga Beli di Penjualan
                 </Button>
-                <Button type="button" variant="outline" size="default" data-vb="cSinkronJual" className="h-9 justify-start px-3.5 text-xs font-medium" onClick={sinkronJual}>
+                <Button type="button" variant="outline" size="default" data-vb="cSinkronJual" className="h-8 justify-start px-3.5 text-xs font-medium" onClick={sinkronJual}>
                   Hapus Transaksi Penjualan Tanpa Barang
                 </Button>
               </div>
@@ -427,18 +429,18 @@ export function Alat() {
                 </div>
                 <div className="flex flex-col gap-1" data-vb="tNoTrans">
                   <Label className="text-xs font-medium text-foreground">No. Transaksi</Label>
-                  <Input aria-label="No. Transaksi" value={noTrans} onChange={(e) => setNoTrans(e.target.value)} placeholder="Semua nomor" className="h-7 text-xs" />
+                  <Input aria-label="No. Transaksi" value={noTrans} onChange={(e) => setNoTrans(e.target.value)} placeholder="Semua nomor" className="h-8 text-xs" />
                 </div>
-                <div className="flex items-end gap-1.5">
+                <div className="flex items-end gap-2">
                   <div className="flex flex-col gap-1" data-vb="dtTgl1">
                     <Label className="text-xs font-medium text-foreground">Dari</Label>
-                    <InputTanggal aria-label="Dari" value={tgl1} onChange={(e) => e.target.value && setTgl1(e.target.value)} className="h-7 w-32 text-xs tabular-nums" />
+                    <InputTanggal aria-label="Dari" value={tgl1} onChange={(e) => e.target.value && setTgl1(e.target.value)} className="h-8 w-32 text-xs tabular-nums" />
                   </div>
                   <div className="flex flex-col gap-1" data-vb="dtTgl2">
                     <Label className="text-xs font-medium text-foreground">Sampai</Label>
-                    <InputTanggal aria-label="Sampai" value={tgl2} onChange={(e) => e.target.value && setTgl2(e.target.value)} className="h-7 w-32 text-xs tabular-nums" />
+                    <InputTanggal aria-label="Sampai" value={tgl2} onChange={(e) => e.target.value && setTgl2(e.target.value)} className="h-8 w-32 text-xs tabular-nums" />
                   </div>
-                  <Button type="button" variant="outline" size="sm" data-vb="cTampil" className="h-7 px-3 text-xs font-medium" onClick={() => void tampil()}>
+                  <Button type="button" variant="outline" size="sm" data-vb="cTampil" className="h-8 px-3 text-xs font-medium" onClick={() => void tampil()}>
                     Tampilkan
                   </Button>
                 </div>
@@ -474,8 +476,8 @@ export function Alat() {
         </div>
       </div>
 
-      <div className="mt-3 flex justify-end">
-        <Button type="button" variant="outline" size="default" data-vb="cTutup" disabled={sibuk} className="h-8 gap-1.5 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => go("home")}>
+      <div className="flex justify-end border-t border-border bg-bilah px-tepi py-2.5">
+        <Button type="button" variant="outline" size="default" data-vb="cTutup" disabled={sibuk} className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={() => go("home")}>
           <span>Tutup</span>
           <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
         </Button>
@@ -485,8 +487,8 @@ export function Alat() {
       {pindahLama && <PindahLama onClose={() => setPindahLama(false)} />}
       {periode && (
         <ModalFrame title="Pilih Periode Hapus Data" width={360} onClose={() => setPeriode(null)}>
-          <div className="flex flex-col gap-3.5 p-4 font-sans text-xs text-foreground" data-form="FrmZAlatTgl">
-            <div className="grid grid-cols-2 gap-2.5">
+          <div className="flex flex-col font-sans text-xs text-foreground" data-form="FrmZAlatTgl">
+            <div className={cn("grid grid-cols-2 gap-3", DIALOG_ISI)}>
               <div className="flex flex-col gap-1" data-vb="dtTgl1">
                 <Label className="text-xs font-medium text-foreground">Dari Tanggal</Label>
                 <InputTanggal aria-label="Dari Tanggal" value={periode.dari} onChange={(e) => e.target.value && setPeriode((p) => p && { ...p, dari: e.target.value })} className="h-8 text-xs tabular-nums" />
@@ -496,7 +498,7 @@ export function Alat() {
                 <InputTanggal aria-label="Sampai Tanggal" value={periode.sampai} onChange={(e) => e.target.value && setPeriode((p) => p && { ...p, sampai: e.target.value })} className="h-8 text-xs tabular-nums" />
               </div>
             </div>
-            <div className="flex justify-end gap-2 border-t border-border pt-3">
+            <div className={DIALOG_KAKI}>
               <Button type="button" variant="outline" size="default" className="h-8 px-3 text-xs" onClick={() => setPeriode(null)}>Batal</Button>
               <Button type="button" variant="default" size="default" data-vb="cOK" className="h-8 px-4 text-xs font-semibold" onClick={() => { const p = periode; setPeriode(null); hapusData(p); }}>
                 Lanjutkan
@@ -508,8 +510,8 @@ export function Alat() {
       {daftarBackup && (
         <ModalFrame
           title="File Backup"
-          width={560}
-          height={340}
+          width={600}
+          height={380}
           onClose={() => setDaftarBackup(null)}
           footer={
             <>
@@ -530,9 +532,9 @@ export function Alat() {
             </>
           }
         >
-          <div className="h-full min-h-0 p-2">
+          <div className="h-full min-h-0">
             {daftarBackup.length === 0
-              ? <p className="p-3 text-sm text-muted-foreground">Belum ada file backup di folder ini. Klik Pilih File Lain… untuk memilih file backup dari folder lain.</p>
+              ? <p className="text-sm text-muted-foreground">Belum ada file backup di folder ini. Klik Pilih File Lain… untuk memilih file backup dari folder lain.</p>
               : <VbGrid cols={[
                 { title: "No", width: 42, align: "right", render: (_r: FileBackup, i: number) => i + 1 },
                 { title: "Nama File", width: 260, render: (r: FileBackup) => r.nama },
@@ -546,17 +548,17 @@ export function Alat() {
       {impor && <ImporExcel jenis={imporPick} nama={jenisNama} onClose={() => setImpor(false)} />}
       {hasilSql && (
         <ModalFrame title="SQL Editor" width={640} onClose={() => setHasilSql(null)}>
-          <div className="tp-scroll-always max-h-80 p-2 font-sans text-xs text-foreground">
+          <div className={cn("tp-scroll max-h-96 font-sans text-xs text-foreground", DIALOG_ISI)}>
             <Table className="border-collapse">
               <TableHeader>
-                <TableRow className="border-b border-border bg-muted hover:bg-muted">
-                  {hasilSql.kolom.map((k) => <TableHead key={k} className="h-7 border-r border-border px-2 text-xs font-semibold text-foreground last:border-r-0">{k}</TableHead>)}
+                <TableRow className="border-b border-garis-kepala bg-muted hover:bg-muted">
+                  {hasilSql.kolom.map((k) => <TableHead key={k} className="h-7 border-r border-garis px-2 text-xs font-semibold text-foreground last:border-r-0">{k}</TableHead>)}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {hasilSql.baris.map((r, i) => (
-                  <TableRow key={i} className="border-b border-border">
-                    {r.map((c, j) => <TableCell key={j} className="h-6.5 border-r border-border px-2 py-0 whitespace-nowrap last:border-r-0">{c == null ? "" : String(c)}</TableCell>)}
+                  <TableRow key={i} className="border-b border-garis">
+                    {r.map((c, j) => <TableCell key={j} className="h-6.5 border-r border-garis px-2 py-0 whitespace-nowrap last:border-r-0">{c == null ? "" : String(c)}</TableCell>)}
                   </TableRow>
                 ))}
               </TableBody>

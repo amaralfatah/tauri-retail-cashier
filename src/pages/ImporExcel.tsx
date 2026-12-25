@@ -71,7 +71,7 @@ export function ImporExcel(props: { jenis: string; nama: string; onClose: () => 
     >
       <div className="flex h-full min-h-0 flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <Label htmlFor="impor-path" className="text-xs text-muted-foreground">File Excel / CSV (.xlsx, .xls, .csv)</Label>
+          <Label htmlFor="impor-path" className="text-xs">File Excel / CSV (.xlsx, .xls, .csv)</Label>
           <InputGroup className="h-8">
             <InputGroupInput
               id="impor-path"

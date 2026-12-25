@@ -121,6 +121,7 @@ daftar_perintah![
     db_path,
     auth::login,
     auth::login_bawaan,
+    auth::akun_awal,
     auth::logout,
     auth::current_user,
     auth::restore_session,

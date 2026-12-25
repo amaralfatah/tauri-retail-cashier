@@ -75,7 +75,7 @@ export function Laporan(props: { initial?: Tab }) {
 
   // Nama layar di status bar mengikuti laporan yang sedang tampil.
   useEffect(() => {
-    if (jenis) setJudul?.(jenis.rincian.length > 1 ? `Laporan ${jenis.judul} · ${label}` : `Laporan ${jenis.judul}`);
+    if (jenis) setJudul?.(jenis.rincian.length > 1 ? `Laporan ${jenis.judul}, ${label}` : `Laporan ${jenis.judul}`);
   }, [jenis, label, setJudul]);
 
   // Nama kelompok dan kategori untuk laporan stok.
@@ -269,7 +269,7 @@ export function Laporan(props: { initial?: Tab }) {
         <VbToolbar items={items} />
       </div>
 
-      <div className="no-print flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-muted/40 px-3 py-2 text-xs">
+      <div className="no-print flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-muted/40 px-tepi py-2.5 text-xs">
         <div className="flex items-center gap-1.5">
           <Label htmlFor="lap-jenis" className="text-xs font-semibold text-foreground">Laporan</Label>
           <NativeSelect id="lap-jenis" value={jenis.id} onChange={(e) => pindahJenis(e.target.value)} className="w-44">
@@ -313,8 +313,8 @@ export function Laporan(props: { initial?: Tab }) {
             <span className="font-semibold">No. Transaksi</span>
             <span className="flex h-8 items-center gap-1 rounded-md border border-isian bg-card pr-1 pl-2 font-medium tabular-nums">
               {pos.filter.notrans}
-              <Button type="button" variant="ghost" size="icon-xs" aria-label="Tampilkan semua nota" title="Tampilkan semua nota" onClick={() => setFilter("notrans", "")}>
-                <XIcon />
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Tampilkan semua nota" title="Tampilkan semua nota" onClick={() => setFilter("notrans", "")}>
+                <XIcon className="size-4" />
               </Button>
             </span>
           </span>
@@ -322,27 +322,27 @@ export function Laporan(props: { initial?: Tab }) {
       </div>
 
       {ring && (
-        <div className="no-print flex flex-wrap items-center justify-between gap-4 border-b border-border bg-display px-4 py-2 text-display-foreground">
+        <div className="no-print flex flex-wrap items-center justify-between gap-4 border-b border-border bg-display px-tepi py-2 text-display-foreground">
           <div className="flex flex-wrap items-center gap-5">
             {ring.lain.map((a, i) => (
               <div key={a.label} className="flex items-center gap-5">
                 {i > 0 && <div className="h-7 w-px bg-display-foreground/15" />}
                 <div className="flex flex-col">
-                  <span className="text-xs font-medium text-display-foreground/65">{a.label}</span>
-                  <span className="text-base font-bold text-display-foreground tabular-nums">{rows === null ? "…" : a.nilai}</span>
+                  <span className="text-xs leading-4 font-medium text-display-foreground/80">{a.label}</span>
+                  <span className="angka text-2xl leading-none">{rows === null ? "…" : a.nilai}</span>
                 </div>
               </div>
             ))}
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xs font-medium text-display-foreground/70">{ring.utama.label}</span>
-            <span className="text-xl font-bold tabular-nums">{rows === null ? "…" : ring.utama.nilai}</span>
+            <span className="text-xs font-medium text-display-foreground/80">{ring.utama.label}</span>
+            <span className="angka -my-1 text-4xl leading-none">{rows === null ? "…" : ring.utama.nilai}</span>
           </div>
         </div>
       )}
 
       <div className={`lap-wrap flex min-h-0 flex-1 flex-col ${pratinjau ? "bg-muted/60" : ""}`}>
-        <div className="lap-scroll min-h-0 flex-1 overflow-auto p-2.5">
+        <div className="lap-scroll min-h-0 flex-1 overflow-auto px-tepi py-3">
           {err && <Alert>{err}</Alert>}
           {rows === null && !err && <div className="lap-layar-kosong">Memuat laporan…</div>}
           {ada && (pratinjau
@@ -355,15 +355,11 @@ export function Laporan(props: { initial?: Tab }) {
         </div>
       </div>
 
-      <div className="no-print flex flex-wrap items-center justify-between gap-x-4 border-t border-border bg-muted/40 px-3 py-1.5 text-xs font-semibold text-foreground">
+      <div className="no-print flex flex-wrap items-center justify-between gap-x-4 border-t border-border bg-muted/40 px-tepi py-1.5 text-xs font-semibold text-foreground">
         <span>
-          {rows === null
-            ? "Memuat laporan…"
-            : ring
-              ? [...ring.lain, ring.utama].map((a) => `${a.label} : ${a.nilai}`).join("  |  ")
-              : `${rows.length} baris`}
+          {rows === null ? "Memuat laporan…" : `${rows.length} baris`}
         </span>
-        <span className="text-muted-foreground tabular-nums">{riwayat.length > 0 ? "Klik Kembali untuk ke laporan sebelumnya  ·  " : ""}{periode}</span>
+        <span className="text-muted-foreground tabular-nums">{riwayat.length > 0 ? "Klik Kembali untuk ke laporan sebelumnya. " : ""}{periode}</span>
       </div>
 
       {dlgFilter && stok && (
@@ -405,8 +401,8 @@ function BatalkanNota(props: { nota: Row; onClose: () => void; onSelesai: (notra
       }>
       <div className="flex flex-col gap-3">
         <div className="rounded-md border border-border bg-muted px-3 py-2">
-          <div className="font-semibold tabular-nums">{no} · Rp {rp(nota.totaltrans)}</div>
-          <div className="text-xs text-muted-foreground">{tglID(nota.tgltrans)} · {String(nota.namapelanggan ?? nota.namapemasok ?? "")} · Kasir {String(nota.namakasir ?? "")}</div>
+          <div className="flex justify-between gap-3 font-semibold tabular-nums"><span>{no}</span><span>Rp {rp(nota.totaltrans)}</span></div>
+          <div className="text-xs text-muted-foreground">{[tglID(nota.tgltrans), nota.namapelanggan ?? nota.namapemasok, `Kasir ${nota.namakasir ?? ""}`].filter(Boolean).join(", ")}</div>
         </div>
         <p>Stok, kas, dan piutang atau hutangnya kembali seperti sebelum nota ini dibuat. Nota yang sudah dibatalkan tidak bisa dimunculkan lagi.</p>
         <div className="flex flex-col gap-1">

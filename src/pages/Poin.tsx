@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
@@ -9,6 +10,7 @@ import { useApp } from "../appContext";
 import { rp, tglID } from "../format";
 import { GridCol, ModalFrame, useMsgBox, useTopEscape, VbGrid } from "../vb/VbGrid";
 import { Alert } from "../components/Modal";
+import { DIALOG_ISI, DIALOG_KAKI } from "../components/KerangkaDialog";
 
 const num = (v: string) => Number(v.replace(/\./g, "").replace(",", ".")) || 0;
 
@@ -128,7 +130,7 @@ export function PoinMember(props: { kode?: string; onClose?: () => void }) {
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-foreground">Riwayat Poin Pelanggan</span>
         <div className="flex items-center gap-1.5">
-          <Label className="text-xs text-muted-foreground">Tampilkan</Label>
+          <Label className="text-xs">Tampilkan</Label>
           <div data-vb="tJmlData">
             <Input aria-label="Tampilkan" value={jml} onChange={(e) => setJml(e.target.value)} className="h-8 w-16 text-right text-xs tabular-nums" />
           </div>
@@ -150,21 +152,21 @@ export function PoinMember(props: { kode?: string; onClose?: () => void }) {
       </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-3 py-1.5">
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cBatal" className="h-8 border-destructive/40 bg-background px-2.5 text-xs font-medium text-destructive shadow-xs hover:bg-destructive/10 hover:text-destructive" onClick={batal}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-bilah px-tepi py-2.5">
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="destructive" size="default" data-vb="cBatal" className="h-8 px-2.5 text-xs font-semibold" onClick={batal}>
             Batal
           </Button>
-          <Button type="button" variant="outline" size="default" data-vb="cKoreksi" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => (member ? setKoreksi(true) : msg.alert("Isi dulu kode pelanggannya."))}>
+          <Button type="button" variant="outline" size="default" data-vb="cKoreksi" className="h-8 px-2.5 text-xs font-medium" onClick={() => (member ? setKoreksi(true) : msg.alert("Isi dulu kode pelanggannya."))}>
             Koreksi Poin
           </Button>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={tutup}>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={tutup}>
             <span>Tutup</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
           </Button>
-          <Button type="button" variant="default" size="default" data-vb="cSimpan" disabled={!member} className="h-8 px-3.5 text-xs font-semibold shadow-xs" onClick={() => void simpan()}>
+          <Button type="button" variant="default" size="default" data-vb="cSimpan" disabled={!member} className="h-8 px-3.5 text-xs font-semibold" onClick={() => void simpan()}>
             Simpan
           </Button>
         </div>
@@ -199,16 +201,18 @@ function KoreksiPoin(props: { kode: string; poin: number; onClose: () => void; o
   };
   return (
     <ModalFrame title="Koreksi Poin Member" width={360} onClose={props.onClose}>
-      <div className="flex flex-col gap-3.5 p-4 font-sans text-xs text-foreground" data-form="FrmTransPoinKoreksi">
+      <div className="flex flex-col font-sans text-xs text-foreground" data-form="FrmTransPoinKoreksi">
+        <div className={cn("flex flex-col gap-3.5", DIALOG_ISI)}>
         <div className="flex flex-col gap-1" data-vb="tPoinJml">
-          <Label className="text-xs font-medium text-muted-foreground">Jumlah Poin Sekarang</Label>
+          <Label className="text-xs font-medium">Jumlah Poin Sekarang</Label>
           <Input aria-label="Jumlah Poin Sekarang" readOnly value={rp(props.poin)} className="h-8 bg-muted text-right text-xs font-bold tabular-nums" />
         </div>
         <div className="flex flex-col gap-1" data-vb="tPoinPenukaran">
           <Label className="text-xs font-medium text-foreground">Jumlah Poin Baru</Label>
           <Input aria-label="Jumlah Poin Baru" value={baru} onChange={(e) => setBaru(e.target.value)} className="h-8 text-right text-xs font-bold tabular-nums" />
         </div>
-        <div className="flex justify-end gap-2 border-t border-border pt-3">
+        </div>
+        <div className={DIALOG_KAKI}>
           <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={props.onClose}>
             <span>Tutup</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>

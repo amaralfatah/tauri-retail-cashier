@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -8,6 +7,7 @@ import { errText } from "../api";
 import { bacaVersi, bukaPembaruan, bukaUlangAplikasi, cekPembaruan, usePembaruan } from "../lib/pembaruan";
 import { bandingVersi, muatStatusPusat } from "../lib/statusPusat";
 import { ModalFrame, useMsgBox } from "../vb/VbGrid";
+import { IkonMenu } from "./IkonMenu";
 import { Alert } from "./Modal";
 import { PilihPusat, SambungBatal, tujuanPusat, useIzinPusat, type IsianPusat } from "./PilihPusat";
 
@@ -48,7 +48,7 @@ export function MasalahPusat(props: { k: StatusKomputer; onSambungUlang: () => v
   return (
     <div role="status" data-slot="masalah-pusat" className="flex flex-col gap-2.5 rounded-md border border-warning/40 bg-warning/15 p-3 text-xs text-foreground">
       <div className="flex items-start gap-2.5">
-        <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 flex-none text-warning" />
+        <IkonMenu nama="peringatan" className="size-5 text-warning-ikon" />
         <p className="whitespace-pre-line">{pesan}</p>
       </div>
       {err && <p role="alert" className="font-medium">{err}</p>}

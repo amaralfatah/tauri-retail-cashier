@@ -15,7 +15,7 @@ import { ImportFoto } from "./fotoBarang";
 import { PoinMember } from "./Poin";
 import { RiwayatStok } from "./RiwayatStok";
 import { getLocal } from "./localSettings";
-import { GridKosong, KEYS, loadAll, q2, statusText, useList } from "./masterLib";
+import { GridKosong, KEYS, loadAll, q2, statusText, teksKosong, useList } from "./masterLib";
 
 type Col = GridCol<Row>;
 const no: Col = { title: "No", width: 42, align: "right", render: (_, i) => i + 1 };
@@ -102,6 +102,13 @@ function MdList({ table }: { table: MasterTable }) {
   const { key, name } = KEYS[table];
 
   const [all, setAll] = useState<Row[]>([]);
+  // Pengaturan per komputer "Tampilkan semua barang begitu Data Barang atau Cari Barang dibuka": kalau mati, daftarnya baru diambil saat Anda mencari,
+  // menyaring, atau klik Muat Ulang. Sebelum itu cukup `jumlah`-nya, supaya layar kosong tidak dikira datanya hilang.
+  const langsung = table !== "mdbarang" || getLocal("tampilkanSemuaBarang") === "1";
+  const [diminta, setDiminta] = useState(langsung);
+  const [memuat, setMemuat] = useState(langsung);
+  const [dimuat, setDimuat] = useState(false);
+  const [jumlah, setJumlah] = useState<number | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [kel, setKel] = useState("");
   const [kat, setKat] = useState("");
@@ -135,24 +142,20 @@ function MdList({ table }: { table: MasterTable }) {
     ];
   }, [table, cfg.cols, kelMap]);
 
-  // Pengaturan per komputer "Tampilkan semua barang begitu Data Barang dibuka": kalau mati, daftar kosong sampai Muat Ulang atau filter.
-  const langsung = table !== "mdbarang" || getLocal("tampilkanSemuaBarang") === "1";
-  const [memuat, setMemuat] = useState(langsung);
   const seq = useRef(0);
   const load = useCallback(() => {
     const n = ++seq.current;
     setMemuat(true);
     const sort = urut ? URUT.find((u) => u[0] === urut)![1] : table === "mdbarang" ? URUT_AWAL : isSimple ? key : `${key},${name}`;
     loadAll(table, table === "mdbarang" ? { kelompok: kel, kategori: kat, sort } : { sort })
-      .then((r) => { if (n === seq.current) setAll(r); })
-      .catch((e) => msg.alert(errText(e)))
+      .then((r) => { if (n === seq.current) { setAll(r); setDimuat(true); } })
+      .catch((e) => { if (n === seq.current) setDiminta(false); msg.alert(errText(e)); })
       .finally(() => { if (n === seq.current) setMemuat(false); });
   }, [table, kel, kat, urut, key, name, isSimple]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pertama = useRef(!langsung);
   useEffect(() => {
-    if (pertama.current) { pertama.current = false; return; }
-    load();
-  }, [load]);
+    if (diminta) return load();
+    api.masterList(table, { limit: 1 }).then((r) => setJumlah(r.total)).catch(() => undefined);
+  }, [diminta, load, table]);
 
   // Kotak cari cepat: menyaring daftar yang sudah dimuat sambil mengetik.
   const [cari, setCari] = useState("");
@@ -162,6 +165,7 @@ function MdList({ table }: { table: MasterTable }) {
     const id = window.setTimeout(() => setCariTunda(cari.trim().toLowerCase()), 200);
     return () => window.clearTimeout(id);
   }, [cari]);
+  useEffect(() => { if (cariTunda || kel || kat || urut) setDiminta(true); }, [cariTunda, kel, kat, urut]);
 
   const modalOpen = !!(edit || showFilter || poinKode || importFoto || riwayat);
   useEffect(() => {
@@ -248,14 +252,7 @@ function MdList({ table }: { table: MasterTable }) {
 
   // Pilihan kelompok tidak mempersempit daftar kategori (di EXE asli tidak ada kode yang melakukannya).
   const katList = kategori;
-  const isFiltered = Boolean(cariTunda || (table === "mdkategori" && kel) || Object.values(filter).some(Boolean));
-  const kosongTeks = memuat && all.length === 0
-    ? `Memuat ${cfg.title}…`
-    : isFiltered
-    ? `Tidak ada ${cfg.title} yang cocok. Ubah kata kunci atau filternya.`
-    : all.length === 0 && !langsung
-      ? "Klik Refresh untuk menampilkan barang."
-      : `Belum ada ${cfg.title}. Klik Baru untuk menambah.`;
+  const isFiltered = Boolean(cariTunda || kel || kat || Object.values(filter).some(Boolean));
 
   const kotakCari = (
     <div className="ml-auto flex items-center gap-1.5" data-vb="tCari">
@@ -277,7 +274,7 @@ function MdList({ table }: { table: MasterTable }) {
       <div data-vb="tbMenu">
         <VbToolbar items={toolItems} />
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-muted/40 px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-muted/40 px-tepi py-2.5 text-xs">
         {(table === "mdbarang" || table === "mdkategori") && (
           <div className="flex items-center gap-1.5" data-vb="cKelompokNama">
             <Label className="text-xs font-semibold text-foreground">Kelompok</Label>
@@ -307,8 +304,8 @@ function MdList({ table }: { table: MasterTable }) {
         )}
         {kotakCari}
       </div>
-      <div className="min-h-0 flex-1 p-2.5" data-vb="lsData">
-        <GridKosong kosong={rows.length === 0} teks={kosongTeks}>
+      <div className="min-h-0 flex-1 px-tepi py-3" data-vb="lsData">
+        <GridKosong kosong={rows.length === 0} teks={teksKosong(cfg.title, { dimuat: dimuat && !memuat, diminta: diminta || memuat, jumlah, disaring: isFiltered })}>
           <VbGrid
             cols={cols}
             rows={rows}
@@ -317,25 +314,10 @@ function MdList({ table }: { table: MasterTable }) {
             onSelect={setSel}
             onOpen={openEdit}
             onDelete={hapusRow}
+            dari={all.length}
+            ket="Enter mengubah, Del menghapus, Ctrl+C menyalin"
           />
         </GridKosong>
-      </div>
-      <div className="flex items-center justify-between gap-4 border-t border-border bg-muted/40 px-3 py-1.5 text-xs font-semibold text-foreground" data-vb="lblTotal">
-        <span className="tabular-nums">
-          Jumlah Data : {rp(rows.length)}
-          {isFiltered && rows.length !== all.length && (
-            <span className="ml-1 font-normal text-muted-foreground">dari {rp(all.length)}</span>
-          )}
-        </span>
-        {current ? (
-          <span className="truncate text-muted-foreground">
-            Terpilih: <strong className="text-foreground">{current[key]} — {current[name]}</strong>
-          </span>
-        ) : (
-          <span className="truncate font-normal text-muted-foreground">
-            ↑↓←→ Navigasi · Enter/F2 Ubah · Del Hapus · Ctrl+C Salin
-          </span>
-        )}
       </div>
       {msg.node}
       {file.node}

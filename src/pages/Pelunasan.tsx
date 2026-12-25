@@ -179,7 +179,7 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
 
   return (
     <div className="vb-modern flex size-full min-h-0 flex-col overflow-hidden bg-background font-sans text-foreground" data-form={FORM[jenis]}>
-      <div className="grid grid-cols-2 items-end gap-3 border-b bg-background px-3 py-1.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 items-end gap-3 border-b bg-background px-tepi pt-tepi-atas pb-3 sm:grid-cols-4">
         <div className="flex flex-col gap-1" data-vb="dtTglTrans">
           <Label className="flex items-center justify-between text-xs leading-4 font-medium text-foreground">
             <span>Tanggal</span>
@@ -225,35 +225,35 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b bg-display px-4 py-2 text-display-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b bg-display px-tepi py-2 text-display-foreground">
         <div className="flex items-center gap-4">
           <div className="flex flex-col">
-            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">
+            <span className="text-xs leading-4 font-medium text-display-foreground/80">
               {perTrans ? "Dipilih / Total" : "Jml. Kartu"}
             </span>
-            <span className="text-2xl leading-none font-bold tabular-nums">
+            <span className="angka text-2xl leading-none">
               {perTrans ? `${cek.size} / ${kartu.length}` : kartu.length}
             </span>
           </div>
           <div className="h-8 w-px bg-display-foreground/15" />
           <div className="flex flex-col">
-            <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">
+            <span className="text-xs leading-4 font-medium text-display-foreground/80">
               {piutang ? "Piutang Pelanggan" : "Hutang Supplier"}
             </span>
             <span className="text-sm font-semibold text-display-foreground/90">
               {kontak
-                ? `${kontak.nama} · ${perTrans ? "Centang transaksi yang dilunasi (Enter/klik ganda)" : "Isi nominal pelunasan di bawah"} · Alt+T ke tabel`
+                ? `${kontak.nama}. ${perTrans ? "Centang transaksi yang dilunasi" : "Isi jumlah pelunasan di bawah"}, atau tekan Alt+T untuk ke tabel.`
                 : `Tekan Alt+3 untuk memilih ${piutang ? "pelanggan" : "supplier"}`}
             </span>
           </div>
         </div>
         <div className="flex items-baseline gap-1.5">
           <span className="text-sm font-medium text-display-foreground/70 lg:text-base">Rp</span>
-          <span className="text-3xl leading-none font-bold tracking-tight tabular-nums lg:text-[2.5rem]">{rp(jumlahBayar > 0 ? jumlahBayar : total)}</span>
+          <span className="angka -my-1 text-4xl leading-none lg:text-5xl">{rp(jumlahBayar > 0 ? jumlahBayar : total)}</span>
         </div>
       </div>
 
-      <div className="relative min-h-0 flex-1 bg-muted/20 p-2.5" data-vb={perTrans ? "lsData" : "tdDetail"}>
+      <div className="relative min-h-0 flex-1 bg-muted/20 px-tepi py-2.5" data-vb={perTrans ? "lsData" : "tdDetail"}>
         {perTrans ? (
           <VbGrid
             cols={kolomCek}
@@ -281,13 +281,13 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 border-t border-border bg-card px-3 py-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 border-t border-border bg-card px-tepi py-2.5 sm:grid-cols-3">
         <div className="flex flex-col gap-1" data-vb={perTrans ? "tTotal" : "tTotalPiutang"}>
-          <Label className="text-xs font-medium text-muted-foreground">Total {jenis}</Label>
+          <Label className="text-xs leading-4 font-medium">Total {jenis}</Label>
           <Input aria-label={`Total ${jenis}`} readOnly value={rp(perTrans ? dicek : total)} className="h-8 bg-muted text-right text-sm font-bold tabular-nums" />
         </div>
         <div className="flex flex-col gap-1" data-vb={perTrans ? "tJmlBayar" : "tPelunasan"}>
-          <Label className="text-xs leading-4 font-medium text-foreground">Jml. Pelunasan</Label>
+          <Label className="text-xs leading-4 font-medium">Jml. Pelunasan</Label>
           {perTrans ? (
             <Input aria-label="Jumlah pelunasan" readOnly value={rp(dicek)} className="h-8 bg-muted text-right text-sm font-bold tabular-nums" />
           ) : (
@@ -300,24 +300,24 @@ export function Pelunasan({ jenis, jatuhTempo, awalKontak }: { jenis: PelunasanJ
           )}
         </div>
         <div className="flex flex-col gap-1" data-vb={perTrans ? "tJmlSisa" : "tSisa"}>
-          <Label className="text-xs font-medium text-muted-foreground">Kekurangan / Sisa</Label>
+          <Label className="text-xs leading-4 font-medium">Kekurangan / Sisa</Label>
           <Input aria-label="Kekurangan / Sisa" readOnly value={perTrans ? "0" : rp(nominal - total)} className="h-8 bg-muted text-right text-sm font-bold tabular-nums" />
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-3 py-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cBatal" className="h-8 border-destructive/40 bg-background px-2.5 text-xs font-medium text-destructive shadow-xs hover:bg-destructive/10 hover:text-destructive" onClick={batal}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-bilah px-tepi py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="destructive" size="default" data-vb="cBatal" className="h-8 px-2.5 text-xs font-semibold" onClick={batal}>
             <span>Batal</span>
-            <Kbd className="border border-destructive/35 bg-destructive/10 text-destructive">F1</Kbd>
+            <Kbd className="border border-destructive/35 bg-background text-destructive">F1</Kbd>
           </Button>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => go("home")}>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 px-2.5 text-xs font-medium" onClick={() => go("home")}>
             <span>Tutup</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
           </Button>
-          <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-semibold shadow-xs" onClick={() => void simpan()}>
+          <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-semibold" onClick={() => void simpan()}>
             <span>Simpan</span>
             <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">F4</Kbd>
           </Button>

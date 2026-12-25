@@ -1,6 +1,8 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { api, MasterTable, Row } from "../api";
+import { rp } from "../format";
 import { Bind, useVbForm, VbAnchor, VbCtrl, VbFormDef, VbPos } from "../vb/VbForm";
+import { LABEL_AKSI } from "../vb/VbGrid";
 
 /** Kolom kunci dan kolom nama tiap tabel master. */
 export const KEYS: Record<string, { key: string; name: string }> = {
@@ -111,8 +113,6 @@ export async function loadAll(table: MasterTable, opts: { kelompok?: string; kat
   }
 }
 
-/** Gaya tombol Hapus di form VB: tombol outline berteks merah (letaknya tetap, hanya warnanya). */
-export const HAPUS_MERAH = "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive";
 /** Tombol tutup: tulisan "Tutup" dengan chip Esc. */
 export const TUTUP = "Tutup [Esc]";
 
@@ -167,4 +167,16 @@ export function GridKosong(props: { kosong: boolean; teks: string; children: Rea
       )}
     </div>
   );
+}
+
+/**
+ * Teks untuk `GridKosong`. Selama daftarnya belum diambil (`dimuat` false), jangan bilang datanya tidak ada: sebut `jumlah` yang tersimpan
+ * dan cara menampilkannya. `diminta` = sedang diambil.
+ */
+export function teksKosong(apa: string, d: { dimuat: boolean; diminta: boolean; jumlah: number | null; disaring: boolean }): string {
+  if (!d.dimuat && d.diminta) return `Memuat ${apa}…`;
+  if (!d.dimuat && d.jumlah !== 0) {
+    return `${d.jumlah ? `Ada ${rp(d.jumlah)} ${apa}. ` : ""}Ketik di kotak cari, atau klik ${LABEL_AKSI.Refresh} untuk melihat semuanya.`;
+  }
+  return d.disaring ? `Tidak ada ${apa} yang cocok. Ubah kata kunci atau filternya.` : `Belum ada ${apa}. Klik Baru untuk menambah.`;
 }

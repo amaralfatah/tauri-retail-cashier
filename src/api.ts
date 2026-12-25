@@ -55,6 +55,8 @@ export interface AkunReset { iduser: string; nama: string; level: string }
 
 export const api = {
   login: (iduser: string, password: string) => invoke<User>("login", { iduser, password }),
+  /** Toko baru yang belum pernah dimasuki (hanya di komputer Pusat atau Tunggal). */
+  akunAwal: () => invoke<boolean>("akun_awal"),
   logout: () => invoke<void>("logout"),
   /** Lupa kata sandi Manager (hanya di komputer Pusat atau Tunggal). */
   resetDaftarManager: () => invoke<AkunReset[]>("reset_daftar_manager"),

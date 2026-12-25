@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ComponentProps, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDownIcon } from "lucide-react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -12,19 +13,34 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, errText, MasterTable, Row } from "../api";
 import { useApp } from "../appContext";
-import { rp } from "../format";
+import { bacaAngka, isiSatuan, rp, teksAngka } from "../format";
 import { formCaption } from "../vb/VbForm";
 import { GridCol, ModalFrame, useMsgBox, useTopEscape, VbGrid } from "../vb/VbGrid";
 import { berkasApi } from "../api/berkas";
 import { AlamatFoto, simpanFoto, useFotoBarang } from "./fotoBarang";
-import { distinct, GridKosong, HAPUS_MERAH, KEYS, kodeBarangBerikut, kodeUrut, loadAll, q2, useList } from "./masterLib";
+import { distinct, GridKosong, KEYS, kodeBarangBerikut, kodeUrut, loadAll, q2, useList } from "./masterLib";
+import { DIALOG_ISI, DIALOG_KAKI } from "../components/KerangkaDialog";
 
-/** Angka dari isian: angka dipakai apa adanya; teks memakai aturan Indonesia (titik pemisah ribuan, koma desimal). */
+/** Angka dari isian rupiah: angka dipakai apa adanya; teks memakai aturan Indonesia (titik pemisah ribuan, koma desimal). Untuk jumlah dan persen pakai `KotakJumlah`. */
 const n = (v: unknown): number => (typeof v === "number" ? v : Number(String(v ?? "").replace(/\./g, "").replace(",", ".")) || 0);
 const s = (v: unknown) => String(v ?? "");
 const fmt0 = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
 const fmt2 = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 const fmtNum = (v: unknown, rupiah = false) => (typeof v === "string" ? v : (rupiah ? fmt0 : fmt2).format(Number(v) || 0));
+
+/**
+ * Kotak jumlah atau persen, yang isinya boleh pecahan: 1.5 dan 1,5 sama-sama satu setengah. Seperti `NumInput`, titik ribuan hanya tampil saat kotaknya
+ * tidak dipakai. Kalau ikut tampil saat mengetik, 1.500 yang dihapus satu nolnya akan terbaca 1,5.
+ */
+function KotakJumlah({ nilai, isi, ...props }: Omit<ComponentProps<typeof Input>, "value" | "onChange"> & { nilai: unknown; isi: (v: number) => void }) {
+  const [teks, setTeks] = useState<string | null>(null);
+  return (
+    <Input {...props} inputMode="decimal" className="h-8 text-right text-xs tabular-nums" value={teks ?? fmtNum(n(nilai))}
+      onFocus={(e) => { const el = e.target; setTeks(teksAngka(n(nilai))); setTimeout(() => el.select(), 0); }}
+      onChange={(e) => { setTeks(e.target.value); isi(bacaAngka(e.target.value)); }}
+      onBlur={(e) => { setTeks(null); props.onBlur?.(e); }} />
+  );
+}
 
 /* =========================================================================
    FrmDataBarang (+ FrmDataBarangSatuan, FrmDataBarangHrgLevel, FrmDataBarangHrgTingkat)
@@ -74,7 +90,6 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
     const b = n(x.hrgbeli), j = Math.round(n(x.hrgjual)), nilai = j - b;
     return { ...x, hrgjual: j, marginnilai: nilai, marginpersen: b > 0 ? Math.round((nilai / b) * 10000) / 100 : 0 };
   });
-  const rapikan = (k: string) => () => setV((x) => ({ ...x, [k]: n(x[k]) }));
 
   const autoNomor = async (): Promise<string> => kodeBarangBerikut(await loadAll("mdbarang", {}), s(v.kodekelompok) + s(v.kodekategori));
   const isiKode = async () => {
@@ -136,13 +151,13 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
 
   return (
     <ModalFrame
-      title={orig ? `Edit Barang — ${orig}` : "Tambah Barang Baru"}
+      title={orig ? `Edit Barang ${orig}` : "Tambah Barang Baru"}
       width={840}
       onClose={props.onClose}
       footer={
         <>
-          <div className="mr-auto flex items-center gap-1.5">
-            <Button type="button" variant="outline" className={`h-8 text-xs ${HAPUS_MERAH}`} data-vb="cHapus" disabled={!orig} onClick={hapus}>
+          <div className="mr-auto flex items-center gap-2 [&>button]:min-w-24">
+            <Button type="button" variant="destructive" className="h-8 text-xs" data-vb="cHapus" disabled={!orig} onClick={hapus}>
               Hapus
             </Button>
             <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cBaru" onClick={() => { setOrig(null); setFotoKode(null); setV(newBarang()); }}>
@@ -178,12 +193,12 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
           {/* Identitas & Klasifikasi */}
           <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-kode" className="text-xs text-muted-foreground">Kode Barang <span className="text-destructive">*</span></Label>
+              <Label htmlFor="brg-kode" className="text-xs">Kode Barang <span className="text-destructive">*</span></Label>
               <InputGroup className="h-8">
                 <InputGroupInput
                   id="brg-kode"
                   data-vb="tKode"
-                  className="text-xs font-mono"
+                  className="text-xs tabular-nums"
                   value={s(v.kodebarang)}
                   onChange={(e) => set("kodebarang", e.target.value)}
                   onFocus={() => { if (!s(v.kodebarang).trim()) void isiKode(); }}
@@ -194,12 +209,12 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
               </InputGroup>
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-barcode" className="text-xs text-muted-foreground">Barcode</Label>
+              <Label htmlFor="brg-barcode" className="text-xs">Barcode</Label>
               <InputGroup className="h-8">
                 <InputGroupInput
                   id="brg-barcode"
                   data-vb="tBarcode"
-                  className="text-xs font-mono"
+                  className="text-xs tabular-nums"
                   value={s(v.barcode)}
                   onChange={(e) => set("barcode", e.target.value)}
                 />
@@ -210,25 +225,25 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
             </div>
 
             <div className="col-span-2 flex flex-col gap-1">
-              <Label htmlFor="brg-nama" className="text-xs text-muted-foreground">Nama Barang <span className="text-destructive">*</span></Label>
+              <Label htmlFor="brg-nama" className="text-xs">Nama Barang <span className="text-destructive">*</span></Label>
               <Input id="brg-nama" data-vb="tNama" className="h-8 text-xs" value={s(v.namabarang)} onChange={(e) => set("namabarang", e.target.value)} />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-kel" className="text-xs text-muted-foreground">Kelompok <span className="text-destructive">*</span></Label>
+              <Label htmlFor="brg-kel" className="text-xs">Kelompok <span className="text-destructive">*</span></Label>
               <div className="flex gap-1.5">
                 <NativeSelect id="brg-kel" size="sm" data-vb="cKeloimpokNama" className="min-w-0 flex-1" value={s(v.kodekelompok)} onChange={(e) => pickKel(e.target.value)}>
-                  <NativeSelectOption value="">— Pilih —</NativeSelectOption>
+                  <NativeSelectOption value="">Pilih</NativeSelectOption>
                   {kel.rows.map((r) => <NativeSelectOption key={r.kodekelompok} value={r.kodekelompok}>{r.namakelompok} ({r.kodekelompok})</NativeSelectOption>)}
                 </NativeSelect>
                 <Button type="button" variant="outline" size="sm" className="h-8 px-2 text-xs font-semibold" data-vb="cAddKelompok" onClick={() => setNested("mdkelompok")}>+</Button>
               </div>
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-kat" className="text-xs text-muted-foreground">Kategori <span className="text-destructive">*</span></Label>
+              <Label htmlFor="brg-kat" className="text-xs">Kategori <span className="text-destructive">*</span></Label>
               <div className="flex gap-1.5">
                 <NativeSelect id="brg-kat" size="sm" data-vb="cKategoriNama" className="min-w-0 flex-1" value={s(v.kodekategori)} onChange={(e) => set("kodekategori", e.target.value)}>
-                  <NativeSelectOption value="">— Pilih —</NativeSelectOption>
+                  <NativeSelectOption value="">Pilih</NativeSelectOption>
                   {katList.map((r) => <NativeSelectOption key={r.kodekategori} value={r.kodekategori}>{r.namakategori} ({r.kodekategori})</NativeSelectOption>)}
                 </NativeSelect>
                 <Button type="button" variant="outline" size="sm" className="h-8 px-2 text-xs font-semibold" data-vb="cAddKategori" onClick={() => setNested("mdkategori")}>+</Button>
@@ -236,20 +251,20 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-sat" className="text-xs text-muted-foreground">Satuan Dasar <span className="text-destructive">*</span></Label>
+              <Label htmlFor="brg-sat" className="text-xs">Satuan Dasar <span className="text-destructive">*</span></Label>
               <div className="flex gap-1.5">
                 <NativeSelect id="brg-sat" size="sm" data-vb="cSatuan" className="min-w-0 flex-1" value={s(v.kodesatuan)} onChange={(e) => set("kodesatuan", e.target.value)}>
-                  <NativeSelectOption value="">— Pilih —</NativeSelectOption>
+                  <NativeSelectOption value="">Pilih</NativeSelectOption>
                   {sat.rows.map((r) => <NativeSelectOption key={r.kodesatuan} value={r.kodesatuan}>{r.kodesatuan}</NativeSelectOption>)}
                 </NativeSelect>
                 <Button type="button" variant="outline" size="sm" className="h-8 px-2 text-xs font-semibold" data-vb="cAddSatuan" onClick={() => setNested("mdsatuan")}>+</Button>
               </div>
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-pem" className="text-xs text-muted-foreground">Supplier <span className="text-destructive">*</span></Label>
+              <Label htmlFor="brg-pem" className="text-xs">Supplier <span className="text-destructive">*</span></Label>
               <div className="flex gap-1.5">
                 <NativeSelect id="brg-pem" size="sm" data-vb="cPemasokNama" className="min-w-0 flex-1" value={s(v.kodepemasok)} onChange={(e) => set("kodepemasok", e.target.value)}>
-                  <NativeSelectOption value="">— Pilih —</NativeSelectOption>
+                  <NativeSelectOption value="">Pilih</NativeSelectOption>
                   {pem.rows.map((r) => <NativeSelectOption key={r.kodepemasok} value={r.kodepemasok}>{r.namapemasok}</NativeSelectOption>)}
                 </NativeSelect>
                 <Button type="button" variant="outline" size="sm" className="h-8 px-2 text-xs font-semibold" data-vb="cAddPemasok" onClick={() => setNested("mdpemasok")}>+</Button>
@@ -257,14 +272,14 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-jenis" className="text-xs text-muted-foreground">Jenis</Label>
+              <Label htmlFor="brg-jenis" className="text-xs">Jenis</Label>
               <NativeSelect id="brg-jenis" size="sm" data-vb="cJenis" className="w-full" value={s(v.jenis || "Barang")} onChange={(e) => set("jenis", e.target.value)}>
                 <NativeSelectOption value="Barang">Barang</NativeSelectOption>
                 <NativeSelectOption value="Jasa">Jasa</NativeSelectOption>
               </NativeSelect>
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-rak" className="text-xs text-muted-foreground">Lokasi Rak</Label>
+              <Label htmlFor="brg-rak" className="text-xs">Lokasi Rak</Label>
               <Input id="brg-rak" list="dl-rak" data-vb="cRak" className="h-8 text-xs" value={s(v.rak)} onChange={(e) => set("rak", e.target.value)} placeholder="Opsional" />
               <datalist id="dl-rak">{rakList.map((o) => <option key={o} value={o} />)}</datalist>
             </div>
@@ -272,18 +287,18 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
 
           {/* Harga & Margin */}
           <div className="rounded-md border border-border bg-muted/25 p-3">
-            <div className="mb-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Harga & Margin</div>
+            <div className="mb-2 text-xs font-semibold text-foreground">Harga dan Margin</div>
             <div className="grid grid-cols-4 gap-2.5">
               <div className="flex flex-col gap-1">
-                <Label htmlFor="brg-hbeli" className="text-xs text-muted-foreground">Harga Beli</Label>
+                <Label htmlFor="brg-hbeli" className="text-xs">Harga Beli</Label>
                 <Input id="brg-hbeli" data-vb="tHrgBeli" className="h-8 text-right text-xs tabular-nums" value={fmtNum(v.hrgbeli, true)} onChange={(e) => set("hrgbeli", e.target.value)} onBlur={hitungBeli} />
               </div>
               <div className="flex flex-col gap-1">
-                <Label htmlFor="brg-mp" className="text-xs text-muted-foreground">Margin (%)</Label>
-                <Input id="brg-mp" data-vb="tMarginPersen" className="h-8 text-right text-xs tabular-nums" value={fmtNum(v.marginpersen)} onChange={(e) => set("marginpersen", e.target.value)} onBlur={hitungPersen} />
+                <Label htmlFor="brg-mp" className="text-xs">Margin (%)</Label>
+                <KotakJumlah id="brg-mp" data-vb="tMarginPersen" nilai={v.marginpersen} isi={(x) => set("marginpersen", x)} onBlur={hitungPersen} />
               </div>
               <div className="flex flex-col gap-1">
-                <Label htmlFor="brg-mn" className="text-xs text-muted-foreground">Margin (Rp)</Label>
+                <Label htmlFor="brg-mn" className="text-xs">Margin (Rp)</Label>
                 <Input id="brg-mn" data-vb="tMarginNilai" className="h-8 text-right text-xs tabular-nums" value={fmtNum(v.marginnilai, true)} onChange={(e) => set("marginnilai", e.target.value)} onBlur={hitungNilai} />
               </div>
               <div className="flex flex-col gap-1">
@@ -296,19 +311,19 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
           {/* Stok */}
           <div className="grid grid-cols-4 gap-2.5">
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-sawal" className="text-xs text-muted-foreground">Stok Awal</Label>
-              <Input id="brg-sawal" data-vb="tStokAwal" disabled={!!orig} className="h-8 text-right text-xs tabular-nums" value={fmtNum(v.stokawal)} onChange={(e) => set("stokawal", e.target.value)} onBlur={rapikan("stokawal")} />
+              <Label htmlFor="brg-sawal" className="text-xs">Stok Awal</Label>
+              <KotakJumlah id="brg-sawal" data-vb="tStokAwal" disabled={!!orig} nilai={v.stokawal} isi={(x) => set("stokawal", x)} />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-smin" className="text-xs text-muted-foreground">Stok Min</Label>
-              <Input id="brg-smin" data-vb="tStokMin" className="h-8 text-right text-xs tabular-nums" value={fmtNum(v.stokmin)} onChange={(e) => set("stokmin", e.target.value)} onBlur={rapikan("stokmin")} />
+              <Label htmlFor="brg-smin" className="text-xs">Stok Min</Label>
+              <KotakJumlah id="brg-smin" data-vb="tStokMin" nilai={v.stokmin} isi={(x) => set("stokmin", x)} />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-smax" className="text-xs text-muted-foreground">Stok Max</Label>
-              <Input id="brg-smax" data-vb="tStokMax" className="h-8 text-right text-xs tabular-nums" value={fmtNum(v.stokmax)} onChange={(e) => set("stokmax", e.target.value)} onBlur={rapikan("stokmax")} />
+              <Label htmlFor="brg-smax" className="text-xs">Stok Max</Label>
+              <KotakJumlah id="brg-smax" data-vb="tStokMax" nilai={v.stokmax} isi={(x) => set("stokmax", x)} />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="brg-sakhir" className="text-xs text-muted-foreground">Stok Akhir</Label>
+              <Label htmlFor="brg-sakhir" className="text-xs">Stok Akhir</Label>
               <Input id="brg-sakhir" data-vb="tStokAkhir" disabled className="h-8 text-right text-xs font-semibold tabular-nums" value={q2(orig ? v.stokakhir : n(v.stokawal))} />
             </div>
           </div>
@@ -317,7 +332,7 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
         {/* Kolom Foto & Status */}
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label className="text-xs text-muted-foreground">Foto Barang</Label>
+            <Label className="text-xs">Foto Barang</Label>
             <div className="flex h-44 items-center justify-center overflow-hidden rounded-md border border-border bg-card p-2">
               {foto.src ? (
                 <img src={foto.src} alt="" className="max-h-full max-w-full object-contain" />
@@ -337,8 +352,8 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
               </Button>
               <Button
                 type="button"
-                variant="outline"
-                className={`h-8 text-xs ${HAPUS_MERAH}`}
+                variant="destructive"
+                className="h-8 text-xs"
                 data-vb="cDelFoto"
                 disabled={!foto.src}
                 onClick={() => {
@@ -405,7 +420,7 @@ function BarangSub(props: { kind: Sub; v: Row; orig: string | null; satuan: Row[
     }
     if (kind === "satuan") {
       for (const i of [1, 2, 3, 4, 5]) {
-        if (!n(o[`hrgsatuan${i}`]) && n(o[`hrgmultisatuan${i}`]) > 0 && n(o[`konversi${i}`]) > 0) o[`hrgsatuan${i}`] = Math.round(n(o[`hrgmultisatuan${i}`]) / n(o[`konversi${i}`]));
+        if (!n(o[`hrgsatuan${i}`]) && n(o[`hrgmultisatuan${i}`]) > 0) o[`hrgsatuan${i}`] = Math.round(n(o[`hrgmultisatuan${i}`]) / isiSatuan(n(o[`konversi${i}`])));
       }
     }
     return o;
@@ -415,14 +430,13 @@ function BarangSub(props: { kind: Sub; v: Row; orig: string | null; satuan: Row[
   const set = (k: string, val: unknown) => setW((x) => ({ ...x, [k]: val }));
   const bulat = (k: string) => () => setW((x) => ({ ...x, [k]: Math.round(n(x[k])) }));
 
-  const blurKonv = (i: number) => () => setW((x) => ({ ...x, [`konversi${i}`]: n(x[`konversi${i}`]) }));
   const blurPer = (i: number) => () => setW((x) => {
     const per = Math.round(n(x[`hrgsatuan${i}`]));
-    return { ...x, [`hrgsatuan${i}`]: per, [`hrgmultisatuan${i}`]: Math.round(n(x[`konversi${i}`]) * per) };
+    return { ...x, [`hrgsatuan${i}`]: per, [`hrgmultisatuan${i}`]: Math.round(isiSatuan(n(x[`konversi${i}`])) * per) };
   });
   const blurMulti = (i: number) => () => setW((x) => {
-    const m = Math.round(n(x[`hrgmultisatuan${i}`])), k = n(x[`konversi${i}`]);
-    return { ...x, [`hrgmultisatuan${i}`]: m, [`hrgsatuan${i}`]: k > 0 ? Math.round(m / k) : 0 };
+    const m = Math.round(n(x[`hrgmultisatuan${i}`])), k = isiSatuan(n(x[`konversi${i}`]));
+    return { ...x, [`hrgmultisatuan${i}`]: m, [`hrgsatuan${i}`]: Math.round(m / k) };
   });
 
   const simpan = async () => {
@@ -463,9 +477,9 @@ function BarangSub(props: { kind: Sub; v: Row; orig: string | null; satuan: Row[
     >
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-3 gap-2 rounded-md border border-border bg-muted/30 p-2.5 text-xs">
-          <div><span className="text-muted-foreground">Kode:</span> <span className="font-mono font-semibold">{s(v.kodebarang)}</span></div>
-          <div className="col-span-2 truncate"><span className="text-muted-foreground">Nama:</span> <span className="font-semibold">{s(v.namabarang) || "—"}</span></div>
-          <div><span className="text-muted-foreground">Satuan:</span> <span className="font-medium">{s(v.kodesatuan) || "—"}</span></div>
+          <div><span className="text-muted-foreground tabular-nums">Kode:</span> <span className="font-semibold">{s(v.kodebarang)}</span></div>
+          <div className="col-span-2 truncate"><span className="text-muted-foreground">Nama:</span> <span className="font-semibold">{s(v.namabarang) || "-"}</span></div>
+          <div><span className="text-muted-foreground">Satuan:</span> <span className="font-medium">{s(v.kodesatuan) || "-"}</span></div>
           <div><span className="text-muted-foreground">Hrg. Beli:</span> <span className="font-semibold tabular-nums">Rp {rp(v.hrgbeli)}</span></div>
           <div><span className="text-muted-foreground">Hrg. Jual:</span> <span className="font-semibold tabular-nums">Rp {rp(v.hrgjual)}</span></div>
         </div>
@@ -505,12 +519,16 @@ function BarangSub(props: { kind: Sub; v: Row; orig: string | null; satuan: Row[
                     <>
                       <TableCell className="py-1.5">
                         <NativeSelect size="sm" aria-label={`Satuan ${i}`} data-vb={`cSatuan${i}`} className="w-28" value={s(w[`satuan${i}`])} onChange={(e) => set(`satuan${i}`, e.target.value)}>
-                          <NativeSelectOption value="">—</NativeSelectOption>
+                          <NativeSelectOption value="">-</NativeSelectOption>
+                          {/* Data dari Toko Pro lama bisa memakai satuan yang tidak ada di daftar Satuan. Tanpa ini barisnya tampak kosong. */}
+                          {s(w[`satuan${i}`]).trim() && !props.satuan.some((r) => r.kodesatuan === w[`satuan${i}`]) && (
+                            <NativeSelectOption value={s(w[`satuan${i}`])}>{s(w[`satuan${i}`])}</NativeSelectOption>
+                          )}
                           {props.satuan.map((r) => <NativeSelectOption key={r.kodesatuan} value={r.kodesatuan}>{r.kodesatuan}</NativeSelectOption>)}
                         </NativeSelect>
                       </TableCell>
                       <TableCell className="py-1.5">
-                        <Input aria-label={`Isi satuan ${i}`} data-vb={`tKonversi${i}`} className="h-8 text-right text-xs tabular-nums" value={fmtNum(w[`konversi${i}`])} onChange={(e) => set(`konversi${i}`, e.target.value)} onBlur={blurKonv(i)} />
+                        <KotakJumlah aria-label={`Isi satuan ${i}`} data-vb={`tKonversi${i}`} nilai={w[`konversi${i}`]} isi={(x) => set(`konversi${i}`, x)} />
                       </TableCell>
                       <TableCell className="py-1.5">
                         <Input aria-label={`Harga per satuan ${i}`} data-vb={`tHrgSatuan${i}`} className="h-8 text-right text-xs tabular-nums" value={fmtNum(w[`hrgsatuan${i}`], true)} onChange={(e) => set(`hrgsatuan${i}`, e.target.value)} onBlur={blurPer(i)} />
@@ -531,7 +549,7 @@ function BarangSub(props: { kind: Sub; v: Row; orig: string | null; satuan: Row[
                   {kind === "tingkat" && (
                     <>
                       <TableCell className="py-1.5">
-                        <Input aria-label={`Jumlah minimal tingkat ${i}`} data-vb={`tMinTingkat${i}`} className="h-8 text-right text-xs tabular-nums" value={fmtNum(w[`minhrg${i}`], true)} onChange={(e) => set(`minhrg${i}`, e.target.value)} onBlur={bulat(`minhrg${i}`)} />
+                        <KotakJumlah aria-label={`Jumlah minimal tingkat ${i}`} data-vb={`tMinTingkat${i}`} nilai={w[`minhrg${i}`]} isi={(x) => set(`minhrg${i}`, x)} onBlur={bulat(`minhrg${i}`)} />
                       </TableCell>
                       <TableCell className="py-1.5">
                         <Input aria-label={`Harga tingkat ${i}`} data-vb={`tHrgTingkat${i}`} className="h-8 text-right text-xs font-semibold tabular-nums" value={fmtNum(w[`hrgtingkat${i}`], true)} onChange={(e) => set(`hrgtingkat${i}`, e.target.value)} onBlur={bulat(`hrgtingkat${i}`)} />
@@ -627,13 +645,13 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
 
   return (
     <ModalFrame
-      title={orig ? `Edit ${titleLabel} — ${orig}` : `Tambah ${titleLabel}`}
+      title={orig ? `Edit ${titleLabel} ${orig}` : `Tambah ${titleLabel}`}
       width={620}
       onClose={props.onClose}
       footer={
         <>
-          <div className="mr-auto flex items-center gap-1.5">
-            <Button type="button" variant="outline" className={`h-8 text-xs ${HAPUS_MERAH}`} data-vb="cHapus" disabled={!s(v[cfg.key]).trim()} onClick={hapus}>
+          <div className="mr-auto flex items-center gap-2 [&>button]:min-w-24">
+            <Button type="button" variant="destructive" className="h-8 text-xs" data-vb="cHapus" disabled={!s(v[cfg.key]).trim()} onClick={hapus}>
               Hapus
             </Button>
             <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cBaru" onClick={() => { setOrig(null); setV(blank()); }}>
@@ -651,13 +669,13 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
     >
       <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
         <div className="flex flex-col gap-1">
-          <Label htmlFor="pty-kode" className="text-xs text-muted-foreground">Kode <span className="text-destructive">*</span></Label>
+          <Label htmlFor="pty-kode" className="text-xs">Kode <span className="text-destructive">*</span></Label>
           <InputGroup className="h-8">
             <InputGroupInput
               id="pty-kode"
               data-vb="tKode"
               disabled={!!orig}
-              className="text-xs font-mono"
+              className="text-xs tabular-nums"
               value={s(v[cfg.key])}
               onChange={(e) => set(cfg.key, e.target.value)}
             />
@@ -671,56 +689,56 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
           </InputGroup>
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="pty-nama" className="text-xs text-muted-foreground">Nama {props.table === "mdpemasok" && <span className="text-destructive">*</span>}</Label>
+          <Label htmlFor="pty-nama" className="text-xs">Nama {props.table === "mdpemasok" && <span className="text-destructive">*</span>}</Label>
           <Input id="pty-nama" data-vb="tNama" className="h-8 text-xs" value={s(v[cfg.name])} onChange={(e) => set(cfg.name, e.target.value)} />
         </div>
 
         {props.table === "mdpemasok" && (
           <div className="col-span-2 flex flex-col gap-1">
-            <Label htmlFor="pty-kontak" className="text-xs text-muted-foreground">Nama Kontak (PIC)</Label>
+            <Label htmlFor="pty-kontak" className="text-xs">Nama Kontak (PIC)</Label>
             <Input id="pty-kontak" data-vb="tNamaKontak" className="h-8 text-xs" value={s(v.namakontak)} onChange={(e) => set("namakontak", e.target.value)} />
           </div>
         )}
 
         {props.table === "mdkaryawan" && (
           <div className="col-span-2 flex flex-col gap-1">
-            <Label htmlFor="pty-jab" className="text-xs text-muted-foreground">Jabatan</Label>
+            <Label htmlFor="pty-jab" className="text-xs">Jabatan</Label>
             <Input id="pty-jab" list="dl-cJabatan" data-vb="cJabatan" className="h-8 text-xs" value={s(v.jabatan)} onChange={(e) => set("jabatan", e.target.value)} />
             <datalist id="dl-cJabatan">{jabList.map((o) => <option key={o} value={o} />)}</datalist>
           </div>
         )}
 
         <div className="col-span-2 flex flex-col gap-1">
-          <Label htmlFor="pty-alamat" className="text-xs text-muted-foreground">Alamat</Label>
+          <Label htmlFor="pty-alamat" className="text-xs">Alamat</Label>
           <Input id="pty-alamat" data-vb="tAlamat" className="h-8 text-xs" value={s(v.alamat)} onChange={(e) => set("alamat", e.target.value)} />
         </div>
 
         <div className="flex flex-col gap-1">
-          <Label htmlFor="pty-kota" className="text-xs text-muted-foreground">Kota</Label>
+          <Label htmlFor="pty-kota" className="text-xs">Kota</Label>
           <Input id="pty-kota" list="dl-cKota" data-vb="cKota" className="h-8 text-xs" value={s(v.kota)} onChange={(e) => set("kota", e.target.value)} />
           <datalist id="dl-cKota">{kotaList.map((o) => <option key={o} value={o} />)}</datalist>
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="pty-prov" className="text-xs text-muted-foreground">Provinsi</Label>
+          <Label htmlFor="pty-prov" className="text-xs">Provinsi</Label>
           <Input id="pty-prov" list="dl-cProvinsi" data-vb="cProvinsi" className="h-8 text-xs" value={s(v.provinsi)} onChange={(e) => set("provinsi", e.target.value)} />
           <datalist id="dl-cProvinsi">{provList.map((o) => <option key={o} value={o} />)}</datalist>
         </div>
 
         <div className="flex flex-col gap-1">
-          <Label htmlFor="pty-tlp1" className="text-xs text-muted-foreground">Telepon 1</Label>
+          <Label htmlFor="pty-tlp1" className="text-xs">Telepon 1</Label>
           <Input id="pty-tlp1" data-vb="tTlp1" className="h-8 text-xs tabular-nums" value={s(v.tlp1)} onChange={(e) => set("tlp1", e.target.value)} />
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="pty-tlp2" className="text-xs text-muted-foreground">Telepon 2</Label>
+          <Label htmlFor="pty-tlp2" className="text-xs">Telepon 2</Label>
           <Input id="pty-tlp2" data-vb="tTlp2" className="h-8 text-xs tabular-nums" value={s(v.tlp2)} onChange={(e) => set("tlp2", e.target.value)} />
         </div>
 
         <div className="flex flex-col gap-1">
-          <Label htmlFor="pty-email" className="text-xs text-muted-foreground">Email</Label>
+          <Label htmlFor="pty-email" className="text-xs">Email</Label>
           <Input id="pty-email" data-vb="tEmail" className="h-8 text-xs" value={s(v.email)} onChange={(e) => set("email", e.target.value)} />
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="pty-tele" className="text-xs text-muted-foreground">{props.table === "mdpemasok" ? "Fax" : "ID Telegram"}</Label>
+          <Label htmlFor="pty-tele" className="text-xs">{props.table === "mdpemasok" ? "Fax" : "ID Telegram"}</Label>
           {props.table === "mdpemasok" ? (
             <Input id="pty-tele" data-vb="tFax" className="h-8 text-xs" value={s(v.fax)} onChange={(e) => set("fax", e.target.value)} />
           ) : (
@@ -731,14 +749,14 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
         {props.table === "mdpelanggan" && (
           <div className="col-span-2 grid grid-cols-4 gap-2.5 rounded-md border border-border bg-muted/25 p-2.5">
             <div className="flex flex-col gap-1">
-              <Label htmlFor="pty-level" className="text-xs text-muted-foreground">Level Harga</Label>
+              <Label htmlFor="pty-level" className="text-xs">Level Harga</Label>
               <NativeSelect id="pty-level" size="sm" data-vb="cLevel" className="w-full" value={s(v.level)} onChange={(e) => set("level", e.target.value)}>
                 <NativeSelectOption value="">Umum</NativeSelectOption>
                 {[1, 2, 3, 4, 5].map((i) => <NativeSelectOption key={i} value={`Level ${i}`}>Level {i}</NativeSelectOption>)}
               </NativeSelect>
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="pty-kredit" className="text-xs text-muted-foreground">Limit Kredit</Label>
+              <Label htmlFor="pty-kredit" className="text-xs">Limit Kredit</Label>
               <Input
                 id="pty-kredit"
                 data-vb="tBatasKredit"
@@ -749,11 +767,11 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
               />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="pty-masa" className="text-xs text-muted-foreground">Masa Aktif</Label>
+              <Label htmlFor="pty-masa" className="text-xs">Masa Aktif</Label>
               <InputTanggal id="pty-masa" data-vb="dtMasaAktif" className="h-8 text-xs tabular-nums" value={s(v.masaaktif).slice(0, 10)} onChange={(e) => set("masaaktif", e.target.value)} />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="pty-poin" className="text-xs text-muted-foreground">Poin</Label>
+              <Label htmlFor="pty-poin" className="text-xs">Poin</Label>
               <Input id="pty-poin" data-vb="tPoin" disabled className="h-8 text-right text-xs font-semibold tabular-nums" value={rp(v.poin)} />
             </div>
           </div>
@@ -861,13 +879,13 @@ export function SimpleEdit(props: {
 
   return (
     <ModalFrame
-      title={orig ? `Edit ${LABEL_SIMPLE[table]} — ${orig}` : `Tambah ${LABEL_SIMPLE[table]}`}
+      title={orig ? `Edit ${LABEL_SIMPLE[table]} ${orig}` : `Tambah ${LABEL_SIMPLE[table]}`}
       width={480}
       onClose={props.onClose}
       footer={
         <>
-          <div className="mr-auto flex items-center gap-1.5">
-            <Button type="button" variant="outline" className={`h-8 text-xs ${HAPUS_MERAH}`} data-vb="cHapus" disabled={!orig} onClick={hapus}>
+          <div className="mr-auto flex items-center gap-2 [&>button]:min-w-24">
+            <Button type="button" variant="destructive" className="h-8 text-xs" data-vb="cHapus" disabled={!orig} onClick={hapus}>
               Hapus
             </Button>
             <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cBaru" onClick={() => { setOrig(null); setV({}); }}>
@@ -886,7 +904,7 @@ export function SimpleEdit(props: {
       <div className="flex flex-col gap-3">
         {table === "mdkategori" && (
           <div className="flex flex-col gap-1" data-vb="cKeloimpokNama">
-            <Label htmlFor="smp-kel" className="text-xs text-muted-foreground">Kelompok</Label>
+            <Label htmlFor="smp-kel" className="text-xs">Kelompok</Label>
             <div className="flex gap-1.5">
               <NativeSelect
                 id="smp-kel"
@@ -895,7 +913,7 @@ export function SimpleEdit(props: {
                 value={s(v.kodekelompok)}
                 onChange={(e) => set("kodekelompok", e.target.value)}
               >
-                <NativeSelectOption value="">— Pilih Kelompok —</NativeSelectOption>
+                <NativeSelectOption value="">Pilih kelompok</NativeSelectOption>
                 {kel.rows.map((r) => (
                   <NativeSelectOption key={r.kodekelompok} value={r.kodekelompok}>
                     {r.namakelompok} ({r.kodekelompok})
@@ -910,7 +928,7 @@ export function SimpleEdit(props: {
         )}
 
         <div className="flex flex-col gap-1" data-vb="tKode">
-          <Label htmlFor="smp-kode" className="text-xs text-muted-foreground">
+          <Label htmlFor="smp-kode" className="text-xs">
             Kode <span className="text-destructive">*</span>
           </Label>
           {SIMPLE_LEBAR[table] > 0 ? (
@@ -919,7 +937,7 @@ export function SimpleEdit(props: {
                 id="smp-kode"
                 disabled={!!orig}
                 autoFocus={!orig}
-                className="font-mono text-xs"
+                className="text-xs tabular-nums"
                 value={s(v[key])}
                 onChange={(e) => set(key, e.target.value)}
                 onKeyDown={onEnter}
@@ -937,7 +955,7 @@ export function SimpleEdit(props: {
               id="smp-kode"
               disabled={!!orig}
               autoFocus={!orig}
-              className="h-8 font-mono text-xs"
+              className="h-8 text-xs tabular-nums"
               value={s(v[key])}
               onChange={(e) => set(key, e.target.value)}
               onKeyDown={onEnter}
@@ -946,7 +964,7 @@ export function SimpleEdit(props: {
         </div>
 
         <div className="flex flex-col gap-1" data-vb="tNama">
-          <Label htmlFor="smp-nama" className="text-xs text-muted-foreground">
+          <Label htmlFor="smp-nama" className="text-xs">
             Nama <span className="text-destructive">*</span>
           </Label>
           <Input
@@ -1033,21 +1051,22 @@ function SimpleBody(props: { table: Simple; onClose?: () => void }) {
   const autoKode = () => set(key, kodeUrut(rows.map((r) => r[key]), "", SIMPLE_LEBAR[table]));
 
   const body = (
-    <div className="vb-modern flex size-full min-h-0 flex-col justify-between gap-3 bg-background p-3 font-sans text-xs text-foreground" data-form={form}>
+    <div className="vb-modern flex size-full min-h-0 flex-col bg-background font-sans text-xs text-foreground" data-form={form}>
+      <div className={cn("flex min-h-0 flex-1 flex-col gap-3", DIALOG_ISI)}>
       <div className="flex flex-col gap-2.5 rounded-md border border-border bg-card p-3">
         {table === "mdkategori" && (
           <div className="grid grid-cols-[1fr_90px_auto] items-end gap-2">
             <div className="flex flex-col gap-1" data-vb="cKeloimpokNama">
               <Label className="text-xs font-medium text-foreground">Kelompok</Label>
               <NativeSelect aria-label="Kelompok" value={s(v.kodekelompok)} onChange={(e) => set("kodekelompok", e.target.value)} className="w-full">
-                <NativeSelectOption value="">— Pilih Kelompok —</NativeSelectOption>
+                <NativeSelectOption value="">Pilih kelompok</NativeSelectOption>
                 {kel.rows.map((r) => <NativeSelectOption key={r.kodekelompok} value={r.kodekelompok}>{r.namakelompok}</NativeSelectOption>)}
               </NativeSelect>
             </div>
             <div className="flex flex-col gap-1" data-vb="cKelompokKode">
               <Label className="text-xs font-medium text-foreground">Kode</Label>
               <NativeSelect aria-label="Kode" value={s(v.kodekelompok)} onChange={(e) => set("kodekelompok", e.target.value)} className="w-full">
-                <NativeSelectOption value="">—</NativeSelectOption>
+                <NativeSelectOption value="">-</NativeSelectOption>
                 {kel.rows.map((r) => <NativeSelectOption key={r.kodekelompok} value={r.kodekelompok}>{r.kodekelompok}</NativeSelectOption>)}
               </NativeSelect>
             </div>
@@ -1079,24 +1098,21 @@ function SimpleBody(props: { table: Simple; onClose?: () => void }) {
         </GridKosong>
       </div>
 
-      <div className="flex items-center justify-between border-t border-border pt-2">
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cHapus" className={`h-8 bg-background px-3 text-xs font-medium ${HAPUS_MERAH}`} onClick={hapus}>
-            Hapus
-          </Button>
-          <Button type="button" variant="outline" size="default" data-vb="cBaru" className="h-8 px-3 text-xs font-medium" onClick={kosongkan}>
-            Baru
-          </Button>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={close}>
-            <span>Tutup</span>
-            <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
-          </Button>
-          <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 px-4 text-xs font-semibold" onClick={() => void simpan()}>
-            Simpan
-          </Button>
-        </div>
+      </div>
+      <div className={DIALOG_KAKI}>
+        <Button type="button" variant="destructive" size="default" data-vb="cHapus" className="h-8 px-3 text-xs font-medium" onClick={hapus}>
+          Hapus
+        </Button>
+        <Button type="button" variant="outline" size="default" data-vb="cBaru" className="mr-auto h-8 px-3 text-xs font-medium" onClick={kosongkan}>
+          Baru
+        </Button>
+        <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={close}>
+          <span>Tutup</span>
+          <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
+        </Button>
+        <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 px-4 text-xs font-semibold" onClick={() => void simpan()}>
+          Simpan
+        </Button>
       </div>
       {msg.node}
       {addKel && <SimpleMaster table="mdkelompok" onClose={() => { setAddKel(false); kel.reload(); }} />}
@@ -1105,7 +1121,7 @@ function SimpleBody(props: { table: Simple; onClose?: () => void }) {
 
   if (props.onClose) {
     return (
-      <ModalFrame title={formCaption(form)} width={560} height={table === "mdkategori" ? 450 : 410} onClose={close}>
+      <ModalFrame title={formCaption(form)} width={600} height={table === "mdkategori" ? 500 : 460} onClose={close}>
         {body}
       </ModalFrame>
     );

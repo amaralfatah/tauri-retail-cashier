@@ -41,6 +41,9 @@ const satuan: Row[] = [
   { kodesatuan: "SAK", namasatuan: "Sak / Karung" },
   { kodesatuan: "DUS", namasatuan: "Dus / Karton" },
   { kodesatuan: "LSN", namasatuan: "Lusin" },
+  { kodesatuan: "HRW", namasatuan: "Harga Warung" },
+  { kodesatuan: "BND10", namasatuan: "BND10" },
+  { kodesatuan: "BND20", namasatuan: "BND20" },
 ];
 
 const kelompok: Row[] = [
@@ -62,7 +65,7 @@ const barang: Row[] = [
   { bid: 3, kodebarang: "B003", barcode: "8991003", namabarang: "Gula Pasir Putih 1 kg", kodekelompok: "01", namakelompok: "Sembako", kodekategori: "001", namakategori: "Beras & Gula", kodepemasok: "S001", namapemasok: "CV Sumber Rejeki", kodesatuan: "PCS", hrgjual: 17500, hrgbeli: 15500, marginpersen: 12.9, marginnilai: 2000, stokawal: 10, stokmasuk: 0, stokkeluar: 7, stokopname: 0, stokakhir: 3, stokmin: 10, stokmax: 50, rak: "A-1", jenis: "Barang", aktif: 1 },
   { bid: 4, kodebarang: "B004", barcode: "8991004", namabarang: "Teh Celup Melati isi 25", kodekelompok: "02", namakelompok: "Minuman", kodekategori: "003", namakategori: "Teh & Kopi", kodepemasok: "S002", namapemasok: "PT Nusantara Niaga", kodesatuan: "PAK", hrgjual: 8200, hrgbeli: 7000, marginpersen: 17.14, marginnilai: 1200, stokawal: 50, stokmasuk: 20, stokkeluar: 10, stokopname: 0, stokakhir: 60, stokmin: 10, stokmax: 120, rak: "B-1", jenis: "Barang", aktif: 1 },
   { bid: 5, kodebarang: "B005", barcode: "8991005", namabarang: "Kopi Bubuk Arabika 200 g", kodekelompok: "02", namakelompok: "Minuman", kodekategori: "003", namakategori: "Teh & Kopi", kodepemasok: "S002", namapemasok: "PT Nusantara Niaga", kodesatuan: "PCS", hrgjual: 21000, hrgbeli: 18500, marginpersen: 13.51, marginnilai: 2500, stokawal: 18, stokmasuk: 5, stokkeluar: 5, stokopname: 0, stokakhir: 18, stokmin: 5, stokmax: 40, rak: "B-2", jenis: "Barang", aktif: 1 },
-  { bid: 6, kodebarang: "B006", barcode: "8991006", namabarang: "Sabun Mandi Batang 90 g", kodekelompok: "03", namakelompok: "Kebutuhan Rumah", kodekategori: "004", namakategori: "Sabun & Deterjen", kodepemasok: "S002", namapemasok: "PT Nusantara Niaga", kodesatuan: "PCS", hrgjual: 4500, hrgbeli: 3600, marginpersen: 25, marginnilai: 900, stokawal: 100, stokmasuk: 40, stokkeluar: 20, stokopname: 0, stokakhir: 120, stokmin: 20, stokmax: 200, rak: "C-1", jenis: "Barang", aktif: 1, satuan1: "LSN", konversi1: 12, hrgsatuan1: 4250, hrgmultisatuan1: 51000 },
+  { bid: 6, kodebarang: "B006", barcode: "8991006", namabarang: "Sabun Mandi Batang 90 g", kodekelompok: "03", namakelompok: "Kebutuhan Rumah", kodekategori: "004", namakategori: "Sabun & Deterjen", kodepemasok: "S002", namapemasok: "PT Nusantara Niaga", kodesatuan: "PCS", hrgjual: 4500, hrgbeli: 3600, marginpersen: 25, marginnilai: 900, stokawal: 100, stokmasuk: 40, stokkeluar: 20, stokopname: 0, stokakhir: 120, stokmin: 20, stokmax: 200, rak: "C-1", jenis: "Barang", aktif: 1, satuan1: "LSN", konversi1: 12, hrgsatuan1: 4250, hrgmultisatuan1: 51000, satuan2: "HRW", konversi2: 1, hrgsatuan2: 4300, hrgmultisatuan2: 4300, satuan3: "BND10", konversi3: 10, hrgsatuan3: 4200, hrgmultisatuan3: 42000, satuan4: "BND20", konversi4: 20, hrgsatuan4: 4100, hrgmultisatuan4: 82000 },
 ];
 
 const pelanggan: Row[] = [
@@ -95,16 +98,19 @@ const keyField: Record<string, string> = {
   mdkategori: "kodekategori", mdpelanggan: "kodepelanggan", mdpemasok: "kodepemasok", mdkaryawan: "kodekaryawan",
 };
 
+/** Sama dengan data awal toko baru (`seed` di src-tauri/src/db.rs), supaya yang tampil di sini sama dengan yang dilihat pemilik toko baru. */
 const ntJenis: Row[] = [
   { kode: "01", namajenis: "Kartu Debit" },
-  { kode: "02", namajenis: "QRIS" },
-  { kode: "03", namajenis: "Transfer Bank" },
+  { kode: "02", namajenis: "Kartu Kredit" },
+  { kode: "03", namajenis: "E-Money" },
+  { kode: "04", namajenis: "E-Wallet" },
 ];
 const ntItem: Row[] = [
   { kode: "01", namajenis: "Kartu Debit", namaitem: "BCA" },
+  { kode: "01", namajenis: "Kartu Debit", namaitem: "BRI" },
   { kode: "01", namajenis: "Kartu Debit", namaitem: "Mandiri" },
-  { kode: "02", namajenis: "QRIS", namaitem: "QRIS Toko" },
-  { kode: "03", namajenis: "Transfer Bank", namaitem: "BRI" },
+  { kode: "02", namajenis: "Kartu Kredit", namaitem: "BCA" },
+  { kode: "04", namajenis: "E-Wallet", namaitem: "QRIS" },
 ];
 
 const kasRows: Row[] = [
@@ -378,10 +384,14 @@ mockIPC((cmdAsli, argsAsli) => {
     }
     case "pembaruan_pusat_cek": return null;
     /* ---- Sesi & Pengguna ---- */
-    // `?tanpaLogin=1` menampilkan layar Login (mis. untuk melihat dialog Lupa kata sandi).
+    // `?tanpaLogin=1` menampilkan layar Login (mis. untuk melihat dialog Lupa kata sandi). `=baru`: toko baru, akun admin belum punya kata sandi.
     case "current_user": case "login_bawaan": case "restore_session":
       return new URLSearchParams(window.location.search).has("tanpaLogin") ? null : user;
-    case "login": return user;
+    case "akun_awal": return param.get("tanpaLogin") === "baru";
+    case "login":
+      if (param.get("tanpaLogin") !== "baru") return user;
+      if (String(a.iduser).trim().toLowerCase() !== "admin" || a.password !== "admin") throw "Nama pengguna atau password salah. Silakan coba lagi.";
+      return { ...user, must_change: true };
     /* ---- Lupa kata sandi Manager: kode permintaan tetap, kode reset = hasil kunci uji (31RV-9R1H-EZQY) ---- */
     case "reset_daftar_manager": {
       const m = param.get("simulasiManager");
@@ -403,7 +413,7 @@ mockIPC((cmdAsli, argsAsli) => {
     case "get_settings": return settings;
     case "save_settings": Object.assign(settings, a.data ?? {}); return null;
     case "my_menus": return userMenus.get(user.iduser) ?? [];
-    case "list_users": return users;
+    case "list_users": return [...users]; // Seperti backend: selalu daftar baru, supaya tabelnya ikut berubah sesudah disimpan.
     case "save_user": {
       const d = a.data ?? {};
       const kar = karyawan.find((k) => k.kodekaryawan === d.kodekaryawan);
@@ -768,20 +778,14 @@ mockIPC((cmdAsli, argsAsli) => {
     case "dashboard": case "dashboard_data":
       return {
         rata_jual: 1850000, rata_laba: 340000, hari_jual: 2450000, hari_laba: 465000,
-        penjualan15: [
-          { tgl: "2026-11-18", total: 1650000 }, { tgl: "2026-11-19", total: 1920000 },
-          { tgl: "2026-11-20", total: 1750000 }, { tgl: "2026-11-21", total: 2100000 },
-          { tgl: "2026-11-22", total: 2300000 }, { tgl: "2026-11-23", total: 2450000 },
-        ],
+        penjualan15: [1650, 1920, 1750, 2100, 2300, 2620, 0, 1700, 1880, 1790, 2050, 2240, 2710, 1960]
+          .map((v, i) => ({ tgl: tglGeser(i - 14), total: v * 1000 })).filter((r) => r.total > 0),
         per_hari: [
           { hari: 1, total: 1800000 }, { hari: 2, total: 1950000 }, { hari: 3, total: 1700000 },
           { hari: 4, total: 2100000 }, { hari: 5, total: 2250000 }, { hari: 6, total: 2600000 }, { hari: 0, total: 2400000 },
         ],
-        laba30: [
-          { tgl: "2026-11-18", total: 310000 }, { tgl: "2026-11-19", total: 355000 },
-          { tgl: "2026-11-20", total: 320000 }, { tgl: "2026-11-21", total: 390000 },
-          { tgl: "2026-11-22", total: 430000 }, { tgl: "2026-11-23", total: 465000 },
-        ],
+        laba30: [310, 355, 320, 390, 430, 482, 0, 315, 348, 330, 380, 415, 500, 362]
+          .map((v, i) => ({ tgl: tglGeser(i - 14), total: v * 1000 })).filter((r) => r.total > 0),
         laba_bulan: [
           { bulan: "2026-08", total: 8400000 }, { bulan: "2026-09", total: 9100000 },
           { bulan: "2026-10", total: 9850000 }, { bulan: "2026-11", total: 10200000 },

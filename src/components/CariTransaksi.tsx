@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputTanggal } from "@/components/InputTanggal";
@@ -7,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { api, Row } from "../api";
 import { rp, tglID, today } from "../format";
 import { GridCol, ModalFrame, VbGrid } from "../vb/VbGrid";
+import { DIALOG_ISI, DIALOG_KAKI } from "./KerangkaDialog";
 
 /**
  * FrmCariTransJual / FrmCariTransBeli: daftar transaksi untuk dipilih (asal retur, cetak ulang, surat jalan, SPK).
@@ -50,8 +52,9 @@ export function CariTransaksi(props: { kode: "TJ" | "TB"; onPick: (notrans: stri
   ];
 
   return (
-    <ModalFrame title={jual ? "Cari Transaksi Penjualan" : "Cari Transaksi Pembelian"} width={760} height={500} onClose={props.onClose}>
-      <div ref={root} data-form={jual ? "FrmCariTransJual" : "FrmCariTransBeli"} className="flex size-full min-h-0 flex-col justify-between gap-2.5 p-3 font-sans text-xs text-foreground">
+    <ModalFrame title={jual ? "Cari Transaksi Penjualan" : "Cari Transaksi Pembelian"} width={780} height={548} onClose={props.onClose}>
+      <div ref={root} data-form={jual ? "FrmCariTransJual" : "FrmCariTransBeli"} className="flex size-full min-h-0 flex-col font-sans text-xs text-foreground">
+        <div className={cn("flex min-h-0 flex-1 flex-col gap-3", DIALOG_ISI)}>
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex min-w-44 flex-1 flex-col gap-1" data-vb="tData">
             <Label className="text-xs font-medium text-foreground">Cari</Label>
@@ -92,18 +95,18 @@ export function CariTransaksi(props: { kode: "TJ" | "TB"; onPick: (notrans: stri
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border pt-2.5">
-          <span className="text-xs text-muted-foreground">{rows.length} transaksi ditemukan</span>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="default" data-vb="cClose" className="h-8 gap-1.5 px-3 text-xs font-medium" onClick={props.onClose}>
-              <span>Tutup</span>
-              <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
-            </Button>
-            <Button type="button" variant="default" size="default" data-vb="cAmbil" className="h-8 gap-1.5 px-3.5 text-xs font-semibold" onClick={() => ambil()}>
-              <span>Ambil</span>
-              <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
-            </Button>
-          </div>
+        </div>
+
+        <div className={DIALOG_KAKI}>
+          <span className="mr-auto text-xs text-muted-foreground">{rows.length} transaksi ditemukan</span>
+          <Button type="button" variant="outline" size="default" data-vb="cClose" className="h-8 gap-1.5 px-3 text-xs font-medium" onClick={props.onClose}>
+            <span>Tutup</span>
+            <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
+          </Button>
+          <Button type="button" variant="default" size="default" data-vb="cAmbil" className="h-8 gap-1.5 px-3.5 text-xs font-semibold" onClick={() => ambil()}>
+            <span>Ambil</span>
+            <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
+          </Button>
         </div>
       </div>
     </ModalFrame>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
@@ -7,6 +8,7 @@ import { errText } from "../api";
 import { kasirApi } from "../api/kasir";
 import { ModalFrame } from "../vb/VbGrid";
 import { Alert } from "./Modal";
+import { DIALOG_ISI, DIALOG_KAKI } from "./KerangkaDialog";
 
 /**
  * Verifikasi Admin (FrmZOtentikasi): Admin atau Manager memasukkan nama user dan kata sandi
@@ -51,7 +53,7 @@ export function Otentikasi(props: { alasan?: string; onOk: (tanda: string) => vo
       <div
         ref={box}
         data-form="FrmZOtentikasi"
-        className="flex flex-col gap-3.5 p-4 font-sans text-xs text-foreground"
+        className="flex flex-col font-sans text-xs text-foreground"
         onKeyDown={(e) => {
           if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
           e.preventDefault();
@@ -60,6 +62,7 @@ export function Otentikasi(props: { alasan?: string; onOk: (tanda: string) => vo
           else void login();
         }}
       >
+        <div className={cn("flex flex-col gap-3.5", DIALOG_ISI)}>
         {props.alasan && (
           <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
             {props.alasan}
@@ -76,7 +79,8 @@ export function Otentikasi(props: { alasan?: string; onOk: (tanda: string) => vo
           </div>
         </div>
         {err && <Alert>{err}</Alert>}
-        <div className="flex justify-end gap-2 border-t border-border pt-3">
+        </div>
+        <div className={DIALOG_KAKI}>
           <Button type="button" variant="outline" size="default" data-vb="cBatal" className="h-8 gap-1.5 px-3 text-xs font-medium" onClick={props.onBatal}>
             <span>Batal</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>

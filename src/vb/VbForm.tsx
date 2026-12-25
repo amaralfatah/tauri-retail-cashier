@@ -1,8 +1,8 @@
 import { CSSProperties, ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { XIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { cn } from "cn";
 import formsData from "./forms.json";
 import { renderModern } from "./modern";
+import { DIALOG_KOTAK, JudulDialog } from "../components/KerangkaDialog";
 import "./vb.css";
 
 /* ---- Tipe ---- */
@@ -245,7 +245,7 @@ export function VbForm({ form, bind = {}, hide = [], className, fill, anchor = N
  * Pakai ini saat menghitung tinggi kotak dialog: `height: formSize(form).height + tinggiJudul`.
  */
 export function useTinggiJudul(): number {
-  return 38;
+  return 46;
 }
 
 /** Jendela anak MDI: bilah judul dengan caption dan tombol tutup, isinya sebuah VbForm. */
@@ -258,13 +258,8 @@ export function VbWindow(props: {
 }) {
   const title = props.title ?? formCaption(props.form);
   return (
-    <div className="vb-window-modern flex h-full min-h-0 flex-col overflow-hidden rounded-lg border bg-background text-foreground shadow-2xl">
-      <div className="flex h-9 flex-none items-center gap-2 border-b bg-muted/40 pr-1.5 pl-3 select-none">
-        <span className="flex-1 truncate text-sm font-medium">{title}</span>
-        {props.onClose && (
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Tutup" onClick={props.onClose}><XIcon /></Button>
-        )}
-      </div>
+    <div className={cn(DIALOG_KOTAK, "vb-window-modern h-full min-h-0")}>
+      <JudulDialog judul={title} onClose={props.onClose} />
       <div className="min-h-0 flex-1 overflow-auto">
         <VbForm form={props.form} bind={props.bind} hide={props.hide} />
       </div>

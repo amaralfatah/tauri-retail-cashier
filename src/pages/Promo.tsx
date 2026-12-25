@@ -271,60 +271,60 @@ export function Promo({ jenis }: { jenis: PromoJenis }) {
   return (
     <div className="flex size-full flex-col overflow-hidden bg-background font-sans text-foreground" data-form={FORM[jenis]}>
       {jenis === "pdp" && (
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-muted/40 px-3 py-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-muted/40 px-tepi pt-tepi-atas pb-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <Label className="text-xs font-semibold text-foreground">Filter Tgl. Berakhir</Label>
             <div data-vb="dtTgl1">
-              <InputTanggal aria-label="Tanggal berakhir, dari" value={tgl1} onChange={(e) => setTgl1(e.target.value)} className="h-7 w-36 border-isian bg-background text-xs tabular-nums" />
+              <InputTanggal aria-label="Tanggal berakhir, dari" value={tgl1} onChange={(e) => setTgl1(e.target.value)} className="h-8 w-36 border-isian bg-background text-xs tabular-nums" />
             </div>
             <span className="text-muted-foreground">s/d</span>
             <div data-vb="dtTgl2">
-              <InputTanggal aria-label="Tanggal berakhir, sampai" value={tgl2} onChange={(e) => setTgl2(e.target.value)} className="h-7 w-36 border-isian bg-background text-xs tabular-nums" />
+              <InputTanggal aria-label="Tanggal berakhir, sampai" value={tgl2} onChange={(e) => setTgl2(e.target.value)} className="h-8 w-36 border-isian bg-background text-xs tabular-nums" />
             </div>
           </div>
           <div className="flex items-center gap-2">
             <Label className="text-xs font-semibold text-foreground">Set Minimal Transaksi</Label>
             <div data-vb="tMinTrans">
-              <Input aria-label="Set Minimal Transaksi" value={minTrans} onChange={(e) => setMinTrans(e.target.value)} className="h-7 w-32 border-isian bg-background text-right text-xs tabular-nums" />
+              <Input aria-label="Set Minimal Transaksi" value={minTrans} onChange={(e) => setMinTrans(e.target.value)} className="h-8 w-32 border-isian bg-background text-right text-xs tabular-nums" />
             </div>
-            <Button type="button" variant="outline" size="sm" data-vb="cSetSemua" className="h-7 border-foreground/20 bg-background px-2.5 text-xs font-semibold" onClick={setSemua}>
+            <Button type="button" variant="outline" size="sm" data-vb="cSetSemua" className="h-8 px-2.5 text-xs font-semibold" onClick={setSemua}>
               Set Semua
             </Button>
           </div>
         </div>
       )}
 
-      <div className="border-b border-border bg-muted px-3 py-2 text-xs leading-4 font-medium text-foreground" data-vb="lblKet">
+      <div className="border-b border-border bg-muted px-tepi py-2.5 text-xs leading-4 font-medium text-foreground" data-vb="lblKet">
         {NOTE[jenis]}
       </div>
 
-      <div className="min-h-0 flex-1 bg-muted/20 p-2.5" data-vb="tdBonus">
+      <div className="min-h-0 flex-1 bg-muted/20 px-tepi py-2.5" data-vb="tdBonus">
         {renderGrid()}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-3 py-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cHapus" className="h-8 border-destructive/40 bg-background px-2.5 text-xs font-medium text-destructive shadow-xs hover:bg-destructive/10 hover:text-destructive"
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-bilah px-tepi py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="destructive" size="default" data-vb="cHapus" className="h-8 px-2.5 text-xs font-semibold"
             onClick={() => (bisaUbah ? hapus() : msg.alert("Akun kasir tidak bisa menghapus data promo."))}>
             <span>Hapus</span>
-            <Kbd className="border border-destructive/35 bg-destructive/10 text-destructive">F6</Kbd>
+            <Kbd className="border border-destructive/35 bg-background text-destructive">F6</Kbd>
           </Button>
-          <Button type="button" variant="outline" size="default" data-vb="cRefresh" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={refresh}>
+          <Button type="button" variant="outline" size="default" data-vb="cRefresh" className="h-8 px-2.5 text-xs font-medium" onClick={refresh}>
             <span>Muat Ulang</span>
             <Kbd className="border border-border bg-muted text-foreground">F5</Kbd>
           </Button>
           {jenis === "diskon" && (
-            <Button type="button" variant="outline" size="default" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => go("promopdp")}>
+            <Button type="button" variant="outline" size="default" className="h-8 px-2.5 text-xs font-medium" onClick={() => go("promopdp")}>
               Diskon PDP
             </Button>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => go("home")}>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 px-2.5 text-xs font-medium" onClick={() => go("home")}>
             <span>Tutup</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
           </Button>
-          <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-semibold shadow-xs"
+          <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-semibold"
             onClick={() => (bisaUbah ? void simpan() : msg.alert("Akun kasir tidak bisa mengubah data promo."))}>
             <span>Simpan</span>
             <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">F4</Kbd>

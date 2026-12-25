@@ -107,7 +107,8 @@ fn harga_resmi(conn: &Connection, it: &Item) -> Res<Vec<f64>> {
             hasil.push(v[11 + n]);
         }
         if v[16 + n] > 0.0 {
-            hasil.push(v[16 + n] * v[21 + n]);
+            // Satuan dari Toko Pro lama bisa berisi 0. Layar kasir menghitungnya 1 barang (`isiSatuan` di src/format.ts).
+            hasil.push(v[16 + n] * if v[21 + n] > 0.0 { v[21 + n] } else { 1.0 });
         }
     }
     Ok(hasil)

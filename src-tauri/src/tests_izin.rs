@@ -84,6 +84,18 @@ fn harga_resmi_lolos_untuk_kasir() {
 }
 
 #[test]
+fn harga_warung_dengan_isi_satu_lolos_untuk_kasir() {
+    // Satuan BANDIT dan HRW dari Toko Pro lama: isinya 1 (atau 0), harganya lebih murah dari eceran.
+    let (mut c, _d) = setup();
+    atur(&c, 0, 0, 0, 0);
+    c.execute("UPDATE mdbarang SET satuan2='HRW', konversi2=1, hrgmultisatuan2=5500, satuan3='BANDIT', konversi3=0, hrgsatuan3=5300, hrgmultisatuan3=0", []).unwrap();
+    let r = trans::penjualan(&mut c, &user("Kasir"), &input(vec![item("HRW", 1.0, 2.0, 5500.0), item("BANDIT", 1.0, 1.0, 5300.0)], 16300.0)).unwrap();
+    assert_eq!(r["total"], 16300.0);
+    let stok: f64 = c.query_row("SELECT stokakhir FROM mdbarang WHERE kodebarang='A1'", [], |r| r.get(0)).unwrap();
+    assert_eq!(stok, 97.0);
+}
+
+#[test]
 fn diskon_ditolak_untuk_kasir_kalau_izin_diskon_mati() {
     let (mut c, _d) = setup();
     atur(&c, 1, 0, 1, 0);

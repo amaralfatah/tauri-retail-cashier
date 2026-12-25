@@ -202,6 +202,7 @@ export function Pengguna() {
   };
   const sepBefore = new Set(["Filter", "Export", "Tutup"]);
   const sendiri = !baru && f.iduser === user.iduser;
+  const tanpaSandi = !!f.iduser && !f.password && (baru || Number(rows.find((r) => r.iduser === f.iduser)?.belum_ada_password) === 1);
   const toolItems: ToolItem[] = ACTIONS.map((c) => ({ caption: c, primary: false, onClick: handlers[c] ?? (() => undefined), sepBefore: sepBefore.has(c) }));
 
   return (
@@ -209,9 +210,9 @@ export function Pengguna() {
       <div data-vb="tbMenu">
         <VbToolbar items={toolItems} />
       </div>
-      {user.level !== "Manager" && <div className="px-3 pt-3 empty:hidden"><PetunjukManager /></div>}
+      {user.level !== "Manager" && <div className="px-tepi pt-3 empty:hidden"><PetunjukManager /></div>}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-[minmax(360px,1fr)_420px]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 px-tepi py-3 lg:grid-cols-[minmax(360px,1fr)_420px]">
         <div className="min-h-0 flex-1" data-vb="lsData">
           <VbGrid cols={COLS} rows={tampil} rowKey={(r) => r.iduser} selected={sel} onSelect={pilih} />
         </div>
@@ -245,7 +246,7 @@ export function Pengguna() {
                 }}
                 className="w-full"
               >
-                <NativeSelectOption value="">— Pilih Level —</NativeSelectOption>
+                <NativeSelectOption value="">Pilih level</NativeSelectOption>
                 {/* Akun lama berlevel Lainnya tetap menampilkan levelnya sampai Anda menggantinya. */}
                 {(LEVELS.includes(awalF.level) || !awalF.level ? LEVELS : [...LEVELS, awalF.level]).map((x) => <NativeSelectOption key={x} value={x}>{x}</NativeSelectOption>)}
               </NativeSelect>
@@ -289,6 +290,8 @@ export function Pengguna() {
                   <CircleHelpIcon className="size-3.5" />
                 </Button>
               </div>
+              {/* Pemilik toko perlu tahu: selama kata sandinya kosong, siapa pun bisa masuk dengan kata sandi sementara ini (DEFAULT_PASSWORD di auth.rs). */}
+              {tanpaSandi && <p className="text-xs text-muted-foreground" data-slot="keterangan-sandi">Kalau dikosongkan, kata sandi sementaranya <strong className="text-foreground">admin</strong>.</p>}
             </div>
           </div>
 
@@ -310,7 +313,7 @@ export function Pengguna() {
           </div>
 
           <div className="min-h-0 flex-1" data-vb="xMenu">
-            <div className="hk-pohon tp-scroll-always size-full rounded-md border border-border bg-background p-2 font-sans text-xs text-foreground">
+            <div className="hk-pohon tp-scroll size-full rounded-md border border-border bg-background p-2 font-sans text-xs text-foreground">
               <ul className="m-0 list-none p-0">
                 {MENU_AKSES.map((m) => <Cabang key={m.id} node={m} akses={akses} buka={buka} disabled={f.level === "Manager"} ubah={ubahAkses} lipat={lipat} />)}
               </ul>

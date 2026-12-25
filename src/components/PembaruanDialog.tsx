@@ -41,10 +41,10 @@ export function PembaruanDialog() {
     const persen = k.total ? Math.min(100, Math.round((k.unduh / k.total) * 100)) : 0;
     return (
       <ModalFrame title={JUDUL} width={460}>
-        <div className="flex flex-col gap-3 p-4 text-sm" aria-live="polite">
+        <div className="flex flex-col gap-3 p-5 text-sm" aria-live="polite">
           <p className="font-semibold">{selesai ? "Memasang versi baru…" : "Mengunduh versi baru…"}</p>
-          <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={persen} className="h-2 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${selesai ? 100 : persen}%` }} />
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={persen} className="h-2 overflow-hidden rounded-xs bg-muted">
+            <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${selesai ? 100 : persen}%` }} />
           </div>
           <p className="text-xs text-muted-foreground tabular-nums">
             {k.total ? `${mb(k.unduh)} dari ${mb(k.total)}` : k.unduh > 0 ? mb(k.unduh) : "Mohon tunggu"}

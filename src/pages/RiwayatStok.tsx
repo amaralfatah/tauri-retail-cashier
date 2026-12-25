@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InputTanggal } from "@/components/InputTanggal";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
@@ -10,6 +11,7 @@ import { localDate, tglID, today } from "../format";
 import { Alert } from "../components/Modal";
 import { GridCol, ModalFrame, VbGrid } from "../vb/VbGrid";
 import { q2 } from "./masterLib";
+import { DIALOG_ISI, DIALOG_KAKI } from "../components/KerangkaDialog";
 
 /** Tanggal yang sama tiga bulan sebelum `iso` (31 Mei → 28/29 Februari, bukan Maret). */
 function tigaBulanLalu(iso: string): string {
@@ -95,10 +97,10 @@ export function RiwayatStok(props: { kodebarang: string; onClose: () => void }) 
   }, [baris]);
 
   return (
-    <ModalFrame title="Riwayat Stok" width={1000} height={620} onClose={props.onClose}>
+    <ModalFrame title="Riwayat Stok" width={1000} height={640} onClose={props.onClose}>
       <div className="flex size-full min-h-0 flex-col bg-background font-sans text-xs text-foreground" data-form="RiwayatStok">
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
-          <div className="grid grid-cols-[8rem_minmax(0,1fr)_6rem_8rem] gap-2.5 rounded-md border border-border bg-card p-3">
+        <div className={cn("flex min-h-0 flex-1 flex-col gap-3", DIALOG_ISI)}>
+          <div className="grid grid-cols-[8rem_minmax(0,1fr)_6rem_8rem] gap-3">
             {kotak("Kode Barang", String(b?.kodebarang ?? props.kodebarang))}
             {kotak("Nama Barang", String(b?.namabarang ?? ""), "font-medium")}
             {kotak("Satuan", String(b?.kodesatuan ?? ""))}
@@ -143,13 +145,13 @@ export function RiwayatStok(props: { kodebarang: string; onClose: () => void }) 
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-3 py-1.5">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold tabular-nums" data-vb="lblTotal">
+        <div className={DIALOG_KAKI}>
+          <div className="mr-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold tabular-nums" data-vb="lblTotal">
             <span>Masuk: {q2(data?.total.masuk ?? 0)}</span>
             <span>Keluar: {q2(data?.total.keluar ?? 0)}</span>
             <span>{sampai < today() ? `Sisa per ${tglID(sampai)}` : data && !data.cocok ? "Sisa menurut riwayat" : "Stok akhir"}: {data ? q2(data.sisa) : ""}</span>
           </div>
-          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={props.onClose}>
+          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={props.onClose}>
             <span>Tutup</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
           </Button>

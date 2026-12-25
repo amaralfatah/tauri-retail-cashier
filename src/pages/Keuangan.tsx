@@ -15,7 +15,6 @@ import { rp, tglID, today } from "../format";
 import { formCaption } from "../vb/VbForm";
 import { BELUM_ADA, GridCol, ModalFrame, ToolItem, useMsgBox, useTopEscape, VbGrid, VbToolbar } from "../vb/VbGrid";
 import { CariMaster, s } from "./keuanganLib";
-import { HAPUS_MERAH } from "./masterLib";
 import { useDaftarFile } from "./daftarFile";
 
 const num = (v: string) => Number(v.replace(/\./g, "").replace(",", ".")) || 0;
@@ -95,29 +94,26 @@ export function Keuangan() {
       <div data-vb="tbMenu">
         <VbToolbar items={toolItems} />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-display px-4 py-2 text-display-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-display px-tepi py-2 text-display-foreground">
         <div className="flex flex-wrap items-center gap-5">
           <div className="flex flex-col">
-            <span className="text-xs font-medium text-display-foreground/65">Total Pemasukan</span>
-            <span className="text-base font-bold text-display-foreground tabular-nums">{uang(data.masuk)}</span>
+            <span className="text-xs leading-4 font-medium text-display-foreground/80">Total Pemasukan</span>
+            <span className="angka text-2xl leading-none">{uang(data.masuk)}</span>
           </div>
           <div className="h-7 w-px bg-display-foreground/15" />
           <div className="flex flex-col">
-            <span className="text-xs font-medium text-display-foreground/65">Total Pengeluaran</span>
-            <span className="text-base font-bold text-display-foreground tabular-nums">{uang(data.keluar)}</span>
+            <span className="text-xs leading-4 font-medium text-display-foreground/80">Total Pengeluaran</span>
+            <span className="angka text-2xl leading-none">{uang(data.keluar)}</span>
           </div>
         </div>
         <div className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-display-foreground/70">Saldo Kas</span>
-          <span className="text-xl font-bold tabular-nums">{uang(data.kas)}</span>
+          <span className="text-xs font-medium text-display-foreground/80">Saldo Kas</span>
+          <span className="angka -my-1 text-4xl leading-none">{uang(data.kas)}</span>
         </div>
       </div>
-      <div className="min-h-0 flex-1 p-2.5" data-vb="lsData">
-        <VbGrid cols={cols} rows={data.rows} rowKey={(r) => String(r.idkas)} selected={sel} onSelect={setSel} />
-      </div>
-      <div className="flex items-center justify-between border-t border-border bg-muted/40 px-3 py-1.5 text-xs font-semibold text-foreground" data-vb="lblTotal">
-        <span>Total Pemasukan : {uang(data.masuk)}  |  Total Pengeluaran : {uang(data.keluar)}  |  Total Kas : {uang(data.kas)}</span>
-        <span className="text-muted-foreground tabular-nums">Periode: {tglID(filter.dari)} s/d {tglID(filter.sampai)}</span>
+      <div className="min-h-0 flex-1 px-tepi py-3" data-vb="lsData">
+        <VbGrid cols={cols} rows={data.rows} rowKey={(r) => String(r.idkas)} selected={sel} onSelect={setSel}
+          ket={`Periode ${tglID(filter.dari)} s/d ${tglID(filter.sampai)}`} />
       </div>
       {msg.node}
       {file.node}
@@ -152,11 +148,11 @@ function FilterKas(props: { value: { dari: string; sampai: string }; onApply: (f
     >
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="kas-tgl1" className="text-xs text-muted-foreground">Dari Tanggal</Label>
+          <Label htmlFor="kas-tgl1" className="text-xs">Dari Tanggal</Label>
           <InputTanggal id="kas-tgl1" data-vb="dtTgl1" className="h-8 text-xs tabular-nums" value={f.dari} onChange={(e) => e.target.value && setF((x) => ({ ...x, dari: e.target.value }))} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="kas-tgl2" className="text-xs text-muted-foreground">Sampai Tanggal</Label>
+          <Label htmlFor="kas-tgl2" className="text-xs">Sampai Tanggal</Label>
           <InputTanggal id="kas-tgl2" data-vb="dtTgl2" className="h-8 text-xs tabular-nums" value={f.sampai} onChange={(e) => e.target.value && setF((x) => ({ ...x, sampai: e.target.value }))} />
         </div>
       </div>
@@ -201,7 +197,7 @@ function KasAdd(props: { onClose: () => void; onSaved: () => void }) {
       onClose={props.onClose}
       footer={
         <>
-          <Button type="button" variant="outline" className={`mr-auto h-8 text-xs ${HAPUS_MERAH}`} data-vb="cBatal" onClick={batal}>
+          <Button type="button" variant="destructive" className="mr-auto h-8 text-xs" data-vb="cBatal" onClick={batal}>
             Reset
           </Button>
           <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cKeluar" onClick={props.onClose}>
@@ -215,15 +211,15 @@ function KasAdd(props: { onClose: () => void; onSaved: () => void }) {
     >
       <div className="grid grid-cols-2 gap-x-4 gap-y-3">
         <div className="flex flex-col gap-1">
-          <Label htmlFor="kas-tgl" className="text-xs text-muted-foreground">Tanggal</Label>
+          <Label htmlFor="kas-tgl" className="text-xs">Tanggal</Label>
           <InputTanggal id="kas-tgl" data-vb="dtTgl" className="h-8 text-xs tabular-nums" value={v.tgl} onChange={(e) => e.target.value && set("tgl", e.target.value)} />
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="kas-noref" className="text-xs text-muted-foreground">No. Referensi</Label>
+          <Label htmlFor="kas-noref" className="text-xs">No. Referensi</Label>
           <Input id="kas-noref" data-vb="tNoRef" className="h-8 text-xs" value={v.noref} onChange={(e) => set("noref", e.target.value)} placeholder="Opsional" />
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="kas-jenis" className="text-xs text-muted-foreground">Jenis Transaksi</Label>
+          <Label htmlFor="kas-jenis" className="text-xs">Jenis Transaksi</Label>
           <NativeSelect id="kas-jenis" size="sm" data-vb="cJenis" className="w-full" value={v.jenis} onChange={(e) => setV((o) => ({ ...o, jenis: e.target.value, masuk: "", keluar: "" }))}>
             <NativeSelectOption value="Saldo Awal">Saldo Awal</NativeSelectOption>
             <NativeSelectOption value="Masuk">Masuk</NativeSelectOption>
@@ -231,14 +227,14 @@ function KasAdd(props: { onClose: () => void; onSaved: () => void }) {
           </NativeSelect>
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="kas-kat" className="text-xs text-muted-foreground">Kategori</Label>
+          <Label htmlFor="kas-kat" className="text-xs">Kategori</Label>
           <NativeSelect id="kas-kat" size="sm" data-vb="cKategori" className="w-full" value={v.kategori} onChange={(e) => set("kategori", e.target.value)}>
             {kategori.map((k) => <NativeSelectOption key={k} value={k}>{k}</NativeSelectOption>)}
           </NativeSelect>
         </div>
 
         <div className="col-span-2 flex flex-col gap-1">
-          <Label htmlFor="kas-petugas" className="text-xs text-muted-foreground">Petugas / Karyawan</Label>
+          <Label htmlFor="kas-petugas" className="text-xs">Petugas / Karyawan</Label>
           <InputGroup className="h-8">
             <InputGroupInput id="kas-petugas" data-vb="tPetugasNama" readOnly value={s(petugas.namakaryawan)} className="text-xs" />
             <InputGroupAddon align="inline-end">
@@ -248,18 +244,18 @@ function KasAdd(props: { onClose: () => void; onSaved: () => void }) {
         </div>
 
         <div className="flex flex-col gap-1">
-          <Label htmlFor="kas-pelanggan" className="text-xs text-muted-foreground">Pelanggan (Opsional)</Label>
+          <Label htmlFor="kas-pelanggan" className="text-xs">Pelanggan (Opsional)</Label>
           <InputGroup className="h-8">
-            <InputGroupInput id="kas-pelanggan" data-vb="tPelangganNama" readOnly value={s(pelanggan?.namapelanggan)} placeholder="—" className="text-xs" />
+            <InputGroupInput id="kas-pelanggan" data-vb="tPelangganNama" readOnly value={s(pelanggan?.namapelanggan)} placeholder="Belum dipilih" className="text-xs" />
             <InputGroupAddon align="inline-end">
               <InputGroupButton data-vb="cCariPelanggan" title="Cari pelanggan" aria-label="Cari pelanggan" onClick={() => setCari("mdpelanggan")}>...</InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="kas-pemasok" className="text-xs text-muted-foreground">Supplier (Opsional)</Label>
+          <Label htmlFor="kas-pemasok" className="text-xs">Supplier (Opsional)</Label>
           <InputGroup className="h-8">
-            <InputGroupInput id="kas-pemasok" data-vb="tPemasokNama" readOnly value={s(pemasok?.namapemasok)} placeholder="—" className="text-xs" />
+            <InputGroupInput id="kas-pemasok" data-vb="tPemasokNama" readOnly value={s(pemasok?.namapemasok)} placeholder="Belum dipilih" className="text-xs" />
             <InputGroupAddon align="inline-end">
               <InputGroupButton data-vb="cCariPemasok" title="Cari supplier" aria-label="Cari supplier" onClick={() => setCari("mdpemasok")}>...</InputGroupButton>
             </InputGroupAddon>
@@ -267,16 +263,16 @@ function KasAdd(props: { onClose: () => void; onSaved: () => void }) {
         </div>
 
         <div className="flex flex-col gap-1">
-          <Label htmlFor="kas-masuk" className="text-xs text-muted-foreground">Kas Masuk (Rp)</Label>
+          <Label htmlFor="kas-masuk" className="text-xs">Kas Masuk (Rp)</Label>
           <Input id="kas-masuk" data-vb="tKasMasuk" disabled={!masuk} value={v.masuk} onChange={(e) => set("masuk", e.target.value)} className="h-8 text-right text-xs font-semibold tabular-nums" placeholder="0" />
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="kas-keluar" className="text-xs text-muted-foreground">Kas Keluar (Rp)</Label>
+          <Label htmlFor="kas-keluar" className="text-xs">Kas Keluar (Rp)</Label>
           <Input id="kas-keluar" data-vb="tKasKeluar" disabled={masuk} value={v.keluar} onChange={(e) => set("keluar", e.target.value)} className="h-8 text-right text-xs font-semibold tabular-nums" placeholder="0" />
         </div>
 
         <div className="col-span-2 flex flex-col gap-1">
-          <Label htmlFor="kas-ket" className="text-xs text-muted-foreground">Keterangan</Label>
+          <Label htmlFor="kas-ket" className="text-xs">Keterangan</Label>
           <Input id="kas-ket" data-vb="tKet" value={v.ket} onChange={(e) => set("ket", e.target.value)} className="h-8 text-xs" placeholder="Catatan transaksi kas..." />
         </div>
       </div>

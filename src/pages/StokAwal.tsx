@@ -211,7 +211,7 @@ export function StokAwal() {
 
   return (
     <div className="flex size-full flex-col overflow-hidden bg-background font-sans text-foreground" data-form="FrmTransStokAwal">
-      <div className="grid grid-cols-2 items-end gap-2.5 border-b bg-background px-3 py-1.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 items-end gap-2.5 border-b bg-background px-tepi pt-tepi-atas pb-3 sm:grid-cols-4">
         <div className="flex flex-col gap-1" data-vb="tNoTrans">
           <Label className="block truncate text-xs leading-4 font-medium text-foreground">No. Transaksi</Label>
           <Input aria-label="No. Transaksi" readOnly tabIndex={-1} value={notrans} className="cursor-default border-transparent read-only:border-transparent bg-muted font-semibold text-foreground tabular-nums shadow-none focus-visible:ring-0" />
@@ -243,41 +243,41 @@ export function StokAwal() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b bg-display px-4 py-2 text-display-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b bg-display px-tepi py-2 text-display-foreground">
         <div className="flex flex-col" data-vb="lblJmlItem">
-          <span className="text-2xs font-medium tracking-wider text-display-foreground/65 uppercase">Jml. Jenis Barang</span>
-          <span className="text-2xl leading-none font-bold tabular-nums">{items.length}</span>
+          <span className="text-xs leading-4 font-medium text-display-foreground/80">Jml. Jenis Barang</span>
+          <span className="angka text-2xl leading-none">{items.length}</span>
         </div>
         <div className="min-w-0 flex-1 text-right text-xs font-medium text-display-foreground/80">
           Scan barcode atau ketik kode di tabel. F10 untuk mencari barang, Alt+T untuk ke tabel.
         </div>
       </div>
 
-      <div className="relative min-h-0 flex-1 bg-muted/20 p-2.5" data-vb="dtDetil">
+      <div className="relative min-h-0 flex-1 bg-muted/20 px-tepi py-2.5" data-vb="dtDetil">
         {renderGrid()}
         <KartuDraf kartu={draf.kartu} nama="isian stok awal" />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-3 py-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cBatal" className="h-8 border-destructive/40 bg-background px-2.5 text-xs font-medium text-destructive shadow-xs hover:bg-destructive/10 hover:text-destructive" onClick={batal}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-bilah px-tepi py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="destructive" size="default" data-vb="cBatal" className="h-8 px-2.5 text-xs font-semibold" onClick={batal}>
             <span>Batal</span>
-            <Kbd className="border border-destructive/35 bg-destructive/10 text-destructive">F1</Kbd>
+            <Kbd className="border border-destructive/35 bg-background text-destructive">F1</Kbd>
           </Button>
-          <Button type="button" variant="outline" size="default" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => setCari(true)}>
+          <Button type="button" variant="outline" size="default" className="h-8 px-2.5 text-xs font-medium" onClick={() => setCari(true)}>
             <span>Cari Barang</span>
             <Kbd className="border border-border bg-muted text-foreground">F10</Kbd>
           </Button>
-          <Button type="button" variant="outline" size="default" data-vb="cFilter" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => setFilter(true)}>
+          <Button type="button" variant="outline" size="default" data-vb="cFilter" className="h-8 px-2.5 text-xs font-medium" onClick={() => setFilter(true)}>
             <span>Filter Barang</span>
           </Button>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => go("home")}>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 px-2.5 text-xs font-medium" onClick={() => go("home")}>
             <span>Tutup</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
           </Button>
-          <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-semibold shadow-xs" onClick={() => void simpan()}>
+          <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-semibold" onClick={() => void simpan()}>
             <span>Simpan</span>
             <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">F4</Kbd>
           </Button>

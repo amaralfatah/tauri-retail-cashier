@@ -1,6 +1,7 @@
 //! Uji Sistem: login bawaan, nama user tanpa membedakan huruf besar/kecil, satu akun per karyawan, impor update barang dan stok.
 
-use crate::auth::{masuk_bawaan, simpan_user, verifikasi_pengelola, Session, User};
+use crate::auth::{hash, masih_akun_awal, masuk, masuk_bawaan, simpan_user, verifikasi_pengelola, Session, User};
+use crate::jaringan::golongan::{golongan, Golongan};
 use crate::{db, impor};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
@@ -37,6 +38,29 @@ fn login_bawaan_mengikuti_pengaturan_aktiflogin() {
     let u = masuk_bawaan(&c, &s).unwrap().unwrap();
     assert_eq!(u.iduser, "Administrator");
     assert_eq!(s.user().unwrap().level, "Manager");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// Layar masuk menyebut akun `admin` hanya selama cara itu memang berlaku, yaitu di toko baru yang kata sandinya belum dibuat.
+#[test]
+fn petunjuk_masuk_pertama_hanya_di_toko_baru() {
+    let (c, d) = setup();
+    assert!(masih_akun_awal(&c).unwrap());
+    let u = masuk(&c, "admin", "admin").unwrap();
+    assert!(u.must_change && u.level == "Manager", "petunjuknya harus benar-benar bisa dipakai masuk");
+
+    // Kata sandi sudah dibuat.
+    c.execute("UPDATE mduser SET pswduser = ?1", [hash("rahasia").unwrap()]).unwrap();
+    assert!(!masih_akun_awal(&c).unwrap());
+
+    // Pindahan dari Toko Pro lama: semua akunnya belum punya kata sandi, dan pemiliknya sudah punya nama user sendiri.
+    c.execute_batch("UPDATE mduser SET pswduser = NULL; INSERT INTO mduser (iduser, kodekaryawan, \"level\", aktif) VALUES ('BOS', '-', 'Manager', 1)").unwrap();
+    assert!(!masih_akun_awal(&c).unwrap());
+    c.execute_batch("DELETE FROM mduser WHERE iduser = 'admin'").unwrap();
+    assert!(!masih_akun_awal(&c).unwrap());
+
+    // Komputer lain di jaringan tidak bisa menanyakannya.
+    assert!(matches!(golongan("akun_awal"), Some(Golongan::KhususPusat)));
     let _ = std::fs::remove_dir_all(d);
 }
 

@@ -21,3 +21,8 @@ test("tidak cukup untuk semua judul: tabel lebih lebar dari jendela, nama barang
   assert.ok(jumlah(h) > 500);
   assert.ok(h[1] >= 180 && h[2] >= 200 && h[3] >= 200);
 });
+
+test("persen yang jumlahnya lebih dari 100 tidak membuat tabel melebihi jendela", () => {
+  const h = lebarSempit([5, 80, 25], [40, 100, 60], 600);
+  assert.equal(jumlah(h), 600);
+});

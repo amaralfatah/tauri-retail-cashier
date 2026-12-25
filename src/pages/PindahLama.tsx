@@ -114,7 +114,7 @@ export function PindahLama({ onClose }: { onClose: () => void }) {
                 <ul className="list-disc space-y-0.5 pl-4">{hasil.peringatan.map((p, i) => <li key={i}>{p}</li>)}</ul>
               </div>
             )}
-            <p className="text-xs text-muted-foreground">Data Anda yang sebelumnya disimpan di <span className="font-mono break-all">{hasil.cadangan}</span>.</p>
+            <p className="text-xs text-muted-foreground">Data Anda yang sebelumnya disimpan di <span className="break-all">{hasil.cadangan}</span>.</p>
             <p>Kata sandi lama tidak bisa ikut pindah. Semua pengguna masuk dengan kata sandi <b>admin</b>, lalu membuat kata sandi baru.</p>
           </div>
         </ModalFrame>
@@ -131,10 +131,10 @@ export function PindahLama({ onClose }: { onClose: () => void }) {
     return (
       <>
         <ModalFrame title="Pindahkan Data dari Toko Pro Lama" width={480}>
-          <div className="flex flex-col gap-3 p-4 text-sm" aria-live="polite">
+          <div className="flex flex-col gap-3 p-5 text-sm" aria-live="polite">
             <p className="font-semibold">{status}</p>
-            <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={persen} className="h-2 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${persen}%` }} />
+            <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={persen} className="h-2 overflow-hidden rounded-xs bg-muted">
+              <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${persen}%` }} />
             </div>
             <p className="text-xs text-muted-foreground tabular-nums">{dari > 0 ? `${kemajuan?.ke ?? 0} dari ${dari}` : "Mohon tunggu"}</p>
             <p className="text-xs text-muted-foreground">Ini bisa memerlukan beberapa menit kalau datanya banyak. Jangan tutup aplikasi.</p>
@@ -178,8 +178,8 @@ export function PindahLama({ onClose }: { onClose: () => void }) {
                     className={cn("flex flex-col gap-0.5 rounded-md border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                       pilih === k.path ? "border-primary bg-accent" : "border-border bg-card hover:bg-muted/50")}>
                     <span className="text-xs font-semibold">{jenisTeks(k.jenis)} <span className="font-normal text-muted-foreground">({namaFile(k.path)})</span></span>
-                    <span className="font-mono text-xs break-all text-muted-foreground">{k.path}</span>
-                    {(k.ukuran > 0 || k.waktu) && <span className="text-xs text-muted-foreground tabular-nums">{[k.ukuran > 0 && ukuranTeks(k.ukuran), k.waktu].filter(Boolean).join(" · ")}</span>}
+                    <span className="text-xs break-all text-muted-foreground">{k.path}</span>
+                    {(k.ukuran > 0 || k.waktu) && <span className="text-xs text-muted-foreground tabular-nums">{[k.ukuran > 0 && ukuranTeks(k.ukuran), k.waktu].filter(Boolean).join(", ")}</span>}
                   </button>
                 ))}
               </div>

@@ -43,7 +43,7 @@ export function PilihanPeran(props: {
       {PILIHAN.map((p) => {
         const aktif = nilai.mode === p.nilai;
         return (
-          <div key={p.nilai} className={cn("rounded-lg border bg-card transition-colors", aktif ? "border-primary ring-1 ring-primary" : "border-border")}>
+          <div key={p.nilai} className={cn("rounded-md border bg-card transition-colors", aktif ? "border-primary ring-1 ring-primary" : "border-border")}>
             <label className="flex cursor-pointer items-start gap-3 p-3">
               <RadioGroupItem value={p.nilai} className="mt-0.5" autoFocus={props.autoFocus && aktif} />
               <span className="flex flex-col gap-0.5">

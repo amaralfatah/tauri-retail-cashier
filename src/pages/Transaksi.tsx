@@ -12,18 +12,20 @@ import { putarTab } from "../lib/fokusDialog";
 import { useKasirAktif } from "../lib/kasirAktif";
 import { drafSudahTersimpan, KartuDraf, pesanSudahTersimpan, useDraf } from "../components/DrafIsian";
 import { sudahTersimpan, tglDraf } from "@/lib/draf";
+import { caraTerpilih, cariCaraBayar } from "@/lib/caraBayar";
+import { hurufTunggal, jumlahTidakWajar, pengenalScan } from "@/lib/scanner";
 import { TEKS_DAFTARKAN, useBarangCepat } from "../components/BarangCepat";
 import { CariBarang } from "../components/CariBarang";
 import { CariSatuan } from "../components/CariSatuan";
 import { CariTransaksi } from "../components/CariTransaksi";
-import { EntryGrid, type EntryGridCol, GRID_TH, GridSearchButton, sedangDiedit } from "../components/EntryGrid";
+import { EntryGrid, type EntryGridCol, GRID_TH, GridSearchButton, ruangBaris, sedangDiedit } from "../components/EntryGrid";
 import { Alert, Modal } from "../components/Modal";
 import { Otentikasi } from "../components/Otentikasi";
 import { toast } from "sonner";
 import { bukaLaciOtomatis, cetakPenjualan, cetakStruk, Struk, strukOrderTeks, strukTeks } from "../components/Struk";
 import { pakaiFaktur } from "../components/faktur/FakturLama";
 import { StrukPenjualan } from "../components/StrukPenjualan";
-import { addDays, hargaJual, num, qty, rp, tglID, today, Unit, unitsOf } from "../format";
+import { addDays, bacaAngka, hargaJual, indeksSatuan, pisahJumlah, qty, rp, teksAngka, tglID, today, Unit, unitsOf } from "../format";
 import { Geom, formCaption } from "../vb/VbForm";
 import { GridCol, ModalFrame, useMsgBox, VbGrid } from "../vb/VbGrid";
 import { BarangEdit } from "./MasterEdit";
@@ -32,6 +34,7 @@ import { CariMaster } from "./keuanganLib";
 import { getLocal } from "./localSettings";
 import { bunyiGagal, getLihatStruk, setLihatStruk } from "./kasirSettings";
 import { getModeScan } from "./modeScan";
+import { DIALOG_KOTAK, JudulDialog } from "../components/KerangkaDialog";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -90,8 +93,6 @@ let lineKey = Date.now();
 /** Jumlah per baris yang dianggap tidak wajar untuk satu kali belanja (biasanya salah ketik atau barcode masuk ke kolom jumlah). */
 const JML_BESAR = 100;
 
-/** Tombol sekunder di baris bawah layar kasir. */
-const TOMBOL_BAWAH = "border-foreground/20 bg-background text-foreground shadow-xs";
 const KBD_BAWAH = "border border-border bg-muted text-foreground";
 
 /** Label kolom kepala layar kasir: nama kolom hitam dan tombol pintasnya di kanan. */
@@ -125,18 +126,18 @@ const NAMA_ANGKA: Record<string, string> = {
 
 function VNum(props: { value: number; onChange?: (v: number) => void; f: string; right?: boolean; readOnly?: boolean; dec2?: boolean; ribuan?: boolean; bulat?: boolean; inputRef?: React.Ref<HTMLInputElement>; className?: string }) {
   const ribuan = props.ribuan || props.bulat;
-  const awal = (v: number) => String(props.bulat ? Math.round(v) : v);
+  const awal = (v: number) => teksAngka(props.bulat ? Math.round(v) : v);
   const [text, setText] = useState(awal(props.value));
   const [focus, setFocus] = useState(false);
   useEffect(() => { if (!focus) setText(awal(props.value)); }, [props.value, focus]); // eslint-disable-line react-hooks/exhaustive-deps
   // Nilai diubah dari luar saat Anda mengetik (misalnya jumlah dikembalikan ke stok): tampilkan nilai barunya.
-  useEffect(() => { if (focus && (Number(text.replace(",", ".")) || 0) !== props.value) setText(awal(props.value)); }, [props.value]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (focus && bacaAngka(text) !== props.value) setText(awal(props.value)); }, [props.value]); // eslint-disable-line react-hooks/exhaustive-deps
   const formatted = focus ? (ribuan ? formatRibuan(text) : text) : new Intl.NumberFormat("id-ID", { minimumFractionDigits: props.dec2 ? 2 : 0, maximumFractionDigits: props.bulat ? 0 : 2 }).format(props.value);
   const readOnly = props.readOnly || !props.onChange;
   const onFocus = (e: React.FocusEvent<HTMLInputElement>) => { setFocus(true); setText(awal(props.value)); const el = e.target; setTimeout(() => el.select(), 0); };
   const onBlur = () => setFocus(false);
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!ribuan) { setText(e.target.value); props.onChange?.(Number(e.target.value.replace(",", ".")) || 0); return; }
+    if (!ribuan) { setText(e.target.value); props.onChange?.(bacaAngka(e.target.value)); return; }
     const el = e.target;
     const mentah = el.value.replace(/[^\d,]/g, "");
     // Kursor: hitung angka di kiri kursor, lalu pasang lagi di posisi yang sama setelah titik ribuan disusun ulang.
@@ -163,7 +164,7 @@ function VNum(props: { value: number; onChange?: (v: number) => void; f: string;
       onBlur={onBlur}
       onChange={onChange}
       className={cn(
-        "h-full! w-full rounded-none border-0 bg-transparent dark:bg-transparent read-only:bg-transparent dark:read-only:bg-transparent px-1.5! py-0! shadow-none tabular-nums focus-visible:ring-0 [font-family:inherit] [font-size:inherit] [font-weight:inherit] md:[font-size:inherit]",
+        "h-full! w-full rounded-none border-0 bg-transparent dark:bg-transparent read-only:bg-transparent dark:read-only:bg-transparent px-2! py-0! shadow-none tabular-nums focus-visible:ring-0 [font-family:inherit] [font-size:inherit] [font-weight:inherit] md:[font-size:inherit]",
         props.right && "text-right",
         readOnly && "cursor-default text-foreground",
         props.className,
@@ -185,19 +186,19 @@ const COLS_BELI = [3.5, 11, 29, 6, 6, 12, 12, 9, 11.5];
 
 /** Bingkai sel aktif ala spreadsheet: garis biru 2px + pegangan kotak di pojok kanan bawah. */
 const ACT_CELL =
-  "relative z-10 overflow-visible bg-card p-0! before:pointer-events-none before:absolute before:-inset-px before:z-10 before:border-2 before:border-ring after:pointer-events-none after:absolute after:-right-0.75 after:-bottom-0.75 after:z-20 after:size-1.5 after:border after:border-card after:bg-ring";
+  "relative z-10 overflow-visible bg-card p-0! max-[900px]:p-0! before:pointer-events-none before:absolute before:-inset-px before:z-10 before:border-2 before:border-ring after:pointer-events-none after:absolute after:-right-0.75 after:-bottom-0.75 after:z-20 after:size-1.5 after:border after:border-card after:bg-ring";
 const GRID_INPUT =
-  "h-full! w-full rounded-none border-0 bg-transparent dark:bg-transparent read-only:bg-transparent dark:read-only:bg-transparent px-1.5! py-0! text-sm text-foreground shadow-none focus-visible:ring-0 md:text-sm max-[900px]:px-1! max-[900px]:text-xs";
+  "h-full! w-full rounded-none border-0 bg-transparent dark:bg-transparent read-only:bg-transparent dark:read-only:bg-transparent px-2! py-0! text-sm text-foreground shadow-none focus-visible:ring-0 md:text-sm max-[900px]:px-1! max-[900px]:text-xs";
 const GRID_TD =
-  "h-7! truncate border-r border-b border-foreground/15 px-2! py-0! text-sm text-foreground tabular-nums last:border-r-0 max-[900px]:px-1! max-[900px]:text-xs";
+  "h-7! truncate border-r border-b border-garis px-2! py-0! text-sm text-foreground tabular-nums last:border-r-0 max-[900px]:px-1! max-[900px]:text-xs";
 const GRID_TD_EMPTY =
-  "h-7! truncate border-r border-b border-foreground/15 px-2! py-0! text-sm tabular-nums last:border-r-0 max-[900px]:px-1! max-[900px]:text-xs";
+  "h-7! truncate border-r border-b border-garis px-2! py-0! text-sm tabular-nums last:border-r-0 max-[900px]:px-1! max-[900px]:text-xs";
 const GRID_TD_NO =
-  "h-7! border-r border-b border-foreground/15 bg-muted px-1.5! py-0! text-right text-xs font-semibold text-foreground/85 tabular-nums";
+  "h-7! border-r border-b border-garis bg-muted px-2! py-0! text-right text-xs font-semibold text-foreground/85 tabular-nums max-[900px]:px-1!";
 const KEPALA_AKTIF_BARIS =
-  "bg-[color-mix(in_oklab,var(--foreground)_7%,var(--muted))]! border-r-ring!";
+  "bg-[color-mix(in_oklab,var(--primary)_15%,var(--muted))]! border-r-ring!";
 const GRID_TD_NO_EMPTY =
-  "h-7! border-r border-b border-foreground/15 bg-muted px-1.5! py-0! text-right text-xs font-medium text-foreground/75 tabular-nums";
+  "h-7! border-r border-b border-garis bg-muted px-2! py-0! text-right text-xs font-medium text-foreground/75 tabular-nums max-[900px]:px-1!";
 
 function DetailGrid(props: {
   g?: Geom; jual: boolean; lines: ShownLine[]; selected: number | null;
@@ -238,15 +239,14 @@ function DetailGrid(props: {
   useEffect(() => {
     if (g || !props.gridRef.current) return;
     const el = props.gridRef.current;
-    const updateH = () => setBoxH(el.clientHeight || 460);
+    const updateH = () => setBoxH(el.offsetHeight ? ruangBaris(el, HEAD_H) : 460);
     updateH();
     const ro = new ResizeObserver(updateH);
     ro.observe(el);
     return () => ro.disconnect();
   }, [g, props.gridRef]);
-  const headH = HEAD_H;
   const rowH = ROW_H;
-  const availH = (g?.height ?? boxH) - 2 - headH;
+  const availH = g ? g.height - 2 - HEAD_H : boxH;
   const minRows = Math.max(1, Math.floor(availH / rowH));
   const total = Math.max(lines.length + (props.entry ? 1 : 0), minRows);
   const fillRowH = total === minRows ? availH / minRows : undefined;
@@ -377,7 +377,7 @@ function DetailGrid(props: {
           // Baris isian barang baru memakai key tetap: saat barang bertambah baris ini hanya bergeser, kotaknya tidak dibuat ulang,
           // jadi kursor tetap di sini dan scan berikutnya langsung masuk tanpa klik.
           <TableRow key={isEntry ? "entry" : `e${i}`} className="border-0 hover:bg-transparent" style={fillRowH ? { height: fillRowH } : undefined}>
-            <TableCell className={isEntry ? GRID_TD_NO : GRID_TD_NO_EMPTY}>{i + 1}</TableCell>
+            <TableCell className={cn(isEntry ? GRID_TD_NO : GRID_TD_NO_EMPTY, isEntry && entryActive && KEPALA_AKTIF_BARIS)}>{i + 1}</TableCell>
             <TableCell className={cn(isEntry ? GRID_TD : GRID_TD_EMPTY, isEntry && "p-0!", isEntry && entryActive && ACT_CELL)}>
               {isEntry && (
                 <div className="relative h-full">
@@ -482,10 +482,10 @@ function DetailGrid(props: {
               </>
             )}
           </TableCell>
-          <TableCell className={cn(GRID_TD, "px-1! text-center", act("satuan") && ACT_CELL)} onMouseDown={klik("satuan")} onDoubleClick={() => bukaSatuan(l.key)}>
+          <TableCell className={cn(GRID_TD, act("satuan") && ACT_CELL)} onMouseDown={klik("satuan")} onDoubleClick={() => bukaSatuan(l.key)}>
             {act("satuan") ? (
               <div className="relative h-full">
-                <Input aria-label="Satuan" readOnly data-act="satuan" value={l.units[l.ui].satuan} className={cn(GRID_INPUT, "cursor-default pr-6! text-center")} />
+                <Input aria-label="Satuan" readOnly data-act="satuan" value={l.units[l.ui].satuan} className={cn(GRID_INPUT, "cursor-default pr-5!")} />
                 <GridSearchButton title="Cari satuan" onClick={() => bukaSatuan(l.key)} />
               </div>
             ) : l.units[l.ui].satuan}
@@ -505,21 +505,21 @@ function DetailGrid(props: {
             {act("jml") ? (
               <VNum f="jml" right value={l.jml} onChange={(v) => props.onUpdate(l.key, { jml: v })}
                 inputRef={(el) => { if (el) el.setAttribute("data-act", "jml"); }}
-                className={cn("text-sm font-semibold md:text-sm", props.stokKurang(l) && "text-destructive")} />
+                className={cn("text-sm font-semibold md:text-sm max-[900px]:px-1!", props.stokKurang(l) && "text-destructive")} />
             ) : qty(l.jml)}
           </TableCell>
           <TableCell className={cn(GRID_TD, "text-right", l.pdp > 0 && "text-success font-medium", act("hrg") && ACT_CELL)} onMouseDown={klik("hrg")}
             title={l.pdp > 0 ? `Potongan promo: −Rp ${rp(l.pdp)}` : undefined}>
             {act("hrg") ? (
               <VNum f="hrg" right bulat value={l.harga} readOnly={props.hargaTerkunci} onChange={(v) => props.onUpdate(l.key, { harga: v, manual: true })}
-                inputRef={(el) => { if (el) el.setAttribute("data-act", "hrg"); }} className="text-sm md:text-sm" />
+                inputRef={(el) => { if (el) el.setAttribute("data-act", "hrg"); }} className="text-sm md:text-sm max-[900px]:px-1!" />
             ) : rp(l.harga)}
           </TableCell>
           {!props.jual && (
             <TableCell className={cn(GRID_TD, "text-right", act("hjual") && ACT_CELL)} onMouseDown={klik("hjual")}>
               {act("hjual") ? (
                 <VNum f="hjual" right bulat value={hrgJualBaris(l)} onChange={(v) => props.onUpdate(l.key, { hrgjual: v })}
-                  inputRef={(el) => { if (el) el.setAttribute("data-act", "hjual"); }} className="text-sm md:text-sm" />
+                  inputRef={(el) => { if (el) el.setAttribute("data-act", "hjual"); }} className="text-sm md:text-sm max-[900px]:px-1!" />
               ) : rp(hrgJualBaris(l))}
             </TableCell>
           )}
@@ -527,7 +527,7 @@ function DetailGrid(props: {
             <TableCell className={cn(GRID_TD, "text-right", act("margin") && ACT_CELL)} onMouseDown={klik("margin")}>
               {act("margin") ? (
                 <VNum f="margin" right value={hrgJualBaris(l) - l.harga} onChange={(v) => props.onUpdate(l.key, { hrgjual: l.harga + v })}
-                  inputRef={(el) => { if (el) el.setAttribute("data-act", "margin"); }} className="text-sm md:text-sm" />
+                  inputRef={(el) => { if (el) el.setAttribute("data-act", "margin"); }} className="text-sm md:text-sm max-[900px]:px-1!" />
               ) : rp(hrgJualBaris(l) - l.harga)}
             </TableCell>
           )}
@@ -544,7 +544,7 @@ function DetailGrid(props: {
       { label: "No", align: "right" },
       { label: "Kode / Barcode", align: "left" },
       { label: "Nama Barang", align: "left" },
-      { label: "Satuan", align: "center" },
+      { label: "Satuan", align: "left" },
       { label: "Jml", align: "right" },
       { label: props.jual ? "Hrg. Jual" : "Hrg. Beli", align: "right" },
       ...(!props.jual ? [{ label: "Hrg. Jual", align: "right" as const }, { label: "Margin", align: "right" as const }] : []),
@@ -572,18 +572,18 @@ function BonusGrid({ g, bonus }: { g?: Geom; bonus: PromoHitung["bonus"] }) {
   useEffect(() => {
     if (g || !ref.current) return;
     const el = ref.current;
-    const updateH = () => setBoxH(el.clientHeight || 420);
+    const updateH = () => setBoxH(el.offsetHeight ? ruangBaris(el, HEAD_H) : 420);
     updateH();
     const ro = new ResizeObserver(updateH);
     ro.observe(el);
     return () => ro.disconnect();
   }, [g]);
-  const availH = (g?.height ?? boxH) - 2 - 32;
+  const availH = g ? g.height - 2 - HEAD_H : boxH;
   const minRows = Math.max(1, Math.floor(availH / 28));
   const n = Math.max(bonus.length, minRows);
   const fillRowH = n === minRows ? availH / minRows : undefined;
   return (
-    <div ref={ref} className="tp-scroll-always size-full bg-card font-sans text-foreground [&>[data-slot=table-container]]:overflow-visible [&_td]:py-0! [&_th]:py-0!">
+    <div ref={ref} className="tp-scroll tp-tabel tp-isian size-full bg-card font-sans text-foreground [&>[data-slot=table-container]]:overflow-visible [&_td]:py-0! [&_th]:py-0!">
       <Table className="table-fixed border-separate border-spacing-0">
         <colgroup><col className="w-8" /><col /><col className="w-12" /></colgroup>
         <TableHeader>
@@ -599,8 +599,8 @@ function BonusGrid({ g, bonus }: { g?: Geom; bonus: PromoHitung["bonus"] }) {
             return (
               <TableRow key={i} className="border-0 hover:bg-transparent" style={fillRowH ? { height: fillRowH } : undefined}>
                 <TableCell className={b ? GRID_TD_NO : GRID_TD_NO_EMPTY}>{i + 1}</TableCell>
-                <TableCell className="h-7! truncate border-r border-b border-foreground/15 px-2! py-0! text-sm font-medium" title={b ? `${b.namabarang} (${b.kodebarang})` : undefined}>{b?.namabarang}</TableCell>
-                <TableCell className="h-7! truncate border-b border-foreground/15 px-2! py-0! text-right text-sm font-semibold tabular-nums">{b ? qty(b.jml) : ""}</TableCell>
+                <TableCell className="h-7! truncate border-r border-b border-garis px-2! py-0! text-sm font-medium" title={b ? `${b.namabarang} (${b.kodebarang})` : undefined}>{b?.namabarang}</TableCell>
+                <TableCell className="h-7! truncate border-b border-garis px-2! py-0! text-right text-sm font-semibold tabular-nums">{b ? qty(b.jml) : ""}</TableCell>
               </TableRow>
             );
           })}
@@ -749,7 +749,7 @@ function CariDataDialog(props: { jenis: CariJenis; onAmbil: (nomor: string) => v
         <div className="flex h-full min-h-0 flex-col gap-3">
           <div className="flex flex-wrap items-end gap-2">
             <div className="flex min-w-[200px] flex-1 flex-col gap-1">
-              <Label htmlFor="cari-data-q" className="text-xs text-muted-foreground">Cari Nomor / {kontakLabel}</Label>
+              <Label htmlFor="cari-data-q" className="text-xs">Cari Nomor / {kontakLabel}</Label>
               <Input
                 id="cari-data-q"
                 autoFocus
@@ -761,11 +761,11 @@ function CariDataDialog(props: { jenis: CariJenis; onAmbil: (nomor: string) => v
               />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="cari-data-d1" className="text-xs text-muted-foreground">Dari</Label>
+              <Label htmlFor="cari-data-d1" className="text-xs">Dari</Label>
               <InputTanggal id="cari-data-d1" data-vb="dtTgl1" value={dari} onChange={(e) => e.target.value && setDari(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="cari-data-d2" className="text-xs text-muted-foreground">Sampai</Label>
+              <Label htmlFor="cari-data-d2" className="text-xs">Sampai</Label>
               <InputTanggal id="cari-data-d2" data-vb="dtTgl2" value={sampai} onChange={(e) => e.target.value && setSampai(e.target.value)} className="h-8 w-36 text-xs tabular-nums" />
             </div>
             <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cOK" onClick={() => setMuat((n) => n + 1)}>
@@ -1071,9 +1071,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     const code = scan.trim();
     if (!code) return setModal("cari");
     // Format "3*kode" untuk langsung mengisi jumlah, seperti kebiasaan kasir.
-    const m = /^(\d+(?:[.,]\d+)?)\*(.+)$/.exec(code);
-    const jml = m ? num(m[1]) : 1;
-    const kode = m ? m[2] : code;
+    const { jml, kode } = pisahJumlah(code);
     try {
       const b = await (jual && !order ? kasirApi.findBarang(kode) : api.barangFind(kode));
       if (b) {
@@ -1214,7 +1212,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       const b = await api.barangFind(d.kodebarang);
       if (!b) { hilang.push(d.namabarang || d.kodebarang); continue; }
       const units = unitsOf(b);
-      let ui = units.findIndex((u) => u.satuan === d.satuanjual);
+      let ui = indeksSatuan(units, d.satuanjual, d.konversi, d.hrgterjual);
       let jml = Number(d.jmljual) || 0;
       let harga = Number(d.hrgterjual) || 0;
       if (ui < 0) { // satuan sudah tidak ada di master: pakai satuan dasar
@@ -1394,8 +1392,9 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       const b = await api.barangFind(key || lama.b.kodebarang);
       if (!b) return setMsg("Barang ini tidak ada lagi di Data Barang.");
       const units = unitsOf(b);
-      const sat = lama.units[lama.ui].satuan;
-      const ui = Math.max(0, units.findIndex((u) => u.satuan === sat));
+      const dulu = lama.units[lama.ui];
+      // Slot yang sama didahulukan, karena isi atau harganya mungkin baru saja diubah.
+      const ui = units[lama.ui]?.satuan === dulu.satuan ? lama.ui : Math.max(0, indeksSatuan(units, dulu.satuan, dulu.konversi, dulu.hargaJual));
       setLines((ls) => ls.map((l) => {
         if (l.key !== lama.key) return l;
         const n = { ...l, b, units, ui, manual: false };
@@ -1506,7 +1505,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     <div className="flex size-full flex-col overflow-hidden bg-background" data-form={formName} onKeyDown={enterKepala} onFocusCapture={catatFokus}>
       {tanya.node}
       <>
-          <div className="grid grid-cols-2 items-end gap-3 border-b bg-background px-3 py-1.5 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 items-end gap-3 border-b bg-background px-tepi pt-tepi-atas pb-3 sm:grid-cols-3 lg:grid-cols-6">
             <div className="flex flex-col gap-1" data-vb="tNoTrans">
               <Label className="block truncate text-xs leading-4 font-medium text-foreground">{order ? "No. Order" : "No. Transaksi"}</Label>
               <Input aria-label={order ? "No. Order" : "No. Transaksi"} readOnly tabIndex={-1} value={noKoreksi || notrans} className="cursor-default border-transparent read-only:border-transparent bg-muted font-semibold text-foreground tabular-nums shadow-none focus-visible:ring-0" />
@@ -1566,46 +1565,45 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
             </div>
 
             <div className="flex flex-col gap-1" data-vb="tCatatan">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs leading-4 font-medium text-foreground">Catatan</span>
-                  {(noOrder || noPending || noKoreksi) && (
-                    <span className="inline-flex items-center gap-1 rounded-xs border border-border bg-accent px-1.5 py-0.5 text-2xs font-semibold text-foreground tabular-nums">
-                      <span>{noKoreksi ? "Koreksi:" : noOrder ? "Order:" : "Ditunda:"}</span>
-                      <span>{noKoreksi || noOrder || noPending}</span>
-                    </span>
-                  )}
-                </div>
-                <span className="text-2xs font-normal text-muted-foreground/90 tabular-nums">Alt+5</span>
-              </div>
+              <LabelKepala teks="Catatan" pintas="Alt+5" />
               <Input aria-label="Catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Catatan transaksi (opsional)" className="border-isian bg-background text-foreground" />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-display px-4 py-2 text-display-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-display px-tepi py-2 text-display-foreground">
             <div className="flex items-center gap-4">
               <div className="flex flex-col">
-                <span className="text-2xs font-medium uppercase tracking-wider text-display-foreground/65">Jenis Barang</span>
-                <span className="text-2xl leading-none font-bold tabular-nums">{lines.length}</span>
+                <span className="text-xs leading-4 font-medium text-display-foreground/80">Jenis Barang</span>
+                <span className="angka text-2xl leading-none">{lines.length}</span>
               </div>
               <div className="h-8 w-px bg-display-foreground/15" />
               <div className="flex flex-col">
-                <span className="text-2xs font-medium uppercase tracking-wider text-display-foreground/65">Total Item</span>
-                <span className="text-2xl leading-none font-bold tabular-nums">{qty(totalItem)}</span>
+                <span className="text-xs leading-4 font-medium text-display-foreground/80">Total Item</span>
+                <span className="angka text-2xl leading-none">{qty(totalItem)}</span>
               </div>
+              {/* Asal nota ini: tundaan atau order yang dibuka. Ditaruh di sini supaya tinggi kepala layar tetap dan tabelnya tidak bergeser. */}
+              {(noOrder || noPending || noKoreksi) && (
+                <>
+                  <div className="h-8 w-px bg-display-foreground/15" />
+                  <div className="flex flex-col" data-slot="asal-nota">
+                    <span className="text-xs leading-4 font-medium text-display-foreground/80">{noKoreksi ? "Koreksi" : noOrder ? "Order" : "Ditunda"}</span>
+                    <span className="text-sm leading-6 font-semibold whitespace-nowrap tabular-nums">{noKoreksi || noOrder || noPending}</span>
+                  </div>
+                </>
+              )}
             </div>
             <div className="hidden min-w-0 flex-1 flex-col justify-center border-l border-display-foreground/20 pl-5 md:flex" aria-live="polite">
               {terakhir ? (
                 <>
-                  <div className="text-2xs font-medium uppercase tracking-wider text-display-foreground/65">Barang Terakhir</div>
+                  <div className="text-xs leading-4 font-medium text-display-foreground/80">Barang Terakhir</div>
                   <div className="flex min-w-0 items-baseline gap-2.5">
                     <span className="truncate text-lg leading-tight font-semibold lg:text-xl">{namaBaris(terakhir)}</span>
                     <span className="shrink-0 rounded-xs bg-display-foreground/12 px-1.5 py-0.5 text-xs font-medium tabular-nums text-display-foreground/95 lg:text-sm">
                       {qty(terakhir.jml)} {terakhir.units[terakhir.ui].satuan} × {rp(terakhir.harga)}
                     </span>
-                    <span className="shrink-0 text-xs font-medium tabular-nums text-display-foreground/70 lg:text-sm">= Rp {rp(terakhir.jml * terakhir.harga - terakhir.pdp)}</span>
+                    <span className="shrink-0 text-sm font-medium tabular-nums text-display-foreground/70 max-lg:hidden">= Rp {rp(terakhir.jml * terakhir.harga - terakhir.pdp)}</span>
                     {stokTipis(terakhir) && (
-                      <span data-slot="badge" className="shrink-0 rounded-sm bg-warning px-1.5 py-0.5 text-xs font-semibold text-warning-foreground">Stok menipis</span>
+                      <span data-slot="badge" className="shrink-0 rounded-sm bg-warning px-1.5 py-0.5 text-xs font-semibold text-warning-foreground max-lg:hidden">Stok menipis</span>
                     )}
                   </div>
                 </>
@@ -1624,7 +1622,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
               <div className="flex items-center gap-2.5" data-vb="lblTotal" aria-live="polite">
                 <span className="text-sm font-medium text-display-foreground/80 lg:text-base">{selesai.kembali != null ? "Kembalian" : "Tersimpan"}</span>
                 {selesai.kembali != null && (
-                  <span className="-my-1 rounded-md bg-success px-3 py-1 text-3xl leading-none font-bold tracking-tight text-success-foreground tabular-nums lg:text-[2.5rem]">
+                  <span className="angka -my-1 rounded-md bg-success px-3 py-1 text-3xl leading-none text-success-foreground lg:text-[2.625rem]">
                     {selesai.kembali > 0 ? `Rp ${rp(selesai.kembali)}` : "Rp 0"}
                   </span>
                 )}
@@ -1632,13 +1630,13 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
             ) : (
               <div className="flex items-baseline gap-1.5" data-vb="lblTotal">
                 <span className="text-sm font-medium text-display-foreground/70 lg:text-base">Rp</span>
-                <span className="text-3xl leading-none font-bold tracking-tight tabular-nums lg:text-[2.5rem]">{rp(total)}</span>
+                <span className="angka -my-1 text-4xl leading-none lg:text-5xl">{rp(total)}</span>
               </div>
             )}
           </div>
 
           {kotakScan && (
-            <div className="flex items-center gap-2 border-b bg-muted px-3 py-1.5">
+            <div className="flex items-center gap-2 border-b bg-muted px-tepi py-2">
               <div
                 onClick={() => scanRef.current?.focus()}
                 className={cn(
@@ -1714,7 +1712,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
                   </span>
                 )}
               </div>
-              <Button type="button" variant="outline" size="default" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={cariBarang}>
+              <Button type="button" variant="outline" size="default" className="h-8 px-2.5 text-xs font-medium" onClick={cariBarang}>
                 <SearchIcon className="size-3.5" />
                 <span>Cari Barang</span>
                 <Kbd className="border border-border bg-muted text-foreground">F10</Kbd>
@@ -1722,20 +1720,18 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
               {selected != null && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant={scanFokus ? "outline" : "destructive"}
                   size="default"
                   title="Hapus baris barang yang dipilih (Delete)"
                   onClick={() => { hapusBaris(selected); scanRef.current?.focus(); }}
                   className={cn(
-                    "h-8 px-2.5 text-xs font-medium shadow-xs",
-                    !scanFokus
-                      ? "border-destructive/35 bg-background text-destructive hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
-                      : "border-foreground/20 bg-background text-foreground/80 hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive",
+                    "h-8 px-2.5 text-xs font-medium",
+                    scanFokus && "hover:bg-destructive/12 hover:text-destructive",
                   )}
                 >
                   <Trash2Icon className="size-3.5" />
                   <span>Hapus Baris</span>
-                  <Kbd className={cn("border", !scanFokus ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-border bg-muted text-foreground")}>Del</Kbd>
+                  <Kbd className={cn("border", !scanFokus ? "border-destructive/35 bg-background text-destructive" : "border-border bg-muted text-foreground")}>Del</Kbd>
                 </Button>
               )}
               {!scanFokus && !modal ? (
@@ -1745,7 +1741,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
                   onClick={() => scanRef.current?.focus()}
                   className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md border border-warning bg-warning/20 px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-warning/30"
                 >
-                  Kursor di tabel · Tekan <Kbd className="border border-warning bg-background text-foreground">F1</Kbd> ke scan
+                  Kursor di tabel. Tekan <Kbd className="border border-warning bg-background text-foreground">F1</Kbd> untuk scan
                 </button>
               ) : (
                 <div className="ml-auto hidden items-center gap-2.5 text-xs text-muted-foreground xl:flex">
@@ -1756,7 +1752,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
             </div>
           )}
 
-          <div className="flex min-h-0 flex-1 gap-2.5 bg-muted/20 px-3 py-2">
+          <div className="flex min-h-0 flex-1 gap-2.5 bg-muted/20 px-tepi py-2.5">
             <div className="relative min-w-0 flex-1">
               <KartuDraf kartu={draf.kartu} aktif={aktif} nama={`${order ? "order " : ""}${jual ? "penjualan" : "pembelian"}`} />
               <DetailGrid
@@ -1795,61 +1791,62 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
           </div>
 
           {order && jual && (
-            <div className="flex items-center justify-end gap-3 border-t border-display-foreground/15 bg-display px-4 py-1.5 text-display-foreground">
-              <Label className="text-xs font-semibold tracking-wide uppercase">DP / Uang Muka</Label>
+            <div className="flex items-center justify-end gap-3 border-t border-display-foreground/15 bg-display px-tepi py-1.5 text-display-foreground">
+              <Label className="text-xs font-semibold">DP / Uang Muka</Label>
               <div className="h-8 w-44 rounded-md border border-isian bg-background text-foreground">
                 <VNum f="tDP" right ribuan value={dp} onChange={setDp} />
               </div>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-3 py-1.5">
-            <div className="flex flex-wrap items-center gap-1">
-              <Button type="button" variant="outline" size="default" data-vb="cBatal" className="h-8 border-destructive/40 bg-background px-2 text-xs font-medium text-destructive shadow-xs hover:border-destructive/60 hover:bg-destructive/10 hover:text-destructive" onClick={batal}>
+          <div className="flex flex-wrap items-center gap-2 border-t border-border bg-bilah px-tepi py-2.5 max-[1100px]:gap-x-1">
+            {/* `contents`: di jendela sempit tombol yang tidak muat turun ke baris yang sama dengan Tutup dan Bayar. */}
+            <div className="contents">
+              <Button type="button" variant="destructive" size="default" data-vb="cBatal" className="h-8 px-2 text-xs font-semibold" onClick={batal}>
                 <span>Batal</span>
-                <Kbd className="border border-destructive/35 bg-destructive/10 text-destructive">{jual && !order ? "F6" : "F1"}</Kbd>
+                <Kbd className="border border-destructive/35 bg-background text-destructive">{jual && !order ? "F6" : "F1"}</Kbd>
               </Button>
               <Separator orientation="vertical" className="h-5 bg-foreground/20 data-vertical:self-center" />
               {!order && (
-                <Button type="button" variant="outline" size="default" data-vb="cAmbilOrder" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={() => setModal("ambilorder")}>
+                <Button type="button" variant="outline" size="default" data-vb="cAmbilOrder" className={"h-8 px-2 text-xs font-medium"} onClick={() => setModal("ambilorder")}>
                   <span>Ambil Order</span>
                   <Kbd className={KBD_BAWAH}>F3</Kbd>
                 </Button>
               )}
               {order && (
-                <Button type="button" variant="outline" size="default" data-vb="cEdit" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={() => setModal("koreksi")}>
+                <Button type="button" variant="outline" size="default" data-vb="cEdit" className={"h-8 px-2 text-xs font-medium"} onClick={() => setModal("koreksi")}>
                   <span>Koreksi Order</span>
                 </Button>
               )}
               {jual && !order && (
                 <>
-                  <Button type="button" variant="outline" size="default" data-vb="cPending" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={simpanPending}>
+                  <Button type="button" variant="outline" size="default" data-vb="cPending" className={"h-8 px-2 text-xs font-medium"} onClick={simpanPending}>
                     <span>Tunda</span>
                     <Kbd className={KBD_BAWAH}>F7</Kbd>
                   </Button>
-                  <Button type="button" variant="outline" size="default" data-vb="cDataPending" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={() => setModal("pending")}>
+                  <Button type="button" variant="outline" size="default" data-vb="cDataPending" className={"h-8 px-2 text-xs font-medium"} onClick={() => setModal("pending")}>
                     <span>Buka Tundaan</span>
                     <Kbd className={KBD_BAWAH}>F8</Kbd>
                   </Button>
                   {poinAktif && (
-                    <Button type="button" variant="outline" size="default" data-vb="cCekPoin" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={cekPoin}>
+                    <Button type="button" variant="outline" size="default" data-vb="cCekPoin" className={"h-8 px-2 text-xs font-medium"} onClick={cekPoin}>
                       <span>Cek Poin</span>
                       <Kbd className={KBD_BAWAH}>F9</Kbd>
                     </Button>
                   )}
                 </>
               )}
-              <Button type="button" variant="outline" size="default" data-vb="cCetakUlang" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={() => (order ? setModal("pilihorder") : bukaPilih("ulang"))}>
+              <Button type="button" variant="outline" size="default" data-vb="cCetakUlang" className={"h-8 px-2 text-xs font-medium"} onClick={() => (order ? setModal("pilihorder") : bukaPilih("ulang"))}>
                 <span>Cetak Ulang</span>
               </Button>
               {!jual && (
                 <>
-                  <Button type="button" variant="outline" size="default" data-vb="cStokMin" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={stokMin}>
+                  <Button type="button" variant="outline" size="default" data-vb="cStokMin" className={"h-8 px-2 text-xs font-medium"} onClick={stokMin}>
                     <span>Stok Menipis</span>
                     <Kbd className={KBD_BAWAH}>F6</Kbd>
                   </Button>
                   {!order && (
-                    <Button type="button" variant="outline" size="default" data-vb="cEditBarang" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={editBarang}>
+                    <Button type="button" variant="outline" size="default" data-vb="cEditBarang" className={"h-8 px-2 text-xs font-medium"} onClick={editBarang}>
                       <span>Edit Barang</span>
                     </Button>
                   )}
@@ -1857,9 +1854,9 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
               )}
               {jual && !order && (
                 <>
-                  <Separator orientation="vertical" className="h-5 bg-foreground/20 data-vertical:self-center" />
+                  <Separator orientation="vertical" className="h-5 bg-foreground/20 max-[900px]:hidden data-vertical:self-center" />
                   <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button type="button" variant="outline" size="default" data-vb="cLainnya" className={cn(TOMBOL_BAWAH, "h-8 gap-1 px-2 text-xs font-medium")} />}>
+                    <DropdownMenuTrigger render={<Button type="button" variant="outline" size="default" data-vb="cLainnya" className={"h-8 gap-1 px-2 text-xs font-medium"} />}>
                       Lainnya <ChevronDownIcon className="size-3.5" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" side="top" className="w-44">
@@ -1870,18 +1867,18 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
                 </>
               )}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="ml-auto flex items-center gap-2">
               {!kotakScan && (
-                <span className="flex items-center gap-1 text-xs text-muted-foreground select-none max-[1120px]:hidden" title="Tekan F10 untuk mencari barang">
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground select-none max-[1120px]:hidden" title="Tekan F10 untuk mencari barang">
                   <Kbd className={KBD_BAWAH}>F10</Kbd>
                   <span>Cari barang</span>
                 </span>
               )}
-              <Button type="button" variant="outline" size="default" data-vb="cTutup" className={cn(TOMBOL_BAWAH, "h-8 px-2 text-xs font-medium")} onClick={tutupLayar}>
+              <Button type="button" variant="outline" size="default" data-vb="cTutup" className={"h-8 px-2 text-xs font-medium"} onClick={tutupLayar}>
                 <span>Tutup</span>
                 <Kbd className={KBD_BAWAH}>Esc</Kbd>
               </Button>
-              <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-bold shadow-xs" onClick={bayar}>
+              <Button type="button" variant="default" size="default" data-vb="cSimpan" className="h-8 gap-1.5 px-3.5 text-xs font-bold" onClick={bayar}>
                 <span>{order ? "Simpan" : "Bayar"}</span>
                 <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">F4</Kbd>
               </Button>
@@ -1914,7 +1911,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       })()}
       {modal === "kontak" && (
         <PilihModal title={jual ? "Pilih Pelanggan" : "Pilih Supplier"} kosong="Tunai"
-          rows={kontakList.map((k) => ({ kode: jual ? k.kodepelanggan : k.kodepemasok, nama: jual ? `${k.namapelanggan}${k.level ? ` · ${k.level}` : ""}` : k.namapemasok }))}
+          rows={kontakList.map((k) => ({ kode: jual ? k.kodepelanggan : k.kodepemasok, nama: jual ? `${k.namapelanggan}${k.level ? ` (${k.level})` : ""}` : k.namapemasok }))}
           onClose={() => setModal(null)} onPick={(k) => { setKontak(k); setModal(null); setTimeout(() => fokusCtl(kontakKey), 0); }} />
       )}
       {modal === "sales" && (
@@ -2056,20 +2053,20 @@ function DokumenGudang({ dok, setting }: { dok: { jenis: "sj" | "spk"; header: R
 }
 
 export function NumInput(props: { value: number; onChange: (v: number) => void; label: string; className?: string; autoFocus?: boolean }) {
-  const [text, setText] = useState(String(props.value));
+  const [text, setText] = useState(teksAngka(props.value));
   const [focus, setFocus] = useState(false);
-  useEffect(() => { if (!focus) setText(String(props.value)); }, [props.value, focus]);
+  useEffect(() => { if (!focus) setText(teksAngka(props.value)); }, [props.value, focus]);
   return (
     <Input
       aria-label={props.label}
       inputMode="decimal"
       autoFocus={props.autoFocus}
       value={focus ? text : new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(props.value)}
-      onFocus={(e) => { setFocus(true); setText(String(props.value)); setTimeout(() => e.target.select(), 0); }}
+      onFocus={(e) => { setFocus(true); setText(teksAngka(props.value)); setTimeout(() => e.target.select(), 0); }}
       onBlur={() => setFocus(false)}
-      onChange={(e) => { setText(e.target.value); props.onChange(Number(e.target.value.replace(",", ".")) || 0); }}
+      onChange={(e) => { setText(e.target.value); props.onChange(bacaAngka(e.target.value)); }}
       className={cn(
-        "num h-full! w-full rounded-none border-0 bg-transparent dark:bg-transparent read-only:bg-transparent dark:read-only:bg-transparent px-1.5! py-0! text-right text-sm text-foreground shadow-none tabular-nums focus-visible:ring-0 md:text-sm",
+        "num h-full! w-full rounded-none border-0 bg-transparent dark:bg-transparent read-only:bg-transparent dark:read-only:bg-transparent px-2! max-[900px]:px-1! py-0! text-right text-sm text-foreground shadow-none tabular-nums focus-visible:ring-0 md:text-sm",
         props.className,
       )}
     />
@@ -2096,14 +2093,19 @@ function pecahanUang(n: number): number[] {
   return [...new Set(urut)].sort((x, y) => x - y);
 }
 
-/** Pertanyaan Ya/Tidak di atas jendela Pembayaran. Seperti MsgBox lama: Enter menjawab Ya, huruf Y dan T juga menjawab. Esc berarti Tidak. */
-function TanyaBayar(props: { judul: string; ya: () => void; tidak: () => void; children: ReactNode }) {
+/**
+ * Pertanyaan Ya/Tidak di atas jendela Pembayaran. Seperti MsgBox lama: Enter menjawab Ya, huruf Y dan T juga menjawab. Esc berarti Tidak.
+ * `awalTidak`: Enter menjawab Tidak, untuk pertanyaan yang mungkin muncul karena salah ketik atau barcode.
+ */
+function TanyaBayar(props: { judul: string; ya: () => void; tidak: () => void; awalTidak?: boolean; peringatan?: ReactNode; children: ReactNode }) {
+  const jawab = useRef(hurufTunggal());
+  useEffect(() => () => jawab.current(), []);
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       const k = ev.key.toLowerCase();
-      if (ev.altKey || ev.ctrlKey || ev.metaKey || !["y", "t", "n"].includes(k)) return;
+      if (ev.altKey || ev.ctrlKey || ev.metaKey || !["y", "t", "n"].includes(k)) return jawab.current();
       ev.preventDefault(); ev.stopPropagation();
-      if (k === "y") props.ya(); else props.tidak();
+      jawab.current(k === "y" ? props.ya : props.tidak);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -2111,9 +2113,10 @@ function TanyaBayar(props: { judul: string; ya: () => void; tidak: () => void; c
   return (
     <Modal title={props.judul} onClose={props.tidak}
       footer={<>
-        <Button variant="outline" onClick={props.tidak}><span><u>T</u>idak</span></Button>
-        <Button autoFocus onClick={props.ya}><span><u>Y</u>a</span></Button>
+        <Button variant="outline" autoFocus={props.awalTidak} onClick={props.tidak}><span><u>T</u>idak</span></Button>
+        <Button autoFocus={!props.awalTidak} onClick={props.ya}><span><u>Y</u>a</span></Button>
       </>}>
+      <Alert>{props.peringatan}</Alert>
       <p className="whitespace-pre-line">{props.children}</p>
     </Modal>
   );
@@ -2133,8 +2136,9 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
   const [bayarNt, setBayarNt] = useState(0);
   const [bayarManual, setBayarManual] = useState(false);
   const setBayar = (v: number) => { setBayarManual(true); setBayarNilai(v); };
-  // Pertanyaan Ya/Tidak: jumlah bayar kurang dari total (jadi piutang), atau batas kredit pelanggan terlampaui.
-  const [tanya, setTanya] = useState<{ pesan: string; piutang: boolean; kredit: boolean } | null>(null);
+  // Pertanyaan Ya/Tidak: jumlah bayar kurang dari total (jadi piutang), batas kredit pelanggan terlampaui, atau jumlah bayarnya tidak wajar (`uang`).
+  const [tanya, setTanya] = useState<{ pesan: string; piutang: boolean; kredit: boolean; uang?: boolean } | null>(null);
+  const [scanMasuk, setScanMasuk] = useState(false);
   const [tanyaCetak, setTanyaCetak] = useState<{ header: Row; detail: Row[]; notrans: string } | null>(null);
   const [jenisList, setJenisList] = useState<Row[]>([]);
   const [itemNt, setItemNt] = useState<Row[]>([]);
@@ -2187,7 +2191,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
   };
 
   // Metode bayar mengikuti jenis non tunai yang terpilih: kosong berarti tunai.
-  const metode: "tunai" | "qris" | "debit" | "lain" = !jenis ? "tunai" : /qris/i.test(jenis) ? "qris" : /debit|kartu/i.test(jenis) ? "debit" : "lain";
+  const metode = caraTerpilih(jenis, kartu);
   const pilihMetode = (m: "tunai" | "qris" | "debit") => {
     if (!jual) return;
     if (m === "tunai") {
@@ -2195,17 +2199,21 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
       setTimeout(() => field("tJmlBayar")?.focus(), 0);
       return;
     }
-    const cocok = jenisNama.find((j) => (m === "qris" ? /qris/i.test(j) : /debit|kartu/i.test(j)));
-    const j = cocok ?? jenisNama[0];
-    if (!j) { setErr("Belum ada jenis pembayaran non tunai. Tambahkan dulu di Pengaturan, lalu Data Jenis Non Tunai."); return; }
-    setJenis(j);
-    const item = itemNt.filter((x) => x.namajenis === j && x.namaitem);
-    setKartu(item.length === 1 ? String(item[0].namaitem) : "");
+    if (!jenisNama.length) { setErr("Belum ada jenis pembayaran non tunai. Tambahkan dulu di Pengaturan, lalu Data Jenis Non Tunai."); return; }
+    const cocok = cariCaraBayar(m, jenisNama, itemNt);
+    if (!cocok) {
+      // Jangan diam-diam memakai jenis lain. Bagian tambahan dibuka supaya kasir bisa memilih sendiri.
+      setLain(true);
+      setErr(`${m === "qris" ? "QRIS" : "Kartu debit"} belum ada di Data Jenis Non Tunai. Tambahkan dulu di menu Pengaturan, atau pilih jenis lain di bagian Non tunai.`);
+      return;
+    }
+    setJenis(cocok.jenis);
+    setKartu(cocok.kartu);
+    // Lebih dari satu akun QRIS: tampilkan pilihannya supaya kasir bisa menggantinya.
+    if (cocok.kartu && cocok.pilihan > 1) setLain(true);
     // Sisa tagihan (setelah uang muka) dibayar lewat non tunai.
     setBayarNt(Math.max(0, Math.round((total - dp) * 100) / 100));
     setBayarNilai(0);
-    // Tidak ada jenis yang cocok dengan namanya: buka bagian tambahan supaya Anda memilih sendiri.
-    if (!cocok) setLain(true);
     setTimeout(() => field("tNoRefNonTunai")?.focus(), 0);
   };
 
@@ -2213,10 +2221,16 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
 
   // `dariTanya`: dipanggil dari tombol Ya pada pertanyaan; closure `tanya` masih berisi nilai lama saat itu.
   const simpanBusy = useRef(false);
-  const simpan = async (o: { piutang?: boolean; lanjutkredit?: boolean; dariTanya?: boolean } = {}) => {
+  // Selagi menyimpan, jendela ini tetap terbuka. Kalau ditutup, nota yang sudah tersimpan masih tampil dan bisa dibayar dua kali.
+  const tutup = () => { if (!simpanBusy.current) props.onClose(); };
+  const simpan = async (o: { piutang?: boolean; lanjutkredit?: boolean; dariTanya?: boolean; uangBenar?: boolean } = {}) => {
     if (simpanBusy.current || busy || hasil || tanyaCetak || (tanya && !o.dariTanya)) return;
     setErr("");
     if (jual && bayarNt > 0 && !jenis) return setErr("Pilih dulu jenis pembayaran non tunai.");
+    // Barcode dari scanner yang terlalu lambat untuk dikenali terbaca sebagai uang, jadi ditanyakan dulu (seperti jumlah barang yang besar).
+    if (!o.uangBenar && jumlahTidakWajar(diterima, total)) {
+      return setTanya({ pesan: `Jumlah bayarnya Rp ${rp(diterima)}, padahal totalnya Rp ${rp(total)}. Sudah benar?`, piutang: false, kredit: false, uang: true });
+    }
     let caraKirim: TransInput["carabayar"] = "Tunai";
     if (diterima + 0.005 < total) {
       if (!o.piutang) {
@@ -2295,15 +2309,42 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
     }
   };
 
+  // Barang yang discan selagi dialog ini terbuka: angkanya bukan uang dan Enter-nya tidak boleh menyimpan, di kolom atau tombol mana pun.
+  // Isian dikembalikan seperti sebelum scan, lalu kasir diberi tahu. Begitu juga setelah nota tersimpan: Enter dari scanner bukan jawaban "Cetak struk?".
+  const kenaliScan = useRef(pengenalScan());
+  const sebelumScan = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      const h = kenaliScan.current(ev);
+      if (h === "mulai") {
+        sebelumScan.current = () => {
+          setBayarNilai(bayar); setBayarManual(bayarManual); setDiskonPersen(diskonPersen); setDiskonNilai(diskonNilai); setBiaya(biaya); setDp(dp);
+          setBayarNt(bayarNt); setJenis(jenis); setKartu(kartu); setNoref(noref); setTempo(tempo);
+        };
+      }
+      if (h !== "scan") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!hasil && !tanyaCetak) {
+        sebelumScan.current();
+        if (tanya || err) { setTanya(null); setErr(""); field("tJmlBayar")?.focus(); }
+      }
+      bunyiGagal();
+      setScanMasuk(true);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
+
   // Alt+huruf sesuai tanda & pada caption; Esc menutup.
   useEffect(() => {
-    if (hasil || err || tanya || tanyaCetak) return;
+    if (hasil || err || tanya || tanyaCetak || scanMasuk) return;
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") { ev.stopPropagation(); props.onClose(); return; }
+      if (ev.key === "Escape") { ev.stopPropagation(); tutup(); return; }
       if (!ev.altKey) return;
       const k: Record<string, () => void> = {
         KeyS: () => void simpan(),
-        KeyT: props.onClose,
+        KeyT: tutup,
         KeyB: () => field("tJmlBayar")?.focus(),
         KeyP: () => setPreview((p) => !p),
         KeyL: () => setLain((v) => !v),
@@ -2353,7 +2394,8 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
 
   if (hasil && jual && hasil.trans) {
     // Jendela "Struk Penjualan": Cetak mencetak lalu selesai, Batal selesai tanpa mencetak.
-    return <StrukPenjualan trans={hasil.trans} setting={setting} onSelesai={() => selesai(hasil.notrans)} />;
+    return <StrukPenjualan trans={hasil.trans} setting={setting} onSelesai={() => selesai(hasil.notrans)}
+      peringatan={scanMasuk && "Barang yang baru Anda scan belum masuk ke nota. Tutup struk ini dulu, lalu scan lagi barangnya."} />;
   }
 
   if (hasil) {
@@ -2364,7 +2406,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
           <Button autoFocus onClick={() => selesai(hasil.notrans)}>Transaksi Baru [Enter]</Button>
         </>}>
         <div>
-          <p>Nomor transaksi <strong className="font-mono">{hasil.notrans}</strong> sudah tersimpan.</p>
+          <p>Nomor transaksi <strong className="tabular-nums">{hasil.notrans}</strong> sudah tersimpan.</p>
           {jual && hasil.cara === "Tunai" && <div className="mt-2 rounded-md bg-muted px-3 py-2 text-base tabular-nums">Kembalian <strong>Rp {rp(hasil.kembali)}</strong></div>}
           {jual && !!hasil.poin && <p>Poin Anda bertambah {qty(hasil.poin)} dari transaksi ini.</p>}
           <Alert>{err}</Alert>
@@ -2377,13 +2419,14 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
   const dialogTanya = (
     <>
     {tanya && (
-      <TanyaBayar judul={formCaption(formName)} tidak={() => setTanya(null)}
-        ya={() => { const t = tanya; setTanya(null); void simpan({ piutang: t.piutang, lanjutkredit: t.kredit, dariTanya: true }); }}>
+      <TanyaBayar judul={formCaption(formName)} awalTidak={tanya.uang} tidak={() => setTanya(null)}
+        ya={() => { const t = tanya; setTanya(null); void simpan({ piutang: t.piutang, lanjutkredit: t.kredit, dariTanya: true, uangBenar: t.uang }); }}>
         {tanya.pesan}
       </TanyaBayar>
     )}
     {tanyaCetak && (
-      <TanyaBayar judul={formCaption(formName)} tidak={() => selesai(tanyaCetak.notrans)} ya={() => selesai(tanyaCetak.notrans, tanyaCetak)}>
+      <TanyaBayar judul={formCaption(formName)} tidak={() => selesai(tanyaCetak.notrans)} ya={() => selesai(tanyaCetak.notrans, tanyaCetak)}
+        peringatan={scanMasuk && "Barang yang baru Anda scan belum masuk ke nota. Jawab dulu pertanyaan ini, lalu scan lagi barangnya."}>
         {jual ? "Penjualan tersimpan. Cetak struk?" : "Pembelian tersimpan. Cetak nota pembelian?"}
       </TanyaBayar>
     )}
@@ -2411,11 +2454,8 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
     <>
       <div className="no-print fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
         <div ref={boxRef} onKeyDown={onEnter} role="dialog" aria-modal="true" aria-label="Pembayaran"
-          className="vb-modern flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-lg border bg-background text-foreground shadow-2xl">
-          <header className="flex h-11 flex-none items-center gap-2 border-b bg-muted/40 pr-1.5 pl-4 select-none">
-            <h2 className="flex-1 truncate text-base font-semibold">Pembayaran</h2>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Tutup" onClick={props.onClose}><XIcon /></Button>
-          </header>
+          className={cn(DIALOG_KOTAK, "max-h-full w-full max-w-xl")}>
+          <JudulDialog judul="Pembayaran" onClose={tutup} />
 
           <div className="flex min-h-0 flex-col overflow-auto">
             <div className="bg-display px-5 py-4 text-display-foreground">
@@ -2423,7 +2463,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
                 <span className="pb-1 text-sm font-medium text-display-foreground/80">Total belanja</span>
                 <span className="flex items-baseline gap-2">
                   <span className="text-lg font-medium text-display-foreground/70">Rp</span>
-                  <span className="text-5xl leading-none font-bold tracking-tight tabular-nums">{rp(total)}</span>
+                  <span className="angka text-5xl leading-none">{rp(total)}</span>
                 </span>
               </div>
               {rincian.length > 0 && (
@@ -2441,7 +2481,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
                     {([["tunai", "Tunai", "Alt+1"], ["qris", "QRIS", "Alt+2"], ["debit", "Debit/Kartu", "Alt+3"]] as const).map(([m, nama, pintas]) => (
                       <Button key={m} type="button" size="lg" data-f={`metode-${m}`} aria-pressed={metode === m}
                         variant={metode === m ? "default" : "outline"}
-                        className={cn("font-semibold", metode !== m && "border-foreground/20 text-foreground")}
+                        className={"font-semibold"}
                         onClick={() => pilihMetode(m)}>
                         {nama} <Kbd className={metode === m ? "border border-primary-foreground/45 bg-transparent text-primary-foreground" : "border border-border bg-background text-foreground"}>{pintas}</Kbd>
                       </Button>
@@ -2461,17 +2501,17 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
                   <span>{jual ? "Uang tunai yang diterima" : "Jumlah yang dibayar"}</span>
                   <span className="text-xs font-normal text-muted-foreground">Alt+B</span>
                 </Label>
-                <div className={cn(kotak, "h-14 border-2 text-3xl font-bold")}>
+                <div className={cn(kotak, "angka h-14 border-2 text-4xl")}>
                   <VNum f="tJmlBayar" right ribuan value={bayar} onChange={setBayar} />
                 </div>
                 {jual && tagihanTunai > 0 && (
                   <div className="flex flex-wrap gap-1.5">
-                    <Button type="button" variant="outline" size="lg" className="border-foreground/30 bg-muted font-semibold text-foreground hover:bg-accent"
+                    <Button type="button" variant="outline" size="lg" className="font-semibold"
                       onClick={() => setBayar(tagihanTunai)}>
                       Uang pas <Kbd className="border border-border bg-background text-foreground">Alt+U</Kbd>
                     </Button>
                     {saran.map((n) => (
-                      <Button key={n} type="button" variant="outline" size="lg" className="border-foreground/20 font-semibold text-foreground tabular-nums"
+                      <Button key={n} type="button" variant="outline" size="lg" className="font-semibold tabular-nums"
                         onClick={() => setBayar(n)}>
                         {rp(n)}
                       </Button>
@@ -2482,7 +2522,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
 
               <div className={cn("flex items-center justify-between gap-4 rounded-md px-4 py-3", hasilBayar.cls)} aria-live="polite">
                 <span className="text-base font-semibold">{hasilBayar.label}</span>
-                {hasilBayar.nilai > 0 && <span className="text-4xl leading-none font-bold tabular-nums">Rp {rp(hasilBayar.nilai)}</span>}
+                {hasilBayar.nilai > 0 && <span className="angka text-4xl leading-none">Rp {rp(hasilBayar.nilai)}</span>}
               </div>
 
               {sisa > 0.005 && (props.kontak ? (
@@ -2555,7 +2595,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
               <input type="checkbox" data-slot="checkbox-native" className="size-4 accent-primary disabled:opacity-50" checked={preview} disabled={previewMati} onChange={(e) => setPreview(e.target.checked)} />
               Lihat struk dulu <span className="text-xs text-muted-foreground">Alt+P</span>
             </label>
-            <Button type="button" variant="outline" size="lg" className="border-foreground/20 text-foreground" onClick={props.onClose}>
+            <Button type="button" variant="outline" size="lg" onClick={tutup}>
               Tutup <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
             </Button>
             <Button type="button" data-f="cSimpan" size="lg" className="h-10 min-w-36 px-6 text-base font-semibold" disabled={busy} onClick={() => void simpan()}>
@@ -2564,6 +2604,11 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
           </footer>
           {err && <div className="absolute"><Modal title="Pembayaran" onClose={() => setErr("")}
             footer={<Button autoFocus onClick={() => setErr("")}>Tutup</Button>}><Alert>{err}</Alert></Modal></div>}
+          {scanMasuk && !tanyaCetak && <div className="absolute"><Modal title="Barang belum masuk ke nota" onClose={() => setScanMasuk(false)}
+            footer={<>
+              <Button variant="outline" onClick={() => setScanMasuk(false)}>Tutup</Button>
+              <Button autoFocus onClick={() => { setScanMasuk(false); tutup(); }}>Kembali ke nota</Button>
+            </>}><p>Pembayaran masih terbuka saat Anda scan. Kembali ke nota, lalu scan lagi barangnya.</p></Modal></div>}
         </div>
       </div>
       {dialogTanya}

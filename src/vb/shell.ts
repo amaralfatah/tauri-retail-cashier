@@ -1,3 +1,4 @@
+import type { NamaIkon } from "../components/IkonMenu";
 import menuData from "./menu.json";
 import type { MasterTable } from "../api";
 import type { Tab } from "../pages/Laporan";
@@ -221,9 +222,9 @@ export function allowedFor(kasir: boolean, node: MenuNode, ditolak?: ReadonlySet
 
 /**
  * Tombol bilah alat utama (tbMenu) dan menu yang dibukanya.
- * Gambarnya ada di `ikonMenu.ts`, dicocokkan lewat `key`.
+ * Gambarnya ada di `components/IkonMenu.tsx`, dicocokkan lewat `key`.
  */
-export interface ToolBtn { key: string; caption: string; menu?: string; sepBefore?: boolean }
+export interface ToolBtn { key: NamaIkon; caption: string; menu?: string; sepBefore?: boolean }
 export const TOOLBAR: ToolBtn[] = [
   { key: "home", caption: "Home" },
   { key: "logoff", caption: "Ganti Pengguna" },

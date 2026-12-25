@@ -3,7 +3,9 @@
  * (biasanya Nama Barang). Kalau tetap tidak cukup, tabel digeser ke samping. `null`: persennya sudah cukup, jangan diubah.
  */
 export function lebarSempit(persen: number[], min: number[], total: number): number[] | null {
-  const px = persen.map((p) => (p / 100) * total);
+  // Persennya dibagi jumlahnya, bukan 100: beberapa layar (mis. Promo) jumlahnya lebih dari 100, dan browser juga membaginya begitu.
+  const jumlah = persen.reduce((n, p) => n + p, 0) || 100;
+  const px = persen.map((p) => (p / jumlah) * total);
   let kurang = px.reduce((n, p, i) => n + Math.max(0, min[i] - p), 0);
   if (!total || kurang < 0.5) return null;
   const hasil = px.map((p, i) => Math.max(p, min[i]));

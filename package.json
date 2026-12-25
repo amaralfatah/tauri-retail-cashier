@@ -15,10 +15,17 @@
     "tes:menu": "node --test tools/menu-shell.test.mjs",
     "tes:reset": "node --test tools/kode-reset.test.mjs",
     "tes:draf": "node --test tools/draf.test.mjs",
-    "tes:kolom": "node --test tools/lebar-kolom.test.mjs"
+    "tes:kolom": "node --test tools/lebar-kolom.test.mjs",
+    "tes:harga": "node --test tools/harga-satuan.test.mjs",
+    "tes:struk": "node --test tools/struk.test.mjs",
+    "tes:scan": "node --test tools/scanner.test.mjs",
+    "tes:angka": "node --test tools/angka.test.mjs",
+    "tes:bayar": "node --test tools/cara-bayar.test.mjs",
+    "tes:kosong": "node --test tools/daftar-kosong.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/api": "^2",

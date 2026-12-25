@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { rp } from "../format";
 import type { Unit } from "../format";
 import { GridCol, ModalFrame, VbGrid } from "../vb/VbGrid";
+import { DIALOG_ISI, DIALOG_KAKI } from "./KerangkaDialog";
 
 /** Jendela Cari Satuan (FrmCariSatuan): daftar satuan satu barang. Ambil, klik dua kali, atau Enter memilih. */
 export function CariSatuan(props: { units: Unit[]; aktif: number; jual: boolean; onPick: (index: number) => void; onClose: () => void }) {
@@ -25,12 +27,12 @@ export function CariSatuan(props: { units: Unit[]; aktif: number; jual: boolean;
     if (x) props.onPick(Number(x.i));
   };
   return (
-    <ModalFrame title="Pilih Satuan Barang" width={540} height={320} onClose={props.onClose}>
-      <div ref={root} className="flex size-full min-h-0 flex-col justify-between gap-2.5 p-3 font-sans text-xs text-foreground" data-form="FrmCariSatuan">
-        <div className="min-h-0 flex-1" data-vb="lsData">
+    <ModalFrame title="Pilih Satuan Barang" width={560} height={366} onClose={props.onClose}>
+      <div ref={root} className="flex size-full min-h-0 flex-col font-sans text-xs text-foreground" data-form="FrmCariSatuan">
+        <div className={cn("min-h-0 flex-1", DIALOG_ISI)} data-vb="lsData">
           <VbGrid cols={cols} rows={rows} rowKey={(r) => r.i} selected={sel} onSelect={setSel} onOpen={ambil} />
         </div>
-        <div className="flex justify-end gap-2 border-t border-border pt-2.5">
+        <div className={DIALOG_KAKI}>
           <Button type="button" variant="outline" size="default" data-vb="cClose" className="h-8 gap-1.5 px-3 text-xs font-medium" onClick={props.onClose}>
             <span>Tutup</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>

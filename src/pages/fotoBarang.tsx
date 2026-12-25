@@ -136,7 +136,7 @@ export function ImportFoto(props: { barang?: Row; onClose: () => void; onSaved?:
       <div className="grid grid-cols-[1fr_180px] gap-4">
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="uf-cari" className="text-xs text-muted-foreground">Cari Kode / Barcode Barang</Label>
+            <Label htmlFor="uf-cari" className="text-xs">Cari Kode / Barcode Barang</Label>
             <InputGroup className="h-8">
               <InputGroupInput
                 id="uf-cari"
@@ -156,22 +156,22 @@ export function ImportFoto(props: { barang?: Row; onClose: () => void; onSaved?:
 
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col gap-1">
-              <Label className="text-xs text-muted-foreground">Kode Barang</Label>
+              <Label className="text-xs">Kode Barang</Label>
               <Input aria-label="Kode Barang" data-vb="tKode" disabled value={String(b?.kodebarang ?? "")} className="h-8 text-xs" />
             </div>
             <div className="flex flex-col gap-1">
-              <Label className="text-xs text-muted-foreground">Barcode</Label>
+              <Label className="text-xs">Barcode</Label>
               <Input aria-label="Barcode" data-vb="tBarcode" disabled value={String(b?.barcode ?? "")} className="h-8 text-xs" />
             </div>
           </div>
 
           <div className="flex flex-col gap-1">
-            <Label className="text-xs text-muted-foreground">Nama Barang</Label>
+            <Label className="text-xs">Nama Barang</Label>
             <Input aria-label="Nama Barang" data-vb="tNama" disabled value={String(b?.namabarang ?? "")} className="h-8 text-xs" />
           </div>
 
           <div className="flex flex-col gap-1">
-            <Label htmlFor="uf-path" className="text-xs text-muted-foreground">File Gambar</Label>
+            <Label htmlFor="uf-path" className="text-xs">File Gambar</Label>
             <InputGroup className="h-8">
               <InputGroupInput
                 id="uf-path"
@@ -194,7 +194,7 @@ export function ImportFoto(props: { barang?: Row; onClose: () => void; onSaved?:
         </div>
 
         <div className="flex flex-col gap-1">
-          <Label className="text-xs text-muted-foreground">Pratinjau Foto</Label>
+          <Label className="text-xs">Pratinjau Foto</Label>
           <div className="flex h-52 items-center justify-center overflow-hidden rounded-md border border-border bg-card p-2">
             {imgSrc ? (
               <img src={imgSrc} alt="" className="max-h-full max-w-full object-contain" />

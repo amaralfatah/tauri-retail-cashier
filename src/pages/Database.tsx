@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import { useBelumDisimpan } from "../lib/belumDisimpan";
 import { useMsgBox } from "../vb/VbGrid";
 import { useStatusPusat } from "../lib/statusPusat";
 import { KunciPusat, useKunciPusat } from "../components/KunciPusat";
+import { DIALOG_ISI, DIALOG_KAKI } from "../components/KerangkaDialog";
 
 /** Pengaturan Database (FrmZDatabase): lokasi data toko (database dan foto) dan folder backup. Memindahkan data hanya untuk Manager. Pilihan backup otomatis ada di Alat Bantu Program, tab Backup Data. */
 export function Database() {
@@ -105,10 +107,10 @@ export function Database() {
 
   if (kunci.terkunci) {
     return (
-      <div className="vb-modern flex h-full flex-col justify-between gap-4 bg-background p-4 font-sans text-xs text-foreground" data-form="FrmZDatabase">
-        <KunciPusat />
-        <div className="flex justify-end border-t border-border pt-3">
-          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => go("home")}>
+      <div className="vb-modern flex h-full flex-col bg-background font-sans text-xs text-foreground" data-form="FrmZDatabase">
+        <div className={cn("min-h-0 flex-1 overflow-auto", DIALOG_ISI)}><KunciPusat /></div>
+        <div className={DIALOG_KAKI}>
+          <Button type="button" variant="outline" size="default" data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={() => go("home")}>
             <span>Tutup</span>
             <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
           </Button>
@@ -118,14 +120,14 @@ export function Database() {
   }
 
   return (
-    <div className="vb-modern flex h-full flex-col justify-between gap-4 bg-background p-4 font-sans text-xs text-foreground" data-form="FrmZDatabase">
-      <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-3.5">
+    <div className="vb-modern flex h-full flex-col bg-background font-sans text-xs text-foreground" data-form="FrmZDatabase">
+      <div className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-auto", DIALOG_ISI)}>
         <div className="flex flex-col gap-1.5" data-vb="tLokasiData">
           <Label className="text-xs font-medium text-foreground">Lokasi File Data</Label>
           <div className="flex items-center gap-1.5">
-            <Input aria-label="Lokasi File Data" readOnly value={lokasi} title={lokasi} className="h-7 flex-1 border-isian bg-muted/70 text-xs text-foreground/85" />
+            <Input aria-label="Lokasi File Data" readOnly value={lokasi} title={lokasi} className="h-8 flex-1 border-isian bg-muted/70 text-xs text-foreground/85" />
             {manager && (
-              <Button type="button" variant="outline" size="sm" data-vb="cOpenFolder" className="h-7 px-2.5 text-xs"
+              <Button type="button" variant="outline" size="sm" data-vb="cOpenFolder" className="h-8 px-2.5 text-xs"
                 title="Pilih lokasi data toko" aria-label="Pilih lokasi data toko" disabled={!!sibuk} onClick={() => void pilihLokasi()}>
                 ...
               </Button>
@@ -135,7 +137,7 @@ export function Database() {
           {!sibuk && manager && saran && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="min-w-0 flex-1 text-xs text-foreground">Data toko ada di drive Windows, jadi bisa ikut terhapus saat Windows dipasang ulang.</p>
-              <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => pindahkan(saran)}>Pindahkan ke {saran}</Button>
+              <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => pindahkan(saran)}>Pindahkan ke {saran}</Button>
             </div>
           )}
         </div>
@@ -147,14 +149,14 @@ export function Database() {
               value={backup}
               onChange={(e) => setBackup(e.target.value)}
               placeholder="Folder tempat menyimpan cadangan database"
-              className="h-7 flex-1 border-isian bg-background font-mono text-xs"
+              className="h-8 flex-1 border-isian bg-background text-xs"
             />
             <Button
               type="button"
               variant="outline"
               size="sm"
               data-vb="cOpenFolderBackup"
-              className="h-7 px-2.5 text-xs"
+              className="h-8 px-2.5 text-xs"
               title="Pilih lokasi folder backup"
               aria-label="Pilih lokasi folder backup"
               onClick={() => void pilihFolderBackup()}
@@ -168,29 +170,25 @@ export function Database() {
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <p className="text-xs text-foreground">Backup otomatis diatur di Alat Bantu Program, tab Backup Data.</p>
           {!ditolak?.has("mnPengaturanAlat") && (
-            <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => go("alat")}>Buka Backup Data</Button>
+            <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => go("alat")}>Buka Backup Data</Button>
           )}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" disabled={!!sibuk} data-vb="cBatal" className="h-8 border-destructive/40 bg-background px-2.5 text-xs font-medium text-destructive shadow-xs hover:bg-destructive/10 hover:text-destructive" onClick={() => void muat()}>
-            Batal
+      <div className={DIALOG_KAKI}>
+          <Button type="button" variant="destructive" size="default" disabled={!!sibuk} data-vb="cBatal" className="h-8 px-2.5 text-xs font-semibold" onClick={() => void muat()}>
+          Batal
           </Button>
-          <Button type="button" variant="outline" size="default" disabled={!!sibuk} data-vb="cTes" className="h-8 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => void tesKoneksi()}>
-            Tes Koneksi
+          <Button type="button" variant="outline" size="default" disabled={!!sibuk} data-vb="cTes" className="mr-auto h-8 px-2.5 text-xs font-medium" onClick={() => void tesKoneksi()}>
+          Tes Koneksi
           </Button>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="outline" size="default" disabled={!!sibuk} data-vb="cTutup" className="h-8 gap-1.5 border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground shadow-xs" onClick={() => go("home")}>
-            <span>Tutup</span>
-            <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
+          <Button type="button" variant="outline" size="default" disabled={!!sibuk} data-vb="cTutup" className="h-8 gap-1.5 px-2.5 text-xs font-medium" onClick={() => go("home")}>
+          <span>Tutup</span>
+          <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
           </Button>
-          <Button type="button" variant="default" size="default" disabled={!!sibuk} data-vb="cSimpan" className="h-8 px-3.5 text-xs font-semibold shadow-xs" onClick={simpan}>
-            Simpan
+          <Button type="button" variant="default" size="default" disabled={!!sibuk} data-vb="cSimpan" className="h-8 px-3.5 text-xs font-semibold" onClick={simpan}>
+          Simpan
           </Button>
-        </div>
       </div>
       {msg.node}
     </div>

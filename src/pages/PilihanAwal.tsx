@@ -7,6 +7,7 @@ import { kasir, lama, pusat, type DeteksiLama, type RingkasanPindah } from "@/ap
 import { hurufDrive, lokasiAwal, type DataToko } from "@/api/lokasi";
 import { errText } from "../api";
 import { DaftarDataToko } from "../components/DaftarDataToko";
+import { LatarMerek } from "../components/Merek";
 import { Alert } from "../components/Modal";
 import { PilihanPeran, terapkanPeran, type IsianPeran } from "../components/PilihanPeran";
 import { SambungBatal, useIzinPusat } from "../components/PilihPusat";
@@ -63,9 +64,9 @@ type Layar =
 /** Kerangka satu kartu di tengah layar, sama untuk semua langkah. */
 export function Kartu(props: { judul: string; atas?: string; children: ReactNode; kaki?: ReactNode; label?: string }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-auto bg-muted/60 p-4">
+    <LatarMerek className="overflow-auto p-4">
       <div role="dialog" aria-modal="true" aria-label={props.label ?? props.judul}
-        className="vb-modern flex max-h-full w-[520px] max-w-full flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-2xl">
+        className="vb-modern flex max-h-full w-[520px] max-w-full flex-col overflow-hidden rounded-xl border border-border bg-background text-foreground shadow-2xl">
         <div className="flex flex-col gap-1 border-b border-border px-5 pt-4 pb-3">
           <div className="text-xs font-medium text-muted-foreground">{props.atas || "KasirJet"}</div>
           <h1 className="text-base font-bold">{props.judul}</h1>
@@ -73,7 +74,7 @@ export function Kartu(props: { judul: string; atas?: string; children: ReactNode
         <div className="flex min-h-0 flex-col gap-3 overflow-auto p-5 text-sm">{props.children}</div>
         {props.kaki && <div className="flex flex-wrap justify-end gap-2 border-t border-border bg-muted/30 px-5 py-3">{props.kaki}</div>}
       </div>
-    </div>
+    </LatarMerek>
   );
 }
 
@@ -481,7 +482,7 @@ export function PilihanAwal(props: { namaUsaha?: string; onSelesai: () => void }
       }>
       <PilihanPeran nilai={n} onUbah={setN} dariLama={dariLama} disabled={sibuk} onEnter={() => void lanjut()} autoFocus menunggu={izin.menunggu} onBatal={izin.batalkan} />
       {saran && n.mode !== "kasir" && (
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3">
+        <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border bg-card p-3">
           <Checkbox className="mt-0.5" checked={pakaiSaran} disabled={sibuk} onCheckedChange={(v) => setPakaiSaran(!!v)} />
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="text-sm font-semibold break-all text-foreground">Simpan data toko di {saran}</span>

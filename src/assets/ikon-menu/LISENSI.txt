@@ -1,6 +1,14 @@
-home.svg, laporan.svg, pengaturan.svg, bantuan.svg, dan ganti-pengguna.svg berasal dari Fluent UI System Icons
-(https://github.com/microsoft/fluentui-system-icons), dipakai dengan lisensi di bawah ini.
-penjualan.svg, pembelian.svg, barang.svg, keuangan.svg, dan keluar.svg digambar sendiri untuk KasirJet.
+Ikon di src/components/IkonMenu.tsx dan gambar di folder ini.
+
+Dari Fluent UI System Icons (https://github.com/microsoft/fluentui-system-icons), dipakai dengan lisensi di bawah ini:
+- semua bentuk ikon di src/components/IkonMenu.tsx, kecuali barcode
+- home.svg, laporan.svg, pengaturan.svg, bantuan.svg, ganti-pengguna.svg
+
+Digambar sendiri untuk KasirJet:
+- ikon barcode di src/components/IkonMenu.tsx
+- penjualan.svg, pembelian.svg, barang.svg, keuangan.svg, keluar.svg
+
+Gambar berwarna di folder ini tidak dipakai lagi di aplikasi. Header, Home, dan status memakai ikon satu warna.
 
 MIT License
 

@@ -8,7 +8,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <TooltipProvider delay={400}>
       {children}
       {/* Dinaikkan 96px supaya pesan tidak menutupi bilah tombol dan status bar di bawah. */}
-      <Toaster position="bottom-right" offset={{ bottom: 96, right: 12 }} closeButton />
+      <Toaster position="bottom-right" offset={{ bottom: 96, right: "var(--tepi)" }} closeButton />
     </TooltipProvider>
   );
 }
