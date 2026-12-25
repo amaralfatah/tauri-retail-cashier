@@ -141,6 +141,15 @@ export type HasilPeta = Partial<LocalSettings> & { autoBackup?: "1" | "0"; folde
 export const centangLama = (v: string): "1" | "0" => (["1", "-1", "true", "yes"].includes(v.trim().toLowerCase()) ? "1" : "0");
 
 /**
+ * Tujuan perintah buka laci. Kosong berarti printer bawaan Windows. "USB1" adalah nama port bawaan Toko Pro lama, bukan nama printer,
+ * jadi dianggap kosong, juga di komputer yang pengaturannya sudah telanjur tersalin.
+ */
+export function tujuanLaci(portDrawer: string, portPrinter: string): string {
+  const pakai = (v: string) => (/^\s*usb\d+:?\s*$/i.test(v) ? "" : v.trim());
+  return pakai(portDrawer) || pakai(portPrinter);
+}
+
+/**
  * Petakan isi `Settings.ini` lama (kunci huruf kecil, tanpa nama bagian; dari perintah `lama_pengaturan`) ke pengaturan
  * per komputer. Kunci yang tidak ada di `kv` tidak ikut di hasil. `AktifBackup` dan `LokasiBackup` hanya untuk Pusat.
  */
@@ -163,7 +172,8 @@ export function petakanPengaturanLama(kv: Record<string, string>, peran: PeranLa
   if (ada("portprinter")) h.portPrinter = teks("jnsportprinter").toUpperCase() === "USB" ? "" : teks("portprinter");
   centang("pakaidrawer", "drawer");
   langsung("kodedrawer", "kodeDrawer");
-  langsung("portdrawer", "portDrawer");
+  // PortDrawer juga hanya dipakai untuk LPT: di printer USB, laci dibuka lewat printer bawaan Windows (0x79ab44).
+  if (ada("portdrawer")) h.portDrawer = teks("jnsportprinter").toUpperCase() === "USB" ? "" : teks("portdrawer");
   // Settings.ini lama menyimpan teks pilihan cmbModeScan ("Grid"/"TextBox"); indeks "1" juga diterima.
   if (ada("modescan")) h.modeScan = ["1", "textbox"].includes(teks("modescan").toLowerCase()) ? "1" : "0";
   centang("konfirmasicetakstrukjual", "tanyaCetakStruk");

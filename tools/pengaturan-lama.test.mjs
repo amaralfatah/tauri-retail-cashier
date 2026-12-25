@@ -47,6 +47,16 @@ test("AktifBackup dan LokasiBackup tidak berlaku di Kasir", () => {
   assert.deepEqual(h, { ukuranKertas: "Kertas A5" });
 });
 
+test("laci di printer USB dibuka lewat printer bawaan Windows, bukan printer bernama USB1", () => {
+  const h = peta({ jnsportprinter: "USB", portprinter: "USB1", pakaidrawer: "1", portdrawer: "USB1" });
+  assert.deepEqual([h.drawer, h.portDrawer, h.portPrinter], ["1", "", ""]);
+  // Komputer yang pengaturannya sudah telanjur tersalin sebagai USB1.
+  assert.equal(m.tujuanLaci("USB1", ""), "");
+  assert.equal(m.tujuanLaci(" usb002: ", "EPSON TM-T82"), "EPSON TM-T82");
+  assert.equal(m.tujuanLaci("LPT1", "EPSON TM-T82"), "LPT1");
+  assert.equal(m.tujuanLaci("USB Printer Kasir", ""), "USB Printer Kasir");
+});
+
 test("PilihanHome: indeks atau teks", () => {
   assert.equal(peta({ pilihanhome: "0" }).home, "Home");
   assert.equal(peta({ pilihanhome: "1" }).home, "Dashboard");

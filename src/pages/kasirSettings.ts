@@ -1,9 +1,10 @@
 import { getLocal } from "./localSettings";
 
-/** Terapkan pola angka gaya VB (mis. ###,##0.00) pada sebuah angka, dengan pemisah Indonesia. */
+/** Terapkan pola angka gaya VB (mis. ###,##0.00) pada sebuah angka, dengan pemisah Indonesia. Tanda minus di depan pola ikut dicetak. */
 export function polaAngka(pola: string, n: number): string {
   const des = (pola.split(".")[1] ?? "").replace(/[^0#]/g, "").length;
-  return new Intl.NumberFormat("id-ID", { minimumFractionDigits: des, maximumFractionDigits: des, useGrouping: pola.includes(",") }).format(Number(n) || 0);
+  const angka = new Intl.NumberFormat("id-ID", { minimumFractionDigits: des, maximumFractionDigits: des, useGrouping: pola.includes(",") }).format(Number(n) || 0);
+  return pola.startsWith("-") ? `-${angka}` : angka;
 }
 
 export const fmtQtyStruk = (n: unknown) => polaAngka(getLocal("formatQty"), Number(n));

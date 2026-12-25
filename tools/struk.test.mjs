@@ -37,14 +37,17 @@ test("jumlah dan satuan tercetak utuh", () => {
 });
 
 test("susunan struk yang muat tetap sama seperti aplikasi lama", () => {
-  assert.deepEqual(barisBarang(cetak(K80, [barang(2, "SAK", 65000, 5000)])), [
+  // Kasir menurunkan harga 65.000 menjadi 60.000: yang tercetak harga normalnya, lalu potongan untuk seluruh jumlah.
+  assert.deepEqual(barisBarang(cetak(K80, [barang(2, "SAK", 60000, 5000)])), [
     "   2,00 SAK X    @65.000 :      130.000",
-    "                Potongan :        5.000",
+    "                Potongan :      -10.000",
   ]);
-  assert.deepEqual(barisBarang(cetak(K58, [barang(2, "KARTON", 65000, 5000)])), [
+  assert.deepEqual(barisBarang(cetak(K58, [barang(2, "KARTON", 60000, 5000)])), [
     " 2,00 KAR X   @65.000:   130.000",
-    "            Potongan :     5.000",
+    "            Potongan :   -10.000",
   ]);
+  // Harga yang dinaikkan kasir (DISKNILAI minus) tercetak apa adanya, tanpa baris Potongan.
+  assert.deepEqual(barisBarang(cetak(K80, [barang(2, "PCS", 22000, -16000)])), ["   2,00 PCS X    @22.000 :       44.000"]);
   const t80 = cetak(K80, [barang(2, "SAK", 65000)]), t58 = cetak(K58, [barang(2, "SAK", 65000)]);
   for (const b of ["            Total Item   :         2,00", "            Total        :      130.000", "            Kembali      :            0"]) assert.ok(t80.includes(b), b);
   for (const b of ["       Total Item  :        2,00", "       Total       :     130.000", "       Kembali     :           0"]) assert.ok(t58.includes(b), b);
@@ -55,13 +58,13 @@ test("angka besar tidak kehilangan digit dan tidak melewati lebar kertas", () =>
   for (const kertas of [K80, K58]) for (const [formatHrg, desHrg] of [["###,##0", 0], ["###,##0.00", 2]]) {
     for (const jml of [1, 12, 120, 1000, 12500.5]) for (const satuan of ["PCS", "KARTON", "KARTON BESAR"]) for (const harga of [500, 65000, 1250000, 12500000]) {
       const kasus = `${kertas} ${formatHrg} ${jml} ${satuan} @${harga}`;
-      const struk = cetak(kertas, [barang(jml, satuan, harga, 1500000)], { setelan: { formatHrg }, header: { sisa: -jml * harga, piutangpelanggan: jml * harga, tgljthtempo: "2026-12-31" } });
+      const struk = cetak(kertas, [barang(jml, satuan, harga - 100, 100)], { setelan: { formatHrg }, header: { sisa: -jml * (harga - 100), piutangpelanggan: jml * (harga - 100), tgljthtempo: "2026-12-31" } });
       const isi = barisBarang(struk).join(" ").split(/[\s:X]+/);
       const satuanCetak = kertas === K58 ? satuan.slice(0, 3) : satuan;
-      for (const t of [angka(jml, 2), ...satuanCetak.split(" "), `@${angka(harga, desHrg)}`, angka(jml * harga, desHrg), "1.500.000"]) {
+      for (const t of [angka(jml, 2), ...satuanCetak.split(" "), `@${angka(harga, desHrg)}`, angka(jml * harga, desHrg), `-${angka(jml * 100, 0)}`]) {
         assert.ok(isi.includes(t), `${kasus}: "${t}" tidak ada di\n${barisBarang(struk).join("\n")}`);
       }
-      const total = angka(jml * harga, desHrg);
+      const total = angka(jml * (harga - 100), desHrg);
       for (const label of ["Total Jual", "Total  ", "Piutang  ", kertas === K58 ? "Piutang blm dibayar" : "Piutang belum terbayar"]) {
         const i = struk.findIndex((b) => b.trimStart().startsWith(label));
         const nilai = `${struk[i]} ${struk[i].trimEnd().endsWith(":") ? struk[i + 1] : ""}`.split(/[\s:]+/);

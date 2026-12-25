@@ -166,6 +166,10 @@ pub fn simpan_master(conn: &mut rusqlite::Connection, t: &Table, data: &Map<Stri
             }
         }
     }
+    // Kasir juga mencari barang lewat `barcode2`. Seperti aslinya, isinya selalu sama dengan `barcode`, jadi barcode lama tidak terbaca lagi.
+    if t.name == "mdbarang" && data.contains_key("barcode") {
+        tx.execute("UPDATE mdbarang SET barcode2 = barcode WHERE kodebarang = ?1", params![key_val]).map_err(e)?;
+    }
     tx.commit().map_err(e)
 }
 
@@ -200,13 +204,35 @@ fn kode_dipakai(conn: &rusqlite::Connection, kode: &str, kecuali: Option<&str>) 
     Ok(n > 0)
 }
 
+/// Tabel dan kolom yang menyimpan kode barang.
+const REFERENSI_BARANG: [(&str, &str); 7] = [
+    ("transaksidetil", "kodebarang"), ("pendingjualdetil", "kodebarang"), ("mdbarangbarcode", "kodebarang"),
+    ("mdbarangbonus", "kodebarang"), ("mdbarangbonus", "kodebonus"), ("mdbarangdiskon", "kodebarang"), ("mdbarangpdp", "kodebarang"),
+];
+
 /// Kode barang diganti: semua tabel yang menyimpan kode itu ikut diubah.
 fn pindah_referensi_barang(conn: &rusqlite::Connection, lama: &str, baru: &str) -> Res<()> {
-    for (tbl, col) in [
-        ("transaksidetil", "kodebarang"), ("pendingjualdetil", "kodebarang"), ("mdbarangbarcode", "kodebarang"),
-        ("mdbarangbonus", "kodebarang"), ("mdbarangbonus", "kodebonus"), ("mdbarangdiskon", "kodebarang"), ("mdbarangpdp", "kodebarang"),
-    ] {
+    for (tbl, col) in REFERENSI_BARANG {
         conn.execute(&format!("UPDATE {tbl} SET {col} = ?1 WHERE {col} = ?2"), params![baru, lama]).map_err(e)?;
+    }
+    Ok(())
+}
+
+/// Buang spasi di ujung kode dan barcode dari Toko Pro lama, berikut semua tabel yang menyimpan kode itu. Aman diulang.
+/// Firebird mengabaikan spasi itu saat mencari, SQLite tidak, jadi barangnya tidak ditemukan saat discan atau diketik.
+/// Kode yang tanpa spasinya sudah dipakai barang lain dibiarkan, begitu juga baris yang merujuk ke sana.
+/// `barcode2` sekalian disamakan dengan `barcode`: sampai v0.5 isinya tertinggal saat barcode diganti, jadi barcode lama masih terbaca.
+pub(crate) fn rapikan_kode_barang(conn: &rusqlite::Connection) -> Res<()> {
+    conn.execute("UPDATE OR IGNORE mdbarang SET kodebarang = RTRIM(kodebarang) WHERE kodebarang <> RTRIM(kodebarang) AND RTRIM(kodebarang) <> ''", []).map_err(e)?;
+    conn.execute(
+        "UPDATE mdbarang SET barcode = RTRIM(barcode), barcode2 = RTRIM(barcode) WHERE barcode <> RTRIM(barcode) OR COALESCE(barcode2, '') <> COALESCE(barcode, '')",
+        [],
+    ).map_err(e)?;
+    for (tbl, col) in REFERENSI_BARANG {
+        conn.execute(
+            &format!("UPDATE {tbl} SET {col} = RTRIM({col}) WHERE {col} <> RTRIM({col}) AND NOT EXISTS (SELECT 1 FROM mdbarang b WHERE b.kodebarang = {tbl}.{col})"),
+            [],
+        ).map_err(e)?;
     }
     Ok(())
 }

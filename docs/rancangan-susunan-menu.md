@@ -228,7 +228,7 @@ Hapus Transaksi di Alat Bantu sudah mengembalikan stok (`kembalikan_stok`), jadi
   dan jangan sembunyikan oleh filter tanggal, supaya Sisa tetap cocok.
 - **Filter tanggal.** Sisa di baris pertama yang tampil = stok awal + semua mutasi sebelum tanggal mulai. Jangan menghitung
   Sisa hanya dari baris yang tampil.
-- **Hapus Data di Alat Bantu** menghitung ulang stok sesudah menghapus (`hitung_ulang_stok` saat `stok_berubah`), jadi tidak menimbulkan selisih.
+- **Hapus Data di Alat Bantu** tidak mengubah stok akhir. Jumlah dari nota yang dihapus dipindah ke stok awal (`pindah_mutasi_ke_stok_awal`), jadi tidak menimbulkan selisih.
 
 ### Catatan pengerjaan Tahap 3 (28-11-2026)
 

@@ -178,6 +178,9 @@ banyak teks, jarak tepi yang tipis, garis tabel yang pudar, susunan yang tidak s
 - **Perilaku sel seperti Excel ada di `EntryGrid`** (dipakai semua tabel isian: transaksi, retur, opname, stok awal, promo, cetak label),
   jadi jangan menulisnya ulang per layar. Masuk ke sel = seluruh isi terpilih dan panah kiri/kanan pindah sel. Mengetik, Backspace/Delete,
   F2, atau klik pada sel yang sudah aktif masuk mode edit (`data-edit="1"`, cek dengan `sedangDiedit`); baru di mode itu panah menggeser kursor teks.
+  Di layar transaksi (prop `onHapusBaris`), Delete pada sel yang belum diedit menghapus barangnya, seperti Toko Pro lama.
+- **Kolom tabel transaksi mengikuti aplikasi lama.** F10 melihat kolomnya (Satuan: daftar satuan; Kode yang terisi: ganti barang itu; lainnya: Cari Barang).
+  Scan ulang di penjualan menambah jumlah di baris yang sama dengan satuan baris itu (`barisSama`).
 - **Elemen HTML bawaan yang Anda buat di skin modern wajib punya `data-slot`** (komponen shadcn sudah punya).
   `App.css` lama masih punya aturan global `input`, `select`, `label`, `kbd`, `button` yang hanya berlaku untuk elemen tanpa `data-slot`.
 - CSS lama (`App.css`, `vb.css`, `transaksi.css`, `master.css`) tidak memakai `@layer`, jadi selalu menang atas kelas Tailwind
@@ -222,6 +225,9 @@ banyak teks, jarak tepi yang tipis, garis tabel yang pudar, susunan yang tidak s
 - **Barang belum terdaftar**: pakai `useBarangCepat` (`src/components/BarangCepat.tsx`). Jangan dipasang di layar jual.
 - **Batalkan Nota** (`alat::batalkan_nota`, tombolnya di `Laporan.tsx`) selalu mencatat ke `applog` dengan awalan `LOG_BATAL`.
   Laporan Nota Dibatalkan membaca awalan itu, jadi jangan mengubahnya.
+- **Arti kolom harga di `transaksidetil`** sama dengan Toko Pro lama, jadi nota lama dan baru dihitung dengan rumus yang sama: `hrgterjual` = harga yang dibayar per satuan jual,
+  `disknilai` = harga normal dikurangi `hrgterjual` (minus kalau kasir menaikkan harga), `hrgjual` = harga normal dibagi isi. Baris pindahan berisi `konversi = 0`.
+- **Stok akhir** = `stokawal + stokmasuk - stokkeluar + stokopname`. Jangan menghitungnya dari nota: nota pindahan tidak lengkap, karena sebagian kode barang pernah diganti atau dihapus.
 - **Satuan dengan harga sendiri** (`unitsOf` dan `hargaJual` di `src/format.ts`). Toko membuat satuan dengan nama bebas untuk harga warung, mis. HRW, BND10, BND20. Isinya bisa 1 barang atau lebih.
   Seperti aplikasi lama, harga satuan yang dipilih kasir selalu dipakai walaupun isinya 1. Isi 0 atau kosong dihitung 1 (di aplikasi lama penjualannya tidak mengurangi stok).
   Jangan menyaring satuan berdasarkan `konversi`, dan jangan menebak isinya dari namanya.
@@ -271,7 +277,7 @@ Semuanya ada di `src-tauri/src/lokasi.rs`; folder yang dipilih dicatat di `lokas
 
 Teks yang dilihat kasir dan pemilik toko memakai sapaan "Anda", kalimat aktif, dan kata sehari-hari di toko
 (barang, pelanggan, bayar, struk), bukan istilah teknis. Pesan error menyebut apa yang terjadi dan apa yang bisa dilakukan.
-Nama aplikasi ditulis "KasirJet", jangan disingkat "Kasir" karena kata itu sudah berarti komputer kasir; aplikasi VB6 disebut "Toko Pro lama". Istilah baku: "Supplier" (bukan Pemasok), "Pengguna" untuk akun (layar Login tetap "Nama User"). Level pengguna hanya Kasir, Admin, dan Manager; Supervisor dan Direktur dari Toko Pro lama menjadi Admin (`auth::samakan_level`). Label kolom kepala transaksi
+Nama aplikasi ditulis "KasirJet", jangan disingkat "Kasir" karena kata itu sudah berarti komputer kasir; aplikasi VB6 disebut "Toko Pro lama". Istilah baku: "Supplier" (bukan Pemasok), "Pengguna" untuk akun (layar Login tetap "Nama User"). Level pengguna hanya Kasir, Admin, dan Manager; Supervisor dan Direktur dari Toko Pro lama menjadi Admin, kecuali Direktur di toko yang belum punya Manager aktif: ia menjadi Manager (`auth::samakan_level`). Label kolom kepala transaksi
 mengikuti caption form VB-nya (Kasir/Petugas). Uang ditulis `Rp 4.500` (tanpa titik setelah Rp, tanpa ",-").
 
 ## Komputer Pusat (jaringan toko)

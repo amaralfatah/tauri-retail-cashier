@@ -67,7 +67,7 @@ fn item(kode: &str, sat_dasar: &str, sat_jual: &str, konv: f64, jml: f64, harga:
         konversi: konv,
         jmljual: jml,
         harga,
-        disknilai: 0.0,
+        disknilai: 0.0, hrgnormal: 0.0,
     }
 }
 
@@ -394,8 +394,8 @@ fn e2e_full_store_lifecycle() {
     tj2_inp.jthtempo = "2026-11-20".into(); // sudah jatuh tempo!
     let tj2 = trans::penjualan(&mut c, &admin, &tj2_inp).unwrap();
     let notj2 = tj2["notrans"].as_str().unwrap().to_string();
-    // 1 BOX (12 PCS) BRG01 otomatis kena promo diskon Rp4.500/PCS = 54.000 (< 55.000) + JASA01 15.000 = 69.000
-    assert_eq!(tj2["total"].as_f64().unwrap(), 69000.0);
+    // Promo diskon BRG01 hanya untuk satuan berisi 1 (seperti Toko Pro lama), jadi BOX tetap 55.000 + JASA01 15.000 = 70.000
+    assert_eq!(tj2["total"].as_f64().unwrap(), 70000.0);
     assert_eq!(stok(&c, "BRG01"), 46.0, "58 - 12 = 46");
     assert_eq!(stok(&c, "BRG02"), 26.0, "27 - 1 bonus dari 12 PCS BRG01 = 26");
 
@@ -405,18 +405,18 @@ fn e2e_full_store_lifecycle() {
     let notif = report::notifikasi_query(&c, tgl).unwrap();
     assert!(notif["piutang_jatuh_tempo"].as_i64().unwrap() >= 1);
 
-    // Retur Penjualan Kredit (potong piutang): retur 0.5 BOX = 6 PCS (Rp27.000) -> piutang 59.000 - 27.000 = 32.000
+    // Retur Penjualan Kredit (potong piutang): retur 0.5 BOX = 6 PCS (Rp27.500) -> piutang 60.000 - 27.500 = 32.500
     let rj = retur::retur_transaksi(&mut c, &admin, &ReturInput {
         tgl: tgl.into(), asal: notj2.clone(), catatan: "Salah pesan".into(),
         items: vec![ReturLine { nourut: 1, jml: 0.5 }], potong_piutang: true, kodekasir: String::new(),
     }, false).unwrap();
-    assert_eq!(rj["dipotong"].as_f64().unwrap(), 27000.0);
+    assert_eq!(rj["dipotong"].as_f64().unwrap(), 27500.0);
     assert_eq!(stok(&c, "BRG01"), 52.0, "46 + 6 = 52");
 
     // Pelunasan Piutang per Transaksi
     let piutang_kartu = pelunasan::kartu_ke_json(&c, "Piutang", "PEL1").unwrap();
     assert_eq!(piutang_kartu.len(), 1);
-    assert_eq!(piutang_kartu[0]["kekurangan"].as_f64().unwrap(), 32000.0);
+    assert_eq!(piutang_kartu[0]["kekurangan"].as_f64().unwrap(), 32500.0);
     let nopiutang = piutang_kartu[0]["nopiutang"].as_str().unwrap().to_string();
     pelunasan::pelunasan(&mut c, &admin, &PelunasanInput {
         jenis: "Piutang".into(), kode: "PEL1".into(), tgl: tgl.into(), kodekaryawan: String::new(),
@@ -453,7 +453,7 @@ fn e2e_full_store_lifecycle() {
     // 7. DASHBOARD & SEMUA 21 JENIS LAPORAN + EKSPOR XLSX/CSV
     // =========================================================================
     let dash = report::dashboard_query(&c, tgl).unwrap();
-    assert_eq!(dash["hari_jual"].as_f64().unwrap(), 114000.0, "45.000 + 69.000");
+    assert_eq!(dash["hari_jual"].as_f64().unwrap(), 115000.0, "45.000 + 70.000");
     assert!(dash["hari_laba"].as_f64().unwrap() > 0.0);
 
     let f = empty_filter("2026-11-01", "2026-12-31");

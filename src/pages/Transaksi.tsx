@@ -62,7 +62,11 @@ interface Line {
   nama?: string;
   /** Pembelian: harga jual per satuan transaksi yang diisi di kolom Hrg. Jual (kosong = harga jual master). */
   hrgjual?: number;
+  /** Penjualan dari order atau nota tertunda: harga normal satuannya saat dicatat dulu (kosong = harga di Data Barang). */
+  normal?: number;
 }
+
+const hargaNormal = (l: Line) => l.normal ?? l.units[l.ui].hargaJual;
 
 const namaBaris = (l: Line) => l.nama ?? l.b.namabarang;
 
@@ -347,6 +351,14 @@ function DetailGrid(props: {
 
   const onKeyDownCapture = (e: React.KeyboardEvent) => {
     const act = e.target instanceof HTMLInputElement ? e.target.dataset.act : undefined;
+    // Seperti aplikasi lama, F10 mengikuti kolomnya: daftar satuan di Satuan, ganti barang baris ini di Kode. Di kolom lain layar membuka Cari Barang.
+    if (e.key === "F10" && selected != null && !diBarisBaru && (act === "kode" || act === "satuan")) {
+      e.preventDefault();
+      e.stopPropagation();
+      setKodeDraft(null);
+      if (act === "satuan") bukaSatuan(selected); else bukaKode(selected);
+      return;
+    }
     if (e.key !== "Enter" || !act) return;
     e.preventDefault();
     if (act === "kode" && selected != null) {
@@ -559,6 +571,7 @@ function DetailGrid(props: {
         gridRef={props.gridRef}
         onKeyDown={onKeyDown}
         onKeyDownCapture={onKeyDownCapture}
+        onHapusBaris={selected != null && !diBarisBaru ? () => props.onDelete(selected) : undefined}
         cellStyles={false}
       >
         {rows}
@@ -948,12 +961,14 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
   /** Pesan merah di panel atas saat barcode yang discan belum terdaftar; hilang saat scan berikutnya berhasil. */
 
   const aktifLevel = Number(setting.aktiflevel) === 1;
-  const level = useMemo(() => kontakList.find((k) => k.kodepelanggan === kontak)?.level ?? "", [kontak, kontakList]);
+  // Data lama bisa punya pelanggan, supplier, atau karyawan tanpa kode. Kode kosong berarti Tunai, jadi baris itu tidak pernah dicocokkan.
+  const levelKontak = useCallback((kode: string): string => (kode && kontakList.find((k) => k.kodepelanggan === kode)?.level) || "", [kontakList]);
+  const level = useMemo(() => levelKontak(kontak), [kontak, levelKontak]);
   const kontakNama = useMemo(() => {
-    const k = kontakList.find((x) => (jual ? x.kodepelanggan : x.kodepemasok) === kontak);
+    const k = kontak && kontakList.find((x) => (jual ? x.kodepelanggan : x.kodepemasok) === kontak);
     return k ? (jual ? k.namapelanggan : k.namapemasok) : "Tunai";
   }, [kontak, kontakList, jual]);
-  const salesNama = salesList.find((k) => k.kodekaryawan === sales)?.namakaryawan ?? "";
+  const salesNama = (sales && salesList.find((k) => k.kodekaryawan === sales)?.namakaryawan) || "";
 
   const refreshNo = useCallback(() => {
     api.previewNotrans(kodeTrans, tgl).then(setNotrans).catch(() => setNotrans(""));
@@ -1027,8 +1042,11 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
   const bonus = promoAktif && promo && promo.baris.length === lines.length ? promo.bonus : [];
 
   const addBarang = (b: Row, jml = 1) => {
-    const ada = lines.find((l) => l.b.kodebarang === b.kodebarang && l.ui === 0);
-    const u0 = ada ? ada.units[0] : unitsOf(b)[0];
+    // Barang yang sudah ada di nota: di penjualan jumlahnya ditambah dengan satuan baris itu, seperti Toko Pro lama (0x76f310),
+    // supaya harga warung yang sudah dipilih tetap dipakai. Di pembelian, scan selalu berarti satuan dasar.
+    const barisSama = (l: Line) => l.b.kodebarang === b.kodebarang && (jual || l.ui === 0);
+    const ada = lines.find(barisSama);
+    const u0 = ada ? ada.units[ada.ui] : unitsOf(b)[0];
     const maks = stokMaks(b, u0);
     const sudah = ada?.jml ?? 0;
     if (maks !== null && sudah + jml > maks + 1e-9) {
@@ -1037,7 +1055,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       setMsg(pesanStok(b, u0, maks));
     } else setMsg(null);
     setLines((ls) => {
-      const i = ls.findIndex((l) => l.b.kodebarang === b.kodebarang && l.ui === 0);
+      const i = ls.findIndex(barisSama);
       if (i >= 0) {
         const copy = [...ls];
         const l = { ...copy[i], jml: maks !== null ? sudah + jml : copy[i].jml + jml };
@@ -1122,6 +1140,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       if (l.key !== key) return l;
       const n = { ...l, ...patch };
       if ("ui" in patch && !("hrgjual" in patch)) n.hrgjual = undefined;
+      if ("ui" in patch) n.normal = undefined;
       return "harga" in patch || "hrgjual" in patch || "nama" in patch ? n : { ...n, harga: priceOf(n) };
     }));
   };
@@ -1187,6 +1206,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
   const itemsInput = () => lines.map((l) => ({
     kodebarang: l.b.kodebarang, namabarang: namaBaris(l).trim() || l.b.namabarang, kodesatuan: l.b.kodesatuan || l.units[0].satuan,
     satuanjual: l.units[l.ui].satuan, konversi: l.units[l.ui].konversi, jmljual: l.jml, harga: l.harga,
+    hrgnormal: jual ? hargaNormal(l) : undefined,
   }));
 
   /** Simpan order (SO/PO). Stok tidak berubah. */
@@ -1215,11 +1235,13 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       let ui = indeksSatuan(units, d.satuanjual, d.konversi, d.hrgterjual);
       let jml = Number(d.jmljual) || 0;
       let harga = Number(d.hrgterjual) || 0;
+      let normal = Number(d.hrgnormal) || undefined;
       if (ui < 0) { // satuan sudah tidak ada di master: pakai satuan dasar
         const k = Number(d.konversi) > 0 ? Number(d.konversi) : 1;
         ui = 0; jml *= k; harga /= k;
+        if (normal) normal /= k;
       }
-      const l: Line = { key: lineKey++, b, units, ui, jml, harga, manual: d.manual !== false, nama: d.nama, hrgjual: d.hrgjual };
+      const l: Line = { key: lineKey++, b, units, ui, jml, harga, manual: d.manual !== false, nama: d.nama, hrgjual: d.hrgjual, normal };
       if (!l.manual) l.harga = jual ? hargaJual(b, units[ui], jml, levelKontak, aktifLevel) : units[ui].hargaBeli;
       baru.push(l);
     }
@@ -1256,7 +1278,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
         const tundaan = d.noPending ? await orderApi.getPending(d.noPending).then(() => d.noPending, () => "") : "";
         setTgl(tglDraf(d, today())); setKontak(d.kontak); setSales(d.sales); setCatatan(d.catatan); setKasir(d.kasir);
         setNoOrder(d.noOrder); setNoPending(tundaan); setNoKoreksi(d.noKoreksi); setDp(d.dp);
-        await muatBaris(d.baris, kontakList.find((k) => k.kodepelanggan === d.kontak)?.level ?? "");
+        await muatBaris(d.baris, levelKontak(d.kontak));
         return true;
       } catch (e) {
         setMsg(errText(e));
@@ -1460,7 +1482,8 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const stokKurang = (l: Line) => jual && !order && l.b.jenis === "Barang" && l.jml * l.units[l.ui].konversi > Number(l.b.stokakhir);
+  // Kalau toko boleh menjual barang yang stoknya habis, stok minus itu biasa dan tidak perlu diperingatkan.
+  const stokKurang = (l: Line) => batasiStok && l.b.jenis === "Barang" && l.jml * l.units[l.ui].konversi > Number(l.b.stokakhir);
   const stokTipis = (l: Line) => {
     if (!jual || order || l.b.jenis !== "Barang") return false;
     const min = Number(l.b.stokmin);
@@ -1985,7 +2008,7 @@ function StrukOrder({ order, setting }: { order: { header: Row; detail: Row[] };
       {order.detail.map((d) => (
         <div key={d.nourut}>
           <div>{d.namabarang}</div>
-          <div className="row"><span>{qty(d.jmljual)} {d.satuanjual} x {rp(d.hrgterjual)}</span><span>{rp(Number(d.jmljual) * Number(d.hrgterjual) - Number(d.disknilai || 0))}</span></div>
+          <div className="row"><span>{qty(d.jmljual)} {d.satuanjual} x {rp(d.hrgterjual)}</span><span>{rp(Number(d.jmljual) * Number(d.hrgterjual))}</span></div>
         </div>
       ))}
       <hr />
@@ -2264,6 +2287,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
       items: props.lines.map((l) => ({
         kodebarang: l.b.kodebarang, namabarang: namaBaris(l).trim() || l.b.namabarang, kodesatuan: l.b.kodesatuan || l.units[0].satuan,
         satuanjual: l.units[l.ui].satuan, konversi: l.units[l.ui].konversi, jmljual: l.jml, harga: l.harga, disknilai: l.pdp,
+        hrgnormal: jual ? hargaNormal(l) : undefined,
       })),
       diskonpersen: diskonNilai > 0 ? 0 : diskonPersen,
       diskonnilai: diskon,
@@ -2388,7 +2412,12 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
     const nama = urutan[cur];
     if (jual && (nama === "tNoRefNonTunai" || (nama === "tJmlBayar" && sisa <= 0.0001))) return void simpan();
     // Enter di Jml Bayar saat uang belum cukup: alurnya tetap pindah kolom seperti aplikasi lama, tapi kotak sisa ikut memberi tahu.
-    if (nama === "tJmlBayar" && sisa > 0.005) setEnterKurang(true);
+    if (nama === "tJmlBayar" && sisa > 0.005) {
+      setEnterKurang(true);
+      // Kasir lama menekan Enter tiga kali dulu (Diskon %, Diskon Rp, Biaya) sebelum mengetik uangnya. Selama kolom itu tersembunyi dan uangnya
+      // belum diisi, kursor tetap di sini supaya Enter berikutnya tidak menekan Simpan dan mencatat piutang.
+      if (jual && !lain && bayar <= 0) return;
+    }
     fokusSetelah(cur);
   };
 

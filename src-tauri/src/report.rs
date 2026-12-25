@@ -3,8 +3,9 @@ use rusqlite::params;
 use serde_json::{json, Value};
 use perintah_macro::perintah;
 
-/// Nilai jual per baris. Data lama menyimpan SUBTOTAL = 0, jadi dihitung dari jumlah x harga.
-const LINE_JUAL: &str = "(d.jmljual * d.hrgterjual - COALESCE(d.disknilai,0))";
+/// Nilai jual per baris. Data lama menyimpan SUBTOTAL = 0, jadi dihitung dari jumlah x harga. HRGTERJUAL sudah termasuk potongan
+/// (lihat `trans::insert_detail`), jadi DISKNILAI tidak dikurangkan lagi.
+const LINE_JUAL: &str = "(d.jmljual * d.hrgterjual)";
 /// Modal per baris: harga beli dasar x jumlah dalam satuan dasar.
 const LINE_MODAL: &str = "(d.hrgbeli * d.jml)";
 

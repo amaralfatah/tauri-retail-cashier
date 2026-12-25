@@ -131,18 +131,19 @@ export function indeksSatuan(units: Unit[], satuan: string, konversi: unknown, h
 
 /**
  * Harga jual per satuan dengan aturan harga level pelanggan dan harga grosir (tingkat).
- * Seperti Toko Pro lama, satuan yang dipilih kasir memakai harganya sendiri walaupun isinya 1.
- * Harga level tidak menimpanya, dan harga grosir hanya dipakai kalau lebih murah.
+ * Seperti Toko Pro lama, satuan yang dipilih kasir memakai harganya sendiri walaupun isinya 1. Harga level hanya dipakai kalau
+ * lebih murah dari harga baris itu (0x75c85f), dan harga grosir menggantikan harga satuan sendiri kalau lebih murah.
  */
 export function hargaJual(b: Row, unit: Unit, jml: number, levelPelanggan: string, aktifLevel: boolean): number {
   if (unit.konversi !== 1) return unit.hargaJual;
-  const sendiri = unit.hargaSendiri ? unit.hargaJual : 0;
-  let harga = Number(b.hrgjual) || 0;
+  const sendiri = unit.hargaSendiri && unit.hargaJual > 0;
+  let harga = sendiri ? unit.hargaJual : Number(b.hrgjual) || 0;
   const m = /(\d)/.exec(levelPelanggan || "");
   if (aktifLevel && m) {
     const lv = Number(b[`hrglevel${m[1]}`]) || 0;
-    if (lv > 0) harga = lv;
+    if (lv > 0 && lv < harga) harga = lv;
   }
+  const tanpaGrosir = harga;
   let minTerpenuhi = 0;
   for (let n = 1; n <= 5; n++) {
     const min = Number(b[`minhrg${n}`]) || 0;
@@ -152,6 +153,5 @@ export function hargaJual(b: Row, unit: Unit, jml: number, levelPelanggan: strin
       harga = h;
     }
   }
-  if (sendiri > 0) return minTerpenuhi > 0 ? Math.min(sendiri, harga) : sendiri;
-  return harga;
+  return sendiri ? Math.min(tanpaGrosir, harga) : harga;
 }

@@ -242,11 +242,18 @@ pub fn list_users(db: &Db, session: &Session) -> Res<Vec<Value>> {
 }
 
 /// Level yang bisa dipilih. Aplikasi lama punya lima (Kasir, Supervisor, Manager, Direktur, Lainnya); Supervisor dan Direktur
-/// haknya sama dan sekarang menjadi Admin (`samakan_level`). Akun Lainnya yang sudah ada tetap jalan, tetapi tidak bisa dipilih lagi.
+/// sekarang menjadi Admin (`samakan_level`). Akun Lainnya yang sudah ada tetap jalan, tetapi tidak bisa dipilih lagi.
 const LEVELS: &[&str] = &["Kasir", "Admin", "Manager"];
 
-/// Ubah level lama Supervisor dan Direktur menjadi Admin. Aman diulang. Dipakai migrasi dan pemindahan dari Toko Pro lama.
+/// Ubah level lama Supervisor dan Direktur menjadi Admin. Di toko tanpa Manager yang aktif, Direktur menjadi Manager: di Toko Pro lama
+/// akun pemilik itu bisa membuka semuanya, dan tanpa Manager tidak ada yang bisa memakai Restore Data atau Alat Bantu.
+/// Aman diulang. Dipakai migrasi dan pemindahan dari Toko Pro lama.
 pub(crate) fn samakan_level(conn: &rusqlite::Connection) -> Res<()> {
+    conn.execute(
+        "UPDATE mduser SET \"level\" = 'Manager' WHERE UPPER(TRIM(\"level\")) = 'DIREKTUR'
+         AND NOT EXISTS (SELECT 1 FROM mduser m WHERE UPPER(TRIM(m.\"level\")) = 'MANAGER' AND COALESCE(m.aktif, 1) <> 0)",
+        [],
+    ).map_err(e)?;
     conn.execute("UPDATE mduser SET \"level\" = 'Admin' WHERE UPPER(TRIM(\"level\")) IN ('SUPERVISOR', 'DIREKTUR')", []).map_err(e)?;
     Ok(())
 }

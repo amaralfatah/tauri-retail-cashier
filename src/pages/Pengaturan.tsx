@@ -18,7 +18,7 @@ import { ModalFrame, useMsgBox } from "../vb/VbGrid";
 import { kertasStruk } from "./kasirSettings";
 import {
   CONTOH_HRG, CONTOH_QTY, FORMAT_HRG, FORMAT_QTY, HOME, JENIS_PORT, JENIS_PRINTER, KODE_DRAWER_BAWAAN, LABEL_JENIS_PRINTER, LABEL_MODE_SCAN,
-  LocalKey, LocalSettings, UKURAN_KERTAS, formatPola, loadLocal, rapikan, saveLocal,
+  LocalKey, LocalSettings, UKURAN_KERTAS, formatPola, loadLocal, rapikan, saveLocal, tujuanLaci,
 } from "./localSettings";
 import { DIALOG_ISI, DIALOG_KAKI } from "../components/KerangkaDialog";
 
@@ -166,7 +166,7 @@ export function Pengaturan() {
     if (sibukUji) return;
     setSibukUji("laci");
     try {
-      const tujuan = l.portDrawer.trim() || l.portPrinter.trim();
+      const tujuan = tujuanLaci(l.portDrawer, l.portPrinter);
       const kode = l.kodeDrawer.trim() || KODE_DRAWER_BAWAAN;
       await api.bukaLaci(l.jnsPort, tujuan, kode);
       toast.success("Perintah buka laci sudah dikirim.");

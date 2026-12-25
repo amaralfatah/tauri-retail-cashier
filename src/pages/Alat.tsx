@@ -21,6 +21,7 @@ import { ImporExcel } from "./ImporExcel";
 import { PindahLama } from "./PindahLama";
 import { Checklist } from "./keuanganLib";
 import { KunciPusat, useKunciPusat } from "../components/KunciPusat";
+import { PetunjukManager } from "../components/PetunjukManager";
 import { KomputerPusat } from "./KomputerPusat";
 import { DIALOG_ISI, DIALOG_KAKI } from "../components/KerangkaDialog";
 
@@ -43,7 +44,7 @@ const kunciTrans = (r: Row) => String(r.kunci ?? r.notrans);
 const kb = (n: number) => `${Math.max(1, Math.round(n / 1024)).toLocaleString("id-ID")} KB`;
 
 export function Alat() {
-  const { go } = useApp();
+  const { go, user } = useApp();
   const msg = useMsgBox();
   const [tab, setTab] = useState(0);
   const [lokasi, setLokasi] = useState("");
@@ -141,7 +142,7 @@ export function Alat() {
     const ada = pilih.some((i) => i.kunci === "jual" || i.kunci === "beli" || i.kunci === "opname" || i.kunci === "stokawal");
     msg.confirm(
       `Data yang akan dihapus: ${pilih.map((i) => i.nama).join(", ")}.${rentang ? ` Periode ${tglID(rentang.dari)} sampai ${tglID(rentang.sampai)}.` : ""} ` +
-      `${ada ? "Stok barang dihitung ulang dari transaksi yang masih ada. " : ""}Data yang dihapus tidak bisa dikembalikan, tetapi KasirJet membuat cadangan dulu. Lanjutkan?`,
+      `${ada ? "Stok akhir barang tidak berubah. " : ""}Data yang dihapus tidak bisa dikembalikan, tetapi KasirJet membuat cadangan dulu. Lanjutkan?`,
       () => void jalan(async () => {
         const r = await alatApi.hapusData([...hapusPick], rentang?.dari ?? "", rentang?.sampai ?? "", fld);
         setHapusPick(new Set());
@@ -171,9 +172,9 @@ export function Alat() {
   };
 
   /* ---- Repair ---- */
-  const hitungStok = () => msg.confirm("KasirJet akan menghitung ulang stok akhir semua barang. Lanjutkan?", () => void jalan(async () => {
-    const r = await alatApi.hitungStok();
-    return `Stok akhir sudah dihitung ulang. ${r.berubah} barang stoknya berubah.`;
+  const hitungStok = () => msg.confirm("Stok akhir semua barang akan dihitung dari stok awal, masuk, keluar, dan opname yang tersimpan di Data Barang. KasirJet membuat cadangan dulu. Lanjutkan?", () => void jalan(async () => {
+    const r = await alatApi.hitungStok(fld);
+    return `Stok akhir sudah dihitung ulang. ${r.berubah ? `${r.berubah} barang stoknya berubah` : "Tidak ada stok yang berubah"}. Cadangan sebelumnya ada di ${r.cadangan}.`;
   }));
   const sinkronHarga = () => msg.confirm("Harga beli di penjualan yang kosong atau lebih besar dari harga jual akan diganti dengan harga beli di data barang. Lanjutkan?", () => void jalan(async () => {
     const r = await alatApi.sinkronHargaBeli(fld);
@@ -254,6 +255,8 @@ export function Alat() {
 
         <div className="min-h-0 flex-1 overflow-auto rounded-b-md rounded-tr-md border border-t-0 border-border bg-card p-4">
           {kunci.terkunci && TAB_KHUSUS_PUSAT.has(tab) && <KunciPusat />}
+          {/* Selain Backup Data, semua alat hanya untuk Manager. Tunjukkan jalannya sebelum Admin mengisi apa pun. */}
+          {tab >= 1 && tab <= 6 && user.level !== "Manager" && <div className="mb-3 empty:hidden"><PetunjukManager /></div>}
           {tab === 7 && <KomputerPusat />}
           {!(kunci.terkunci && TAB_KHUSUS_PUSAT.has(tab)) && tab === 0 && (
             <div className="flex flex-col gap-3.5" data-vb="picTab(0)">

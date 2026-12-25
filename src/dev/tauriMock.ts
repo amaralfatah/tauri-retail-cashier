@@ -741,9 +741,9 @@ mockIPC((cmdAsli, argsAsli) => {
         { kunci: "pelanggan", nama: "Master Pelanggan" },
         { kunci: "pemasok", nama: "Master Supplier" },
       ];
-    case "alat_hitung_stok": case "alat_hitung_kas":
+    case "alat_hitung_kas":
       return { berubah: 0 };
-    case "alat_sinkron_harga_beli":
+    case "alat_hitung_stok": case "alat_sinkron_harga_beli":
       return { berubah: 0, cadangan: "/Users/tokopro/Backup/cadangan.db" };
     case "alat_sinkron_jual": case "alat_hapus_transaksi":
       return { dihapus: 0, cadangan: "/Users/tokopro/Backup/cadangan.db" };

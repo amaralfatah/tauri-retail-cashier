@@ -128,7 +128,13 @@ jobs:
           releaseBody: |
             ### Yang baru
             - Tampilan baru di semua layar: bingkai biru, tombol yang jelas bisa ditekan, dan garis tabel yang lebih tegas. Home menampilkan grafik penjualan 15 hari terakhir.
-            - Satuan dengan harga sendiri, seperti HRW untuk harga warung atau BND10, selalu tampil di kasir dengan harganya, juga kalau isinya hanya 1 barang.
+            - Satuan dengan harga sendiri, seperti HRW untuk harga warung atau BND10, selalu tampil di kasir dengan harganya, juga kalau isinya hanya 1 barang. Kalau Anda scan barang itu lagi, jumlahnya bertambah dengan harga yang sama.
+            - Tabel penjualan mengikuti kebiasaan di Toko Pro lama: Delete menghapus barang, F10 di kolom Satuan membuka daftar satuan, dan F10 di kolom Kode mengganti barangnya.
+            - Setelah barang baru disimpan, formnya kosong lagi untuk barang berikutnya, dan kodenya mengikuti kelompok dan kategori. Semua kategori bisa dipilih di setiap kelompok.
+            - Laba di Ringkasan Toko dan laporan Omset, potongan harga di struk, dan nilai retur sudah dibetulkan, termasuk untuk nota yang sudah tersimpan.
+            - Barcode yang sudah Anda ganti tidak lagi memunculkan barang yang lama.
+            - Hitung Ulang Stok dan Hapus Data tidak lagi mengubah stok yang sudah benar.
+            - Data yang dipindahkan dari Toko Pro lama langsung memakai harga level pelanggan dan promo. Kalau Anda sudah pindah sebelumnya, nyalakan di Pengaturan Program.
             - Setelah penjualan disimpan, KasirJet bertanya "Cetak struk?", seperti Toko Pro lama. Anda bisa mematikannya di Pengaturan Program, tab Komputer Ini.
             - Kalau Anda scan barang saat jendela Pembayaran masih terbuka, KasirJet memberi tahu dan notanya tidak ikut tersimpan.
             - Jumlah barang tercetak utuh di struk, misalnya 120 PCS atau 1.000 PCS.
@@ -137,7 +143,7 @@ jobs:
             - Data Barang dan Cari Barang langsung terisi saat dibuka.
             - Data toko bisa dipindahkan ke drive lain, misalnya D, supaya tidak ikut hilang saat Windows dipasang ulang.
             - Komputer kasir tersambung tanpa mengetik kode: pilih Pusat dari daftar, lalu klik Izinkan di komputer Pusat. Kasir yang tidak lagi dikenali Pusat bisa disambungkan ulang dari layar Login.
-            - Pilihan level pengguna sekarang Kasir, Admin, dan Manager. Supervisor dan Direktur menjadi Admin.
+            - Pilihan level pengguna sekarang Kasir, Admin, dan Manager. Supervisor menjadi Admin. Direktur menjadi Manager kalau toko belum punya Manager, selain itu menjadi Admin.
             - KasirJet bertanya dulu kalau Anda menutup Pengaturan sebelum perubahannya disimpan.
 
             ### Pasang manual

@@ -24,7 +24,7 @@ fn user(level: &str) -> User {
 }
 
 fn item(kode: &str, sat: &str, konv: f64, jml: f64, harga: f64) -> Item {
-    Item { kodebarang: kode.into(), namabarang: kode.into(), kodesatuan: "PCS".into(), satuanjual: sat.into(), konversi: konv, jmljual: jml, harga, disknilai: 0.0 }
+    Item { kodebarang: kode.into(), namabarang: kode.into(), kodesatuan: "PCS".into(), satuanjual: sat.into(), konversi: konv, jmljual: jml, harga, disknilai: 0.0, hrgnormal: 0.0 }
 }
 
 fn input(items: Vec<Item>, cara: &str, bayar: f64) -> TransInput {

@@ -42,7 +42,7 @@ fn user(level: &str) -> User {
 fn jual(c: &mut Connection, jml: f64) -> String {
     let inp = TransInput {
         tgl: "2026-11-22".into(), kodepelanggan: String::new(), kodepemasok: String::new(), kodesales: String::new(), catatan: String::new(),
-        items: vec![Item { kodebarang: "A1".into(), namabarang: "Sabun".into(), kodesatuan: "PCS".into(), satuanjual: "PCS".into(), konversi: 1.0, jmljual: jml, harga: 6000.0, disknilai: 0.0 }],
+        items: vec![Item { kodebarang: "A1".into(), namabarang: "Sabun".into(), kodesatuan: "PCS".into(), satuanjual: "PCS".into(), konversi: 1.0, jmljual: jml, harga: 6000.0, disknilai: 0.0, hrgnormal: 0.0 }],
         diskonpersen: 0.0, diskonnilai: 0.0, biaya: 0.0, carabayar: "Tunai".into(), jmlbayar: jml * 6000.0,
         jenisnontunai: String::new(), kartu: String::new(), norefkartu: String::new(), jthtempo: String::new(), update_hrgbeli: false, lanjutkredit: false, bayarnontunai: 0.0, hargajual: vec![], kodekasir: String::new(),
     };
@@ -232,11 +232,15 @@ fn hitung_ulang_stok_dan_sinkron() {
     let (mut c, _d) = setup();
     jual(&mut c, 4.0);
     assert_eq!(angka(&c, "SELECT stokakhir FROM mdbarang WHERE kodebarang='A1'"), 96.0);
-    c.execute("UPDATE mdbarang SET stokakhir = 5, stokkeluar = 0", []).unwrap();
+    c.execute("UPDATE mdbarang SET stokakhir = 5", []).unwrap();
     assert_eq!(alat::hitung_ulang_stok(&c).unwrap(), 1);
     assert_eq!(angka(&c, "SELECT stokakhir FROM mdbarang WHERE kodebarang='A1'"), 96.0);
-    assert_eq!(angka(&c, "SELECT stokkeluar FROM mdbarang WHERE kodebarang='A1'"), 4.0);
     assert_eq!(alat::hitung_ulang_stok(&c).unwrap(), 0);
+    // Kode barang diganti di Toko Pro lama, jadi sebagian notanya tercatat di kode lain: stoknya tidak berubah.
+    c.execute("UPDATE transaksidetil SET kodebarang = 'KODE-LAMA'", []).unwrap();
+    assert_eq!(alat::hitung_ulang_stok(&c).unwrap(), 0);
+    assert_eq!(angka(&c, "SELECT stokkeluar FROM mdbarang WHERE kodebarang='A1'"), 4.0);
+    c.execute("UPDATE transaksidetil SET kodebarang = 'A1'", []).unwrap();
 
     // Harga beli kosong di baris penjualan diisi dari master; nilai beli di kepala ikut.
     c.execute("UPDATE transaksidetil SET hrgbeli = 0", []).unwrap();
@@ -294,7 +298,11 @@ fn hapus_data_dengan_periode_dan_cadangan() {
     assert_eq!(r["dihapus"]["kas"], 1);
     assert!(std::path::Path::new(r["cadangan"].as_str().unwrap()).is_file());
     assert_eq!(angka(&c, "SELECT COUNT(*) FROM transaksi"), 1.0);
-    assert_eq!(angka(&c, "SELECT stokakhir FROM mdbarang"), 97.0, "stok dihitung ulang dari transaksi yang tersisa");
+    assert_eq!(angka(&c, "SELECT stokakhir FROM mdbarang"), 95.0, "stok tidak berubah, seperti Toko Pro lama");
+    assert_eq!(angka(&c, "SELECT stokawal FROM mdbarang"), 98.0, "2 yang notanya dihapus pindah ke stok awal");
+    assert_eq!(angka(&c, "SELECT stokkeluar FROM mdbarang"), 3.0);
+    let r = crate::inventori::riwayat(&c, "A1", "", "").unwrap();
+    assert_eq!((r["cocok"].as_bool(), r["sisa"].as_f64()), (Some(true), Some(95.0)), "Riwayat Stok tetap cocok");
     assert_eq!(angka(&c, "SELECT saldo FROM keuangan"), 18000.0);
 
     // Pengguna: admin dan akun yang sedang dipakai tetap ada.

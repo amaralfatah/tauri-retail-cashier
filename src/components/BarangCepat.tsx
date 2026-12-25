@@ -7,6 +7,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { api, errText, type MasterTable, type Row } from "../api";
 import { useApp } from "../appContext";
 import { num } from "../format";
+import { enterPindah } from "../lib/enterPindah";
 import { KEYS, kodeBarangBerikut, kodeUrut, loadAll, useList } from "../pages/masterLib";
 import { ModalFrame, useMsgBox } from "../vb/VbGrid";
 
@@ -71,12 +72,6 @@ export function BarangCepat(props: { awal: Awal; pemasok?: string; onClose: () =
   const kodeOtomatis = semua ? (pakaiBarcode && v.barcode.trim() ? v.barcode.trim() : kodeBarangBerikut(semua, v.kelompok + v.kategori)) : "";
   const kode = kodeManual ? v.kode : kodeOtomatis;
 
-  const katList = kat.rows.filter((r) => !v.kelompok || !s(r.kodekelompok) || s(r.kodekelompok) === v.kelompok);
-  const gantiKelompok = (k: string) => {
-    const cocok = kat.rows.filter((r) => !s(r.kodekelompok) || s(r.kodekelompok) === k);
-    setV((x) => ({ ...x, kelompok: k, kategori: cocok.some((r) => s(r.kodekategori) === x.kategori) ? x.kategori : s(cocok[0]?.kodekategori) }));
-  };
-
   /** Buat "Umum" di tabel yang masih kosong, lalu kembalikan kodenya. */
   const pastikan = async (table: MasterTable, dipilih: string, tambahan: Row = {}): Promise<string> => {
     if (dipilih) return dipilih;
@@ -118,14 +113,7 @@ export function BarangCepat(props: { awal: Awal; pemasok?: string; onClose: () =
 
   // Enter pindah ke kolom berikutnya, dan dari Harga Jual ke tombol Simpan, seperti form lain.
   const enter = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" || msg.node) return;
-    const t = e.target as HTMLElement;
-    if (!(t instanceof HTMLInputElement || t instanceof HTMLSelectElement)) return;
-    e.preventDefault();
-    const urut = [...(root.current?.querySelectorAll<HTMLElement>("input, select") ?? [])];
-    const next = t.dataset.akhir ? null : urut[urut.indexOf(t) + 1];
-    (next ?? document.querySelector<HTMLElement>('[data-vb="cSimpanCepat"]'))?.focus();
-    if (next instanceof HTMLInputElement) next.select();
+    if (!msg.node) enterPindah(e, root.current, () => document.querySelector<HTMLElement>('[data-vb="cSimpanCepat"]')?.focus());
   };
 
   const kolom = (id: string, label: ReactNode, isi: ReactNode, lebar = "") => (
@@ -166,8 +154,8 @@ export function BarangCepat(props: { awal: Awal; pemasok?: string; onClose: () =
           <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
             {kolom("barcode", "Barcode", <Input id="bc-barcode" className="h-8 bg-card text-sm" value={v.barcode} onChange={(e) => set("barcode", e.target.value)} />)}
             {kolom("kode", "Kode Barang", <Input id="bc-kode" className="h-8 bg-card text-sm" value={kode} onChange={(e) => { setKodeManual(true); set("kode", e.target.value); }} />)}
-            {kolom("kelompok", "Kelompok", pilihan("kelompok", v.kelompok, gantiKelompok, kel.rows, "kodekelompok", "namakelompok"))}
-            {kolom("kategori", "Kategori", pilihan("kategori", v.kategori, (x) => set("kategori", x), katList, "kodekategori", "namakategori"))}
+            {kolom("kelompok", "Kelompok", pilihan("kelompok", v.kelompok, (x) => set("kelompok", x), kel.rows, "kodekelompok", "namakelompok"))}
+            {kolom("kategori", "Kategori", pilihan("kategori", v.kategori, (x) => set("kategori", x), kat.rows, "kodekategori", "namakategori"))}
             {kolom("pemasok", "Supplier", pilihan("pemasok", v.pemasok, (x) => set("pemasok", x), pem.rows, "kodepemasok", "namapemasok"), "col-span-2")}
           </div>
         </div>

@@ -54,9 +54,39 @@ Migrasi {
 },
 Migrasi {
     no: 6,
-    deskripsi: "Level pengguna diringkas: Supervisor dan Direktur menjadi Admin",
+    deskripsi: "Level pengguna diringkas menjadi Kasir, Admin, dan Manager",
     aksi: Aksi::Fungsi(|tx| crate::auth::samakan_level(tx)),
+},
+Migrasi {
+    no: 7,
+    deskripsi: "Harga di nota penjualan buatan KasirJet disamakan artinya dengan Toko Pro lama",
+    aksi: Aksi::Sql(HARGA_NOTA_KASIRJET),
+},
+Migrasi {
+    no: 8,
+    deskripsi: "Spasi di ujung kode dan barcode dari Toko Pro lama dibuang, dan barcode lama yang tertinggal di barcode2 diganti",
+    aksi: Aksi::Fungsi(|tx| crate::master::rapikan_kode_barang(tx)),
 }];
+
+/// Sampai v0.5, nota penjualan buatan KasirJet menyimpan harga eceran di HRGJUAL dan potongan promo seluruh baris di DISKNILAI.
+/// Artinya sekarang sama dengan Toko Pro lama (lihat `trans::insert_detail`). Baris pindahan dari Toko Pro lama dilewati, karena
+/// `konversi`-nya 0. Harga normal satuan tambahan dulu tidak dicatat, jadi yang dipakai harga terjualnya.
+/// Aman diulang: baris yang sudah benar memenuhi HRGTERJUAL + DISKNILAI = HRGJUAL x KONVERSI.
+const HARGA_NOTA_KASIRJET: &str = "
+WITH lama AS (
+  SELECT rowid AS id, konversi, jmljual,
+         CASE WHEN satuanjual = kodesatuan AND konversi = 1 AND COALESCE(hrgjual,0) > 0 THEN hrgjual ELSE COALESCE(hrgterjual,0) END AS normal,
+         CASE WHEN COALESCE(jmljual,0) > 0 THEN ROUND(COALESCE(hrgterjual,0) - COALESCE(disknilai,0) / jmljual, 2) ELSE COALESCE(hrgterjual,0) END AS bayar
+  FROM transaksidetil
+  WHERE kode IN ('TJ','SO','TP') AND konversi > 0
+    AND ABS(COALESCE(hrgterjual,0) + COALESCE(disknilai,0) - COALESCE(hrgjual,0) * konversi) > 0.01 * konversi
+)
+UPDATE transaksidetil SET
+  hrgjual = (SELECT normal / konversi FROM lama WHERE id = transaksidetil.rowid),
+  disknilai = (SELECT ROUND(normal - bayar, 2) FROM lama WHERE id = transaksidetil.rowid),
+  hrgterjual = (SELECT bayar FROM lama WHERE id = transaksidetil.rowid),
+  subtotal = (SELECT ROUND(COALESCE(jmljual,0) * bayar, 2) FROM lama WHERE id = transaksidetil.rowid)
+WHERE rowid IN (SELECT id FROM lama);";
 
 pub fn versi_terbaru() -> i64 {
     MIGRASI.last().map(|m| m.no).unwrap_or(0)

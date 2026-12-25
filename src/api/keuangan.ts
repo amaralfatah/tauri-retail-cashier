@@ -45,7 +45,7 @@ export const dbApi = {
 
 export const alatApi = {
   itemHapus: () => invoke<{ kunci: string; nama: string }[]>("alat_item_hapus"),
-  hitungStok: () => invoke<{ berubah: number }>("alat_hitung_stok"),
+  hitungStok: (folder?: string) => invoke<{ berubah: number; cadangan: string }>("alat_hitung_stok", { folder }),
   hitungKas: () => invoke<{ berubah: number }>("alat_hitung_kas"),
   sinkronHargaBeli: (folder?: string) => invoke<{ berubah: number; cadangan: string }>("alat_sinkron_harga_beli", { folder: folder || null }),
   sinkronJual: (folder?: string) => invoke<{ dihapus: number; cadangan: string }>("alat_sinkron_jual", { folder: folder || null }),

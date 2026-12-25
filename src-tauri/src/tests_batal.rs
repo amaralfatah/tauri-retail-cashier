@@ -41,7 +41,7 @@ fn mgr() -> User {
 }
 
 fn item(jml: f64, harga: f64) -> Item {
-    Item { kodebarang: "A1".into(), namabarang: "A1".into(), kodesatuan: "PCS".into(), satuanjual: "PCS".into(), konversi: 1.0, jmljual: jml, harga, disknilai: 0.0 }
+    Item { kodebarang: "A1".into(), namabarang: "A1".into(), kodesatuan: "PCS".into(), satuanjual: "PCS".into(), konversi: 1.0, jmljual: jml, harga, disknilai: 0.0, hrgnormal: 0.0 }
 }
 
 fn input(jml: f64, harga: f64, cara: &str, bayar: f64) -> TransInput {

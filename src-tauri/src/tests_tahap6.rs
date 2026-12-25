@@ -351,6 +351,7 @@ fn folder_cadangan_dari_kasir_tidak_dipakai_pusat() {
     let luar_teks = luar.display().to_string();
 
     kasir.perintah("alat_sinkron_jual", json!({ "folder": luar_teks })).unwrap();
+    kasir.perintah("alat_hitung_stok", json!({ "folder": luar_teks })).unwrap();
     kasir.perintah("alat_sinkron_harga_beli", json!({ "folder": luar_teks })).unwrap();
     // Setiap panggilan harus benar-benar berjalan (bukan gagal lebih dulu), supaya pemeriksaan folder di bawah bermakna.
     data.db.lock().unwrap().execute("INSERT INTO transaksi (notrans, kode, tgltrans) VALUES ('TJ-HAPUS', 'TJ', '2026-11-01')", []).unwrap();
@@ -359,16 +360,16 @@ fn folder_cadangan_dari_kasir_tidak_dipakai_pusat() {
     assert!(!luar.exists(), "folder dari komputer Kasir tidak dibuat di Pusat");
     let bawaan: Vec<String> = std::fs::read_dir(data.folder.join("backup")).unwrap().flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect();
     assert!(bawaan.iter().filter(|n| n.starts_with("sebelum-sinkron-")).count() >= 2, "{bawaan:?}");
-    for awalan in ["sebelum-hapus-data", "sebelum-hapus-transaksi"] {
+    for awalan in ["sebelum-hitung-stok", "sebelum-hapus-data", "sebelum-hapus-transaksi"] {
         assert!(bawaan.iter().any(|n| n.starts_with(awalan)), "cadangan {awalan} harus di folder bawaan Pusat: {bawaan:?}");
     }
 }
 
-/// Perintah golongan Data tidak boleh punya parameter alamat file atau folder, kecuali `folder` pada empat alat yang
+/// Perintah golongan Data tidak boleh punya parameter alamat file atau folder, kecuali `folder` pada lima alat yang
 /// mengabaikannya bila datang dari jaringan (`alat::folder_aman`, diuji di `folder_cadangan_dari_kasir_tidak_dipakai_pusat`).
 #[test]
 fn perintah_data_tidak_menerima_alamat_file_kecuali_yang_sudah_dinetralkan() {
-    let dinetralkan = ["alat_sinkron_harga_beli", "alat_sinkron_jual", "alat_hapus_transaksi", "alat_hapus_data"];
+    let dinetralkan = ["alat_hitung_stok", "alat_sinkron_harga_beli", "alat_sinkron_jual", "alat_hapus_transaksi", "alat_hapus_data"];
     let p: std::collections::HashMap<_, _> = PARAMETER_PERINTAH.iter().copied().collect();
     let curiga = ["path", "folder", "file", "berkas", "dir", "alamat", "lokasi", "sumber", "tujuan"];
     for nama in DATA {

@@ -18,10 +18,18 @@ test("semua satuan yang punya harga tampil, baris kosong tidak", () => {
   ]);
 });
 
-test("harga warung dipakai walaupun isinya 1, juga untuk pelanggan berlevel", () => {
+test("harga warung dipakai walaupun isinya 1, kecuali harga level pelanggannya lebih murah", () => {
   assert.equal(hargaJual(rokok, unit("HRW"), 1, "", false), 28500);
   assert.equal(hargaJual(rokok, unit("BANDIT"), 3, "", false), 28000);
   assert.equal(hargaJual(rokok, unit("HRW"), 1, "Level 1", true), 28500);
+  const level = { ...rokok, hrglevel1: 28200 };
+  assert.equal(hargaJual(level, unit("HRW", level), 1, "Level 1", true), 28200);
+  assert.equal(hargaJual(level, unit("HRW", level), 1, "Level 1", false), 28500);
+});
+
+test("harga level yang lebih mahal dari eceran tidak dipakai", () => {
+  const mi = { kodesatuan: "PCS", hrgjual: 4500, hrglevel1: 8500 };
+  assert.equal(hargaJual(mi, unit("PCS", mi), 1, "Level 1", true), 4500);
 });
 
 test("satuan dasar dan satuan besar tetap seperti semula", () => {

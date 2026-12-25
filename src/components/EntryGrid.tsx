@@ -120,6 +120,8 @@ export interface EntryGridProps {
   tabIndex?: number;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   onKeyDownCapture?: React.KeyboardEventHandler<HTMLDivElement>;
+  /** Delete di sel yang isinya belum diedit menghapus barisnya, seperti tabel transaksi Toko Pro lama. Tanpa ini, Delete mengosongkan sel seperti Excel. */
+  onHapusBaris?: () => void;
   /** Aktifkan gaya sel `.tj-grid` untuk halaman yang memakai `<tr>`/`<td>` standar. */
   cellStyles?: boolean;
   className?: string;
@@ -192,6 +194,7 @@ export function EntryGrid({
   tabIndex = 0,
   onKeyDown,
   onKeyDownCapture,
+  onHapusBaris,
   cellStyles = true,
   className,
 }: EntryGridProps) {
@@ -379,6 +382,12 @@ export function EntryGrid({
   const handleKeyDownCapture: React.KeyboardEventHandler<HTMLDivElement> = (e) => {
     const target = e.target;
     if (kotakSel(target) && !sedangDiedit(target)) {
+      if (e.key === "Delete" && onHapusBaris && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        onHapusBaris();
+        return;
+      }
       if ((e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) || e.key === "Backspace" || e.key === "Delete") {
         target.dataset.edit = "1";
       } else if (e.key === "F2") {

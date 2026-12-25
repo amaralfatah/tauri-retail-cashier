@@ -83,7 +83,6 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
     return String(data[who].find((r) => String(r[key]).toLowerCase() === (f[who] ?? "").toLowerCase())?.[name] ?? "");
   };
 
-  const katFiltered = f.kelompok ? kat.filter((r) => r.kodekelompok === f.kelompok) : kat;
   const tampil = () => props.onApply(f);
 
   const enterTampil = (e: KeyboardEvent) => {
@@ -197,7 +196,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
                   data-vb="cKelompokNama"
                   className="w-full"
                   value={f.kelompok ?? ""}
-                  onChange={(e) => { set("kelompok", e.target.value); set("kategori", ""); }}
+                  onChange={(e) => set("kelompok", e.target.value)}
                 >
                   <NativeSelectOption value="">Semua</NativeSelectOption>
                   {kel.map((r) => <NativeSelectOption key={r.kodekelompok} value={r.kodekelompok}>{r.namakelompok}</NativeSelectOption>)}
@@ -207,7 +206,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
                 <Label htmlFor="lap-kat" className="text-xs">Kategori</Label>
                 <NativeSelect id="lap-kat" size="sm" data-vb="cKategoriNama" className="w-full" value={f.kategori ?? ""} onChange={(e) => set("kategori", e.target.value)}>
                   <NativeSelectOption value="">Semua</NativeSelectOption>
-                  {katFiltered.map((r) => <NativeSelectOption key={r.kodekategori} value={r.kodekategori}>{r.namakategori}</NativeSelectOption>)}
+                  {kat.map((r) => <NativeSelectOption key={r.kodekategori} value={r.kodekategori}>{r.namakategori}</NativeSelectOption>)}
                 </NativeSelect>
               </div>
 

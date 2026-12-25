@@ -104,7 +104,7 @@ export function Retur({ mode }: { mode: ReturMode }) {
 
   const total = brg
     ? barisan.reduce((s, x) => s + x.jml * x.harga, 0)
-    : (sumber?.detail ?? []).reduce((s, d) => s + (jmlRetur[Number(d.nourut)] || 0) * (Number(d.hrgterjual) - (mode === "jual" && Number(d.jmljual) > 0 ? Number(d.disknilai) / Number(d.jmljual) : 0)), 0);
+    : (sumber?.detail ?? []).reduce((s, d) => s + (jmlRetur[Number(d.nourut)] || 0) * Number(d.hrgterjual), 0);
   const jenisItem = brg ? barisan.length : Object.values(jmlRetur).filter((v) => v > 0).length;
 
   const selesai = useCallback((h: { notrans: string; dipotong: number; kas: number }) => {

@@ -32,7 +32,7 @@ pub fn get_retur_sumber(db: &Db, notrans: String, kode: String) -> Res<Value> {
     .ok_or_else(|| if kode == "TJ" { "Transaksi penjualan itu tidak ditemukan." } else { "Transaksi pembelian itu tidak ditemukan." })?;
     let detail = rows(
         &conn,
-        "SELECT nourut, kodebarang, namabarang, satuanjual, jmljual, hrgterjual, COALESCE(disknilai,0) AS disknilai,
+        "SELECT nourut, kodebarang, namabarang, satuanjual, jmljual, hrgterjual,
                 COALESCE(jmlretur,0) AS jmlretur, jmljual - COALESCE(jmlretur,0) AS sisa
          FROM transaksidetil WHERE notrans = ?1 ORDER BY nourut",
         params![notrans],
@@ -135,13 +135,13 @@ pub fn retur_transaksi(conn: &mut Connection, user: &User, input: &ReturInput, b
         if lines[..i].iter().any(|x| x.nourut == l.nourut) {
             return Err("Satu barang muncul dua kali di daftar retur.".into());
         }
-        let (kodebarang, nm, kodesatuan, satuan, jmljual, harga, disk, jml, retur, konv): (String, String, String, String, f64, f64, f64, f64, f64, f64) = tx
+        let (kodebarang, nm, kodesatuan, satuan, jmljual, harga, jml, retur, konv): (String, String, String, String, f64, f64, f64, f64, f64) = tx
             .query_row(
                 "SELECT kodebarang, COALESCE(namabarang,''), COALESCE(kodesatuan,''), COALESCE(satuanjual,kodesatuan,''), COALESCE(jmljual,0), COALESCE(hrgterjual,0),
-                        COALESCE(disknilai,0), COALESCE(jml,0), COALESCE(jmlretur,0), COALESCE(konversi,0)
+                        COALESCE(jml,0), COALESCE(jmlretur,0), COALESCE(konversi,0)
                  FROM transaksidetil WHERE notrans = ?1 AND nourut = ?2",
                 params![input.asal, l.nourut],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)),
             )
             .map_err(|_| "Barang yang diretur tidak ada di transaksi asal.".to_string())?;
         let sisa = jmljual - retur;
@@ -149,17 +149,18 @@ pub fn retur_transaksi(conn: &mut Connection, user: &User, input: &ReturInput, b
             return Err(format!("Retur {nm} melebihi jumlah yang masih bisa diretur ({sisa:.0} {satuan})."));
         }
         let konv = konversi(jml, jmljual, konv);
-        // Retur pembelian memakai harga kolom Hrg. Beli apa adanya; retur penjualan memakai harga setelah diskon baris dan diskon nota.
-        let neto = if beli { harga } else if jmljual > 0.0 { (harga - disk / jmljual) * faktor } else { 0.0 };
+        // Retur pembelian memakai harga kolom Hrg. Beli apa adanya. Retur penjualan memakai harga yang dibayar (HRGTERJUAL sudah termasuk
+        // potongan baris, di nota lama maupun baru) setelah dikurangi diskon nota.
+        let neto = if beli { harga } else if jmljual > 0.0 { harga * faktor } else { 0.0 };
         items.push((l.nourut, Item {
-            kodebarang, namabarang: nm, kodesatuan, satuanjual: satuan, konversi: konv, jmljual: l.jml, harga: round2(neto), disknilai: 0.0,
+            kodebarang, namabarang: nm, kodesatuan, satuanjual: satuan, konversi: konv, jmljual: l.jml, harga: round2(neto), disknilai: 0.0, hrgnormal: 0.0,
         }));
     }
     let total = round2(items.iter().map(|(_, it)| it.jmljual * it.harga).sum());
     let notrans = next_number(&tx, "transaksi", "notrans", kode_retur, &input.tgl)?;
     let kasir = if input.kodekasir.trim().is_empty() { user.kodekaryawan.clone() } else { input.kodekasir.trim().to_string() };
     simpan_header(&tx, &kasir, &notrans, kode_retur, jenis_retur, &input.tgl, &sales, &pelanggan, &pemasok, &input.catatan, &input.asal)?;
-    let daftar: Vec<Item> = items.iter().map(|(_, it)| clone_item(it)).collect();
+    let daftar: Vec<Item> = items.iter().map(|(_, it)| it.clone()).collect();
     let nilai_beli = insert_detail(&tx, &notrans, kode_retur, &daftar, beli)?;
     tx.execute("UPDATE transaksi SET jmltrans = ?1, totalnilaibeli = ?2 WHERE notrans = ?3", params![total, nilai_beli, notrans]).map_err(e)?;
     for (nourut, it) in &items {
@@ -189,13 +190,6 @@ pub fn retur_transaksi(conn: &mut Connection, user: &User, input: &ReturInput, b
     insert_kas_transaksi(&tx, user, &input.tgl, if beli { "Masuk" } else { "Keluar" }, kategori, &notrans, (kontak, &nama_kontak), kas, &ket)?;
     tx.commit().map_err(e)?;
     Ok(json!({ "notrans": notrans, "total": total, "dipotong": dipotong, "kas": kas }))
-}
-
-fn clone_item(i: &Item) -> Item {
-    Item {
-        kodebarang: i.kodebarang.clone(), namabarang: i.namabarang.clone(), kodesatuan: i.kodesatuan.clone(), satuanjual: i.satuanjual.clone(),
-        konversi: i.konversi, jmljual: i.jmljual, harga: i.harga, disknilai: i.disknilai,
-    }
 }
 
 #[derive(Deserialize)]

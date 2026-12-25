@@ -1,4 +1,4 @@
-import { ComponentProps, useCallback, useEffect, useRef, useState } from "react";
+import { ComponentProps, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDownIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { formCaption } from "../vb/VbForm";
 import { GridCol, ModalFrame, useMsgBox, useTopEscape, VbGrid } from "../vb/VbGrid";
 import { berkasApi } from "../api/berkas";
 import { AlamatFoto, simpanFoto, useFotoBarang } from "./fotoBarang";
+import { enterPindah } from "../lib/enterPindah";
 import { distinct, GridKosong, KEYS, kodeBarangBerikut, kodeUrut, loadAll, q2, useList } from "./masterLib";
 import { DIALOG_ISI, DIALOG_KAKI } from "../components/KerangkaDialog";
 
@@ -48,9 +49,15 @@ function KotakJumlah({ nilai, isi, ...props }: Omit<ComponentProps<typeof Input>
 
 const NUM_COLS = ["hrgbeli", "marginpersen", "marginnilai", "hrgjual", "stokawal", "stokmin", "stokmax", "aktif",
   ...[1, 2, 3, 4, 5].flatMap((i) => [`konversi${i}`, `hrgsatuan${i}`, `hrgmultisatuan${i}`, `hrglevel${i}`, `hrgtingkat${i}`, `minhrg${i}`])];
-const TEXT_COLS = ["kodebarang", "namabarang", "barcode", "barcode2", "jenis", "kodekelompok", "kodekategori", "kodepemasok", "kodesatuan", "rak",
+const TEXT_COLS = ["kodebarang", "namabarang", "barcode", "jenis", "kodekelompok", "kodekategori", "kodepemasok", "kodesatuan", "rak",
   ...[1, 2, 3, 4, 5].map((i) => `satuan${i}`)];
 const newBarang = (): Row => ({ jenis: "Barang", aktif: 1, hrgbeli: 0, marginpersen: 0, marginnilai: 0, hrgjual: 0, stokawal: 0, stokmin: 0, stokmax: 0, stokakhir: 0 });
+
+/** Untuk barang berikutnya: seperti Toko Pro lama, kelompok, kategori, satuan, supplier, rak, dan jenisnya tetap, isian lain kosong. */
+const barangBerikutnya = (x: Row): Row => ({
+  ...newBarang(), jenis: x.jenis || "Barang",
+  kodekelompok: x.kodekelompok, kodekategori: x.kodekategori, kodesatuan: x.kodesatuan, kodepemasok: x.kodepemasok, rak: x.rak,
+});
 
 type Sub = "satuan" | "level" | "tingkat";
 type Nested = "mdkelompok" | "mdkategori" | "mdsatuan" | "mdpemasok";
@@ -68,10 +75,32 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
   const kat = useList("mdkategori");
   const sat = useList("mdsatuan");
   const pem = useList("mdpemasok");
-  const [semua, setSemua] = useState<Row[]>([]);
-  const muatSemua = () => { loadAll("mdbarang", {}).then(setSemua).catch(() => undefined); };
-  useEffect(muatSemua, []);
+  const [semua, setSemua] = useState<Row[] | null>(null);
+  const muatSemua = () => loadAll("mdbarang", {}).then(setSemua).catch(() => undefined);
+  useEffect(() => { void muatSemua(); }, []);
   const set = (k: string, val: unknown) => setV((x) => ({ ...x, [k]: val }));
+
+  // Kode barang baru mengikuti kelompok dan kategorinya, selama Anda belum mengetik kode sendiri.
+  const [kodeManual, setKodeManual] = useState(false);
+  const awalanKode = s(v.kodekelompok) && s(v.kodekategori) ? s(v.kodekelompok) + s(v.kodekategori) : "";
+  useEffect(() => {
+    if (!orig && !kodeManual && awalanKode && semua) set("kodebarang", kodeBarangBerikut(semua, awalanKode));
+  }, [orig, kodeManual, awalanKode, semua]);
+  // Kode otomatis yang muncul saat kursor ada di sana ikut terpilih, supaya ketikan atau scan menggantinya, bukan menyisip.
+  useLayoutEffect(() => {
+    const a = document.activeElement;
+    if (!kodeManual && a instanceof HTMLInputElement && a.id === "brg-kode") a.select();
+  }, [kodeManual, v.kodebarang]);
+  const isianRef = useRef<HTMLDivElement>(null);
+  const simpanRef = useRef<HTMLButtonElement>(null);
+  /** Kosongkan form untuk barang berikutnya, lalu kursor kembali ke kolom pertama. */
+  const kosongkan = () => {
+    setOrig(null);
+    setFotoKode(null);
+    setKodeManual(false);
+    setV(barangBerikutnya);
+    isianRef.current?.querySelector("input")?.focus();
+  };
 
   // Hitungan harga dijalankan saat kolom kehilangan fokus (LostFocus di aslinya), bukan setiap ketikan.
   const hitungBeli = () => setV((x) => {
@@ -93,13 +122,16 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
 
   const autoNomor = async (): Promise<string> => kodeBarangBerikut(await loadAll("mdbarang", {}), s(v.kodekelompok) + s(v.kodekategori));
   const isiKode = async () => {
-    try { set("kodebarang", await autoNomor()); } catch (e) { msg.alert(errText(e)); }
+    try { set("kodebarang", await autoNomor()); setKodeManual(false); } catch (e) { msg.alert(errText(e)); }
   };
   const isiBarcode = async () => {
     try { set("barcode", await autoNomor()); } catch (e) { msg.alert(errText(e)); }
   };
 
+  /** Simpan yang masih berjalan. Tekan Simpan dua kali tidak menyimpan barang yang sama dua kali. */
+  const menyimpan = useRef(false);
   const simpan = async () => {
+    if (menyimpan.current) return;
     const info = (t: string) => msg.alert(t, "Informasi");
     if (!s(v.kodebarang).trim()) return info("Kode barang belum diisi.");
     if (!s(v.namabarang).trim()) return info("Nama barang belum diisi.");
@@ -111,17 +143,29 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
     for (const k of NUM_COLS) data[k] = n(v[k]);
     for (const k of TEXT_COLS) data[k] = v[k] ?? "";
     if (orig) delete data.stokawal;
+    menyimpan.current = true;
     try {
       await api.masterSave("mdbarang", data, orig);
-      setOrig(data.kodebarang);
-      setFotoKode(data.kodebarang);
-      setV((x) => ({ ...x, ...data, stokakhir: orig ? x.stokakhir : data.stokawal }));
       props.onChanged(data.kodebarang);
-      muatSemua();
-      msg.kabar("Data sudah tersimpan.", "Informasi");
+      if (orig) {
+        setOrig(data.kodebarang);
+        setFotoKode(data.kodebarang);
+        setV((x) => ({ ...x, ...data }));
+        void muatSemua();
+        msg.kabar("Data sudah tersimpan.", "Informasi");
+      } else {
+        // Daftar dimuat ulang di belakang layar, jadi barang berikutnya bisa langsung diisi walaupun barangnya ribuan.
+        // Sampai itu selesai, barang ini dianggap yang terakhir (`bid`), supaya kode berikutnya tidak sama dengan kodenya.
+        setSemua((x) => x && [...x, { ...data, bid: Infinity }]);
+        void muatSemua();
+        kosongkan();
+        msg.kabar(`${s(data.namabarang).trim()} sudah tersimpan. Anda bisa langsung mengisi barang berikutnya.`, "Informasi");
+      }
     } catch (e) {
       const t = errText(e);
       msg.alert(/UNIQUE|constraint/i.test(t) ? "Kode barang sudah digunakan pada item barang lain, gunakan kode yang lain." : t, "Informasi");
+    } finally {
+      menyimpan.current = false;
     }
   };
   const hapus = () => {
@@ -129,11 +173,9 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
     msg.confirm(`Hapus barang ${s(v.namabarang) || orig}? Barang yang sudah dihapus tidak bisa dikembalikan.`, async () => {
       try {
         await api.masterDelete("mdbarang", orig);
-        setOrig(null);
-        setFotoKode(null);
-        setV(newBarang());
         props.onChanged(null);
-        muatSemua();
+        await muatSemua();
+        kosongkan();
         msg.kabar("Data sudah dihapus.", "Informasi");
       } catch (e) {
         msg.alert(errText(e));
@@ -141,13 +183,23 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
     }, "Hapus barang", undefined, true);
   };
 
-  const katList = s(v.kodekelompok) ? kat.rows.filter((k) => k.kodekelompok === v.kodekelompok) : kat.rows;
-  const pickKel = (x: string) => setV((p) => ({ ...p, kodekelompok: x, kodekategori: "" }));
-  const rakList = distinct(semua, "rak");
+  const rakList = distinct(semua ?? [], "rak");
   const pickSub = (k: Sub) => {
     if (!s(v.kodebarang).trim()) return msg.alert("Isi dulu kode barang sebelum mengatur harga khusus.", "Informasi");
     setSub(k);
   };
+
+  // Pintasan tombol seperti aslinya: &Simpan, &Baru, &Hapus, &Tutup.
+  const pintasan = useRef<Record<string, () => void>>({});
+  pintasan.current = msg.node || sub || nested || alamatFoto ? {} : { KeyS: () => void simpan(), KeyB: kosongkan, KeyH: hapus, KeyT: props.onClose };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const aksi = e.altKey && !e.ctrlKey && !e.metaKey ? pintasan.current[e.code] : undefined;
+      if (aksi) { e.preventDefault(); e.stopPropagation(); aksi(); }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
 
   return (
     <ModalFrame
@@ -158,10 +210,10 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
         <>
           <div className="mr-auto flex items-center gap-2 [&>button]:min-w-24">
             <Button type="button" variant="destructive" className="h-8 text-xs" data-vb="cHapus" disabled={!orig} onClick={hapus}>
-              Hapus
+              <span><u>H</u>apus</span>
             </Button>
-            <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cBaru" onClick={() => { setOrig(null); setFotoKode(null); setV(newBarang()); }}>
-              Baru
+            <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cBaru" onClick={kosongkan}>
+              <span><u>B</u>aru</span>
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -180,15 +232,15 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
             </DropdownMenu>
           </div>
           <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cTutup" onClick={props.onClose}>
-            Tutup <Kbd>Esc</Kbd>
+            <span><u>T</u>utup</span> <Kbd>Esc</Kbd>
           </Button>
-          <Button type="button" className="h-8 px-4 text-xs font-semibold" data-vb="cSimpan" onClick={() => void simpan()}>
-            Simpan
+          <Button ref={simpanRef} type="button" className="h-8 px-4 text-xs font-semibold" data-vb="cSimpan" onClick={() => void simpan()}>
+            <span><u>S</u>impan</span>
           </Button>
         </>
       }
     >
-      <div className="grid grid-cols-[1fr_180px] gap-4">
+      <div ref={isianRef} className="grid grid-cols-[1fr_180px] gap-4" onKeyDown={(e) => enterPindah(e, isianRef.current, () => simpanRef.current?.focus())}>
         <div className="flex flex-col gap-3.5">
           {/* Identitas & Klasifikasi */}
           <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
@@ -200,8 +252,9 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
                   data-vb="tKode"
                   className="text-xs tabular-nums"
                   value={s(v.kodebarang)}
-                  onChange={(e) => set("kodebarang", e.target.value)}
-                  onFocus={() => { if (!s(v.kodebarang).trim()) void isiKode(); }}
+                  onChange={(e) => { setKodeManual(true); set("kodebarang", e.target.value); }}
+                  onFocus={(e) => e.target.select()}
+                  onBlur={() => { if (!s(v.kodebarang).trim()) setKodeManual(false); }}
                 />
                 <InputGroupAddon align="inline-end">
                   <InputGroupButton data-vb="cAutoKode" onClick={() => void isiKode()}>Auto</InputGroupButton>
@@ -232,7 +285,7 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
             <div className="flex flex-col gap-1">
               <Label htmlFor="brg-kel" className="text-xs">Kelompok <span className="text-destructive">*</span></Label>
               <div className="flex gap-1.5">
-                <NativeSelect id="brg-kel" size="sm" data-vb="cKeloimpokNama" className="min-w-0 flex-1" value={s(v.kodekelompok)} onChange={(e) => pickKel(e.target.value)}>
+                <NativeSelect id="brg-kel" size="sm" data-vb="cKeloimpokNama" className="min-w-0 flex-1" value={s(v.kodekelompok)} onChange={(e) => set("kodekelompok", e.target.value)}>
                   <NativeSelectOption value="">Pilih</NativeSelectOption>
                   {kel.rows.map((r) => <NativeSelectOption key={r.kodekelompok} value={r.kodekelompok}>{r.namakelompok} ({r.kodekelompok})</NativeSelectOption>)}
                 </NativeSelect>
@@ -244,7 +297,7 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
               <div className="flex gap-1.5">
                 <NativeSelect id="brg-kat" size="sm" data-vb="cKategoriNama" className="min-w-0 flex-1" value={s(v.kodekategori)} onChange={(e) => set("kodekategori", e.target.value)}>
                   <NativeSelectOption value="">Pilih</NativeSelectOption>
-                  {katList.map((r) => <NativeSelectOption key={r.kodekategori} value={r.kodekategori}>{r.namakategori} ({r.kodekategori})</NativeSelectOption>)}
+                  {kat.rows.map((r) => <NativeSelectOption key={r.kodekategori} value={r.kodekategori}>{r.namakategori} ({r.kodekategori})</NativeSelectOption>)}
                 </NativeSelect>
                 <Button type="button" variant="outline" size="sm" className="h-8 px-2 text-xs font-semibold" data-vb="cAddKategori" onClick={() => setNested("mdkategori")}>+</Button>
               </div>
@@ -427,6 +480,8 @@ function BarangSub(props: { kind: Sub; v: Row; orig: string | null; satuan: Row[
   };
   const [w, setW] = useState<Row>(pick);
   const msg = useMsgBox();
+  const isianRef = useRef<HTMLDivElement>(null);
+  const simpanRef = useRef<HTMLButtonElement>(null);
   const set = (k: string, val: unknown) => setW((x) => ({ ...x, [k]: val }));
   const bulat = (k: string) => () => setW((x) => ({ ...x, [k]: Math.round(n(x[k])) }));
 
@@ -469,13 +524,13 @@ function BarangSub(props: { kind: Sub; v: Row; orig: string | null; satuan: Row[
           <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cTutup" onClick={props.onClose}>
             Tutup <Kbd>Esc</Kbd>
           </Button>
-          <Button type="button" className="h-8 text-xs" data-vb="cSimpan" onClick={() => void simpan()}>
+          <Button ref={simpanRef} type="button" className="h-8 text-xs" data-vb="cSimpan" onClick={() => void simpan()}>
             Simpan
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div ref={isianRef} onKeyDown={(e) => enterPindah(e, isianRef.current, () => simpanRef.current?.focus())} className="flex flex-col gap-3">
         <div className="grid grid-cols-3 gap-2 rounded-md border border-border bg-muted/30 p-2.5 text-xs">
           <div><span className="text-muted-foreground tabular-nums">Kode:</span> <span className="font-semibold">{s(v.kodebarang)}</span></div>
           <div className="col-span-2 truncate"><span className="text-muted-foreground">Nama:</span> <span className="font-semibold">{s(v.namabarang) || "-"}</span></div>
@@ -597,11 +652,12 @@ const AWALAN: Record<string, string> = { mdkaryawan: "E", mdpemasok: "S", mdpela
 
 export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean; rows: Row[]; onClose: () => void; onChanged: (key: string | null) => void }) {
   const cfg = PARTY[props.table];
-  const [v, setV] = useState<Row>({ aktif: 1, ...props.row });
+  /** Pelanggan baru mulai dari Level 1, seperti Toko Pro lama. */
+  const blank = (): Row => (props.table === "mdpelanggan" ? { aktif: 1, level: "Level 1" } : { aktif: 1 });
+  const [v, setV] = useState<Row>(() => (props.isNew ? { ...blank(), ...props.row } : { aktif: 1, ...props.row }));
   const [orig, setOrig] = useState<string | null>(props.isNew ? null : props.row[cfg.key]);
   const msg = useMsgBox();
   const set = (k: string, val: unknown) => setV((x) => ({ ...x, [k]: val }));
-  const blank = (): Row => ({ aktif: 1 });
 
   const simpan = async () => {
     const kode = s(v[cfg.key]).trim();

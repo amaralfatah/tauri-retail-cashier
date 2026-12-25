@@ -25,27 +25,16 @@ fn folder_aman(k: &Konteks, conn: &Connection, folder: Option<&str>) -> Res<Path
 
 /* ---------------- Hitung ulang stok ---------------- */
 
-/// Stok masuk, keluar, dan opname dihitung ulang dari semua baris transaksi, lalu stok akhir.
-/// Mengembalikan jumlah barang yang stok akhirnya berubah.
+/// Stok akhir = stok awal + masuk - keluar + opname, dari angka yang tersimpan di barangnya, seperti Toko Pro lama (0x85b9e6).
+/// Masuk, keluar, dan opname tidak dijumlahkan ulang dari nota: di data lama sebagian kode barang pernah diganti atau dihapus,
+/// jadi notanya tidak lengkap dan stok yang benar akan berubah. Mengembalikan jumlah barang yang stok akhirnya berubah.
 pub fn hitung_ulang_stok(conn: &Connection) -> Res<usize> {
     let sebelum: Vec<(String, f64)> = {
         let mut st = conn.prepare("SELECT kodebarang, COALESCE(stokakhir,0) FROM mdbarang WHERE jenis = 'Barang'").map_err(e)?;
         st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?.collect::<Result<_, _>>().map_err(e)?
     };
-    let jumlah = |kodes: &str| {
-        format!(
-            "(SELECT COALESCE(SUM(d.jml),0) FROM transaksidetil d WHERE d.kodebarang = mdbarang.kodebarang AND d.kode IN ({kodes}))"
-        )
-    };
     conn.execute(
-        &format!(
-            "UPDATE mdbarang SET stokmasuk = {}, stokkeluar = {}, stokopname = {} WHERE jenis = 'Barang'",
-            jumlah("'RJ','TB'"), jumlah("'TJ','RB'"), jumlah("'OP'")
-        ),
-        [],
-    ).map_err(e)?;
-    conn.execute(
-        "UPDATE mdbarang SET stokakhir = COALESCE(stokawal,0) + stokmasuk - stokkeluar + stokopname WHERE jenis = 'Barang'",
+        "UPDATE mdbarang SET stokakhir = COALESCE(stokawal,0) + COALESCE(stokmasuk,0) - COALESCE(stokkeluar,0) + COALESCE(stokopname,0) WHERE jenis = 'Barang'",
         [],
     ).map_err(e)?;
     let mut berubah = 0;
@@ -56,6 +45,25 @@ pub fn hitung_ulang_stok(conn: &Connection) -> Res<usize> {
         }
     }
     Ok(berubah)
+}
+
+/// Sebelum nota di `dasar` (SELECT notrans, parameter ?1 dan ?2) dihapus: pindahkan mutasinya ke stok awal.
+/// Stok akhir tidak berubah, seperti Toko Pro lama, dan Riwayat Stok tetap cocok dengan nota yang tersisa.
+fn pindah_mutasi_ke_stok_awal(tx: &Connection, dasar: &str, dari: &str, sampai: &str) -> Res<()> {
+    tx.execute(
+        &format!(
+            "UPDATE mdbarang SET stokawal = COALESCE(stokawal,0) + m.masuk - m.keluar + m.opname,
+                    stokmasuk = COALESCE(stokmasuk,0) - m.masuk, stokkeluar = COALESCE(stokkeluar,0) - m.keluar, stokopname = COALESCE(stokopname,0) - m.opname
+             FROM (SELECT kodebarang,
+                          SUM(CASE WHEN kode IN ('RJ','TB') THEN COALESCE(jml,0) ELSE 0 END) AS masuk,
+                          SUM(CASE WHEN kode IN ('TJ','RB') THEN COALESCE(jml,0) ELSE 0 END) AS keluar,
+                          SUM(CASE WHEN kode = 'OP' THEN COALESCE(jml,0) ELSE 0 END) AS opname
+                   FROM transaksidetil WHERE notrans IN ({dasar}) GROUP BY kodebarang) m
+             WHERE m.kodebarang = mdbarang.kodebarang AND mdbarang.jenis = 'Barang'"
+        ),
+        params![dari, sampai],
+    ).map_err(e)?;
+    Ok(())
 }
 
 /* ---------------- Sinkronisasi ---------------- */
@@ -433,7 +441,6 @@ pub fn hapus_data(conn: &mut Connection, iduser_aktif: &str, item: &[String], da
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(e)?;
     let mau = |k: &str| item.iter().any(|x| x == k);
     let mut hasil = Map::new();
-    let mut stok_berubah = false;
     let mut kas_berubah = false;
 
     // Transaksi menurut kode, dalam periode.
@@ -443,10 +450,10 @@ pub fn hapus_data(conn: &mut Connection, iduser_aktif: &str, item: &[String], da
             continue;
         }
         let dasar = format!("SELECT notrans FROM transaksi WHERE kode IN ({kodes}) AND {periode}");
+        pindah_mutasi_ke_stok_awal(&tx, &dasar, dari, sampai)?;
         tx.execute(&format!("DELETE FROM transaksidetil WHERE notrans IN ({dasar})"), params![dari, sampai]).map_err(e)?;
         let n = tx.execute(&format!("DELETE FROM transaksi WHERE kode IN ({kodes}) AND {periode}"), params![dari, sampai]).map_err(e)?;
         hasil.insert(kunci.into(), json!(n));
-        stok_berubah = true;
     }
 
     // Piutang dan hutang: tanggal ikut transaksinya, atau jatuh tempo kalau transaksinya sudah tidak ada.
@@ -509,9 +516,6 @@ pub fn hapus_data(conn: &mut Connection, iduser_aktif: &str, item: &[String], da
         hasil.insert("pengguna".into(), json!(n));
     }
 
-    if stok_berubah {
-        hitung_ulang_stok(&tx)?;
-    }
     if kas_berubah {
         hitung_ulang_saldo(&tx)?;
     }
@@ -568,9 +572,11 @@ pub fn alat_item_hapus(session: &Session) -> Res<Vec<Value>> {
 }
 
 #[perintah]
-pub fn alat_hitung_stok(db: &Db, session: &Session) -> Res<Value> {
+pub fn alat_hitung_stok(k: &Konteks, db: &Db, session: &Session, folder: Option<String>) -> Res<Value> {
     hanya_manager(&session.user()?)?;
-    Ok(json!({ "berubah": hitung_ulang_stok(&*db.lock()?)? }))
+    let conn = db.lock()?;
+    let aman = backup_ke(&conn, &folder_aman(k, &conn, folder.as_deref())?, "sebelum-hitung-stok")?;
+    Ok(json!({ "berubah": hitung_ulang_stok(&conn)?, "cadangan": aman.display().to_string() }))
 }
 
 #[perintah]

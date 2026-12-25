@@ -164,7 +164,7 @@ pub fn ambil_order(conn: &Connection, notrans: &str) -> Res<Value> {
     .ok_or("Order tidak ditemukan.")?;
     let detail = rows(
         conn,
-        "SELECT nourut, kodebarang, namabarang, kodesatuan, satuanjual, jmljual, hrgterjual, COALESCE(disknilai,0) AS disknilai,
+        "SELECT nourut, kodebarang, namabarang, kodesatuan, satuanjual, jmljual, hrgterjual, hrgterjual + COALESCE(disknilai,0) AS hrgnormal,
                 CASE WHEN COALESCE(konversi,0) > 0 THEN konversi ELSE 1 END AS konversi
          FROM transaksidetil WHERE notrans = ?1 ORDER BY nourut",
         params![notrans],
@@ -353,7 +353,7 @@ pub fn migrasi_pending_tx(tx: &Transaction) -> Res<()> {
                 .map_err(e)?;
             let v = st
                 .query_map(params![no], |r| {
-                    Ok(Item { kodebarang: r.get(0)?, namabarang: r.get(1)?, kodesatuan: r.get(2)?, satuanjual: r.get(3)?, jmljual: r.get(4)?, harga: r.get(5)?, konversi: r.get(6)?, disknilai: 0.0 })
+                    Ok(Item { kodebarang: r.get(0)?, namabarang: r.get(1)?, kodesatuan: r.get(2)?, satuanjual: r.get(3)?, jmljual: r.get(4)?, harga: r.get(5)?, konversi: r.get(6)?, disknilai: 0.0, hrgnormal: 0.0 })
                 })
                 .map_err(e)?
                 .collect::<Result<Vec<_>, _>>()
@@ -406,7 +406,7 @@ pub fn ambil_pending(conn: &Connection, nopending: &str) -> Res<Value> {
     let header = one(conn, "SELECT * FROM transaksi WHERE notrans = ?1 AND kode = 'TP'", params![nopending])?.ok_or("Data pending tidak ditemukan.")?;
     let detail = rows(
         conn,
-        "SELECT nourut, kodebarang, namabarang, kodesatuan, satuanjual, jmljual, hrgterjual, COALESCE(disknilai,0) AS disknilai,
+        "SELECT nourut, kodebarang, namabarang, kodesatuan, satuanjual, jmljual, hrgterjual, hrgterjual + COALESCE(disknilai,0) AS hrgnormal,
                 CASE WHEN COALESCE(konversi,0) > 0 THEN konversi ELSE 1 END AS konversi
          FROM transaksidetil WHERE notrans = ?1 ORDER BY nourut",
         params![nopending],
@@ -469,7 +469,7 @@ mod tests {
     }
 
     fn item(jml: f64, harga: f64) -> Item {
-        Item { kodebarang: "A1".into(), namabarang: "Sabun".into(), kodesatuan: "PCS".into(), satuanjual: "PCS".into(), konversi: 1.0, jmljual: jml, harga, disknilai: 0.0 }
+        Item { kodebarang: "A1".into(), namabarang: "Sabun".into(), kodesatuan: "PCS".into(), satuanjual: "PCS".into(), konversi: 1.0, jmljual: jml, harga, disknilai: 0.0, hrgnormal: 0.0 }
     }
 
     fn order(jual: bool, items: Vec<Item>) -> OrderInput {

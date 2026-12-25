@@ -438,3 +438,110 @@ fn versi_lima_naik_ke_enam_level_lama_menjadi_admin_dan_data_utuh() {
         c.execute_batch("PRAGMA user_version = 5").unwrap();
     }
 }
+
+/// Nota penjualan buatan KasirJet sampai v0.5 menyimpan harga eceran di HRGJUAL dan potongan promo seluruh baris di DISKNILAI.
+#[test]
+fn versi_enam_naik_ke_tujuh_dengan_arti_harga_toko_pro_lama() {
+    let d = Dir::new();
+    let p = d.0.join("v6.db");
+    {
+        let c = Connection::open(&p).unwrap();
+        c.execute_batch(db::SCHEMA).unwrap();
+        c.execute_batch(
+            "INSERT INTO transaksi (tid,notrans,kode) VALUES (1,'TJ1','TJ'),(2,'RJ1','RJ');
+             INSERT INTO transaksidetil (notrans,kode,nourut,kodebarang,kodesatuan,satuanjual,jml,jmljual,hrgbeli,hrgjual,hrgterjual,disknilai,subtotal,konversi) VALUES
+             ('TJ1','TJ',1,'EC','PCS','PCS', 2, 2,  9000, 11500, 11500,     0,  23000, 1),
+             ('TJ1','TJ',2,'TR','PCS','PCS', 2, 2,  9000, 11500, 11000,     0,  22000, 1),
+             ('TJ1','TJ',3,'DS','PCS','DUS',30, 1, 10300, 11500,316000,     0, 316000,30),
+             ('TJ1','TJ',4,'PD','PCS','PCS',20,20,   100,   200,   200,  2000,   2000, 1),
+             ('TJ1','TJ',5,'BN','PCS','PCS', 4, 4,   100,     0,     0,     0,      0, 1),
+             ('TJ1','TJ',6,'LM','PCS','HRW', 5, 5,   800,   950,  1000,   -50,      0, 0),
+             ('RJ1','RJ',1,'EC','PCS','DUS',30, 1,  9000, 11500,300000,     0, 300000,30);
+             PRAGMA user_version = 6;",
+        )
+        .unwrap();
+    }
+    let baca = |c: &Connection| -> Vec<(String, f64, f64, f64, f64)> {
+        let mut st = c.prepare("SELECT kodebarang, ROUND(hrgjual,2), hrgterjual, disknilai, subtotal FROM transaksidetil ORDER BY notrans DESC, nourut").unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).unwrap().map(|x| x.unwrap()).collect()
+    };
+    let harapan: Vec<(String, f64, f64, f64, f64)> = [
+        ("EC", 11500.0, 11500.0, 0.0, 23000.0),
+        ("TR", 11500.0, 11000.0, 500.0, 22000.0),
+        ("DS", 10533.33, 316000.0, 0.0, 316000.0),
+        ("PD", 200.0, 100.0, 100.0, 2000.0),
+        ("BN", 0.0, 0.0, 0.0, 0.0),
+        // Baris pindahan dari Toko Pro lama (konversi 0) dan retur tidak disentuh.
+        ("LM", 950.0, 1000.0, -50.0, 0.0),
+        ("EC", 11500.0, 300000.0, 0.0, 300000.0),
+    ]
+    .into_iter()
+    .map(|(k, a, b, c, d)| (k.to_string(), a, b, c, d))
+    .collect();
+    let c = db::open(&p).unwrap();
+    assert_eq!(ver(&c), migrasi::versi_terbaru());
+    assert_eq!(baca(&c), harapan);
+    // Diulang: tidak berubah lagi.
+    c.execute_batch("PRAGMA user_version = 6").unwrap();
+    drop(c);
+    assert_eq!(baca(&db::open(&p).unwrap()), harapan);
+}
+
+/// Kode dan barcode pindahan boleh berakhiran spasi. Firebird mengabaikannya, SQLite tidak, jadi langkah 8 membuangnya.
+#[test]
+fn versi_tujuh_naik_ke_delapan_membuang_spasi_di_ujung_kode() {
+    let d = Dir::new();
+    let p = d.0.join("v7.db");
+    {
+        let c = Connection::open(&p).unwrap();
+        c.execute_batch(db::SCHEMA).unwrap();
+        c.execute_batch(
+            "INSERT INTO mdbarang (kodebarang, namabarang, jenis, barcode, barcode2, stokakhir) VALUES
+               ('A1 ','Sabun','Barang','899001 ','899001 ',7), ('B 2','Teh','Barang','899002','899002',5),
+               ('C3','Kopi baru','Barang','','',1), ('C3 ','Kopi lama','Barang','','',2),
+               ('D4','Susu','Barang','899004','899003',4);
+             INSERT INTO transaksi (notrans, kode, tgltrans) VALUES ('TJ1','TJ','2026-11-01');
+             INSERT INTO mdbarangbonus (kodebarang, kodebonus) VALUES ('A1 ','B 2');
+             PRAGMA foreign_keys = OFF;
+             DROP TRIGGER IF EXISTS transaksidetil_insert;
+             INSERT INTO transaksidetil (notrans, kode, kodebarang, jml) VALUES ('TJ1','TJ','A1 ',3), ('TJ1','TJ','A1',1), ('TJ1','TJ','C3 ',1), ('TJ1','TJ','B 2  ',1);
+             PRAGMA user_version = 7;",
+        )
+        .unwrap();
+    }
+    for _ in 0..2 {
+        let c = db::open(&p).unwrap();
+        assert_eq!(ver(&c), migrasi::versi_terbaru());
+        let teks = |sql: &str| -> Vec<String> { c.prepare(sql).unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect() };
+        // C3 tanpa spasi sudah dipakai barang lain, jadi barang dan notanya dibiarkan.
+        assert_eq!(teks("SELECT kodebarang || '|' || barcode || '|' || barcode2 || '|' || stokakhir FROM mdbarang ORDER BY bid"),
+            ["A1|899001|899001|7.0", "B 2|899002|899002|5.0", "C3|||1.0", "C3 |||2.0", "D4|899004|899004|4.0"]);
+        // Barcode D4 pernah diganti di v0.5, jadi barcode lamanya tidak boleh terbaca lagi.
+        assert!(crate::trans::cari_satu_kasir(&c, "899003").unwrap().is_none());
+        assert_eq!(teks("SELECT kodebarang FROM transaksidetil ORDER BY rowid"), ["A1", "A1", "C3 ", "B 2"]);
+        assert_eq!(teks("SELECT kodebarang || '|' || kodebonus FROM mdbarangbonus"), ["A1|B 2"]);
+        for kode in ["A1", "899001"] {
+            let b = crate::trans::cari_satu_kasir(&c, kode).unwrap().expect("ditemukan saat discan");
+            assert_eq!(b["namabarang"], "Sabun");
+        }
+        c.execute_batch("PRAGMA user_version = 7").unwrap();
+    }
+}
+
+#[test]
+fn direktur_menjadi_manager_kalau_toko_belum_punya_manager_aktif() {
+    let level = |isi: &str| -> Vec<String> {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(db::SCHEMA).unwrap();
+        c.execute_batch(&format!("INSERT INTO mduser (iduser, \"level\", aktif) VALUES {isi}")).unwrap();
+        for _ in 0..2 {
+            crate::auth::samakan_level(&c).unwrap();
+        }
+        let v = c.prepare("SELECT \"level\" FROM mduser ORDER BY rowid").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        v
+    };
+    assert_eq!(level("('a','Direktur',1), ('b','Supervisor',1), ('c','Kasir',1)"), ["Manager", "Admin", "Kasir"]);
+    assert_eq!(level("('a','Direktur',1), ('b','Manager',1)"), ["Admin", "Manager"]);
+    assert_eq!(level("('a','Direktur',1), ('b','Manager',0)"), ["Manager", "Manager"], "Manager yang tidak aktif tidak bisa masuk");
+    assert_eq!(level("('a','Supervisor',1)"), ["Admin"]);
+}

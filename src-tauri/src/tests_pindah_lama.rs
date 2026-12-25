@@ -575,3 +575,24 @@ fn harga_satuan_dari_database_toko() {
     drop(c);
     let _ = std::fs::remove_dir_all(d);
 }
+
+/// Pengaturan harga level dan promo tidak pernah dibaca layar kasir Toko Pro lama, dan kode berakhiran spasi tetap ditemukan di sana.
+#[test]
+fn pindah_menyalakan_level_dan_promo_serta_membuang_spasi_kode() {
+    let d = tmp("harga");
+    let file = d.join("baru.db");
+    let mut p = Palsu::default();
+    p.isi("TSETING", &["NAMAUSAHA", "AKTIFLEVEL", "AKTIFPROMO"], &[&[s("Toko"), s("0"), s("0")]]);
+    p.isi("MDUSER", &["IDUSER", "KODEKARYAWAN", "LEVEL", "AKTIF"], &[&[s("Pemilik"), s("-"), s("Direktur"), s("1")]]);
+    p.isi("MDBARANG", &["KODEBARANG", "NAMABARANG", "JENIS", "BARCODE", "BARCODE2", "STOKAKHIR"], &[&[s("A1 "), s("Sabun"), s("Barang"), s("899001 "), s("899001 "), s("5")]]);
+    bangun_sqlite(&p, &file, &mut |_| {}).unwrap();
+    let c = Connection::open(&file).unwrap();
+    let hidup: (i64, i64) = c.query_row("SELECT aktiflevel, aktifpromo FROM tseting", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!(hidup, (1, 1));
+    assert_eq!(c.query_row("SELECT \"level\" FROM mduser", [], |r| r.get::<_, String>(0)).unwrap(), "Manager");
+    for kode in ["A1", "899001"] {
+        assert!(crate::trans::cari_satu_kasir(&c, kode).unwrap().is_some(), "{kode}");
+    }
+    drop(c);
+    let _ = std::fs::remove_dir_all(d);
+}

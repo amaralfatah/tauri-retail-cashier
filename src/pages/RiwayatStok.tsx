@@ -129,8 +129,8 @@ export function RiwayatStok(props: { kodebarang: string; onClose: () => void }) 
           {err && <Alert>{err}</Alert>}
           {data && !data.cocok && (
             <Alert>
-              Angka stok barang ini tidak cocok dengan riwayatnya. Manager bisa membetulkannya di Alat Bantu Program, Perbaiki Stok dan Harga,
-              Hitung Ulang Stok Akhir Barang.
+              Stok Akhir barang ini berbeda dengan jumlah di riwayatnya. Ini terjadi kalau sebagian notanya tidak tercatat di kode ini, misalnya karena
+              kodenya pernah diganti di Toko Pro lama. Yang dipakai kasir adalah Stok Akhir. Kalau jumlah di rak berbeda, betulkan lewat Stok Opname.
             </Alert>
           )}
 

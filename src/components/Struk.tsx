@@ -2,7 +2,7 @@ import { createPortal } from "react-dom";
 import { api, Row } from "../api";
 import { localDate, sekarang, tglID } from "../format";
 import { fmtHrgStruk as rp, fmtQtyStruk as qty, kertasStruk, polaAngka } from "../pages/kasirSettings";
-import { getLocal, KODE_DRAWER_BAWAAN } from "../pages/localSettings";
+import { getLocal, KODE_DRAWER_BAWAAN, tujuanLaci } from "../pages/localSettings";
 import { FakturLama, pakaiFaktur } from "./faktur/FakturLama";
 
 /**
@@ -73,7 +73,7 @@ export async function cetakPenjualan(trans: { header: Row; detail: Row[] }, teks
 export async function bukaLaciOtomatis() {
   if (getLocal("drawer") !== "1") return;
   const jenisPort = getLocal("jnsPort");
-  const tujuan = getLocal("portDrawer").trim() || getLocal("portPrinter").trim();
+  const tujuan = tujuanLaci(getLocal("portDrawer"), getLocal("portPrinter"));
   const kode = getLocal("kodeDrawer").trim() || KODE_DRAWER_BAWAAN;
   await api.bukaLaci(jenisPort, tujuan, kode);
 }
@@ -184,18 +184,20 @@ export function strukTeks(trans: { header: Row; detail: Row[] }, setting: Row | 
   L.push(garis);
 
   // Barang: nama (dipotong), lalu "jml satuan X @harga : subtotal". Barang bonus (harga 0) dicetak dengan susunan yang sama.
+  // Barang yang dijual di bawah harga normalnya dicetak dengan harga normal, lalu baris Potongan. `disknilai` = selisihnya per satuan.
   for (const d of trans.detail) {
     const jml = Number(d.jmljual) || 0;
-    const harga = Number(d.hrgterjual) || 0;
+    const potongan = Math.max(0, Number(d.disknilai) || 0);
+    const harga = (Number(d.hrgterjual) || 0) + potongan;
     const sub = rp(harga * jml);
     if (kecil) {
       L.push(kiriVb(d.namabarang, 31));
       L.push(...barisKolom([`${qty(jml)} ${String(d.satuanjual ?? "").slice(0, 3)}`, 9], [" X ", 3], [`@${rp(harga)}`, 9], [":", 1], [sub, 10]));
-      if (Number(d.disknilai)) L.push(...barisNilai("            Potongan :", polaAngka("-###,##0", Number(d.disknilai)), 10));
+      if (potongan) L.push(...barisNilai("            Potongan :", polaAngka("-###,##0", potongan * jml), 10));
     } else {
       L.push(kiriVb(d.namabarang, 39));
       L.push(...barisKolom([`${qty(jml)} ${d.satuanjual ?? ""}`, 11], [" X", 2], [`@${rp(harga)}`, 11], [" :", 2], [sub, 13]));
-      if (Number(d.disknilai)) L.push(...barisNilai("                Potongan :", polaAngka("-###,##0", Number(d.disknilai)), 13));
+      if (potongan) L.push(...barisNilai("                Potongan :", polaAngka("-###,##0", potongan * jml), 13));
     }
   }
   L.push(garis);
@@ -273,7 +275,7 @@ export function strukOrderTeks(order: { header: Row; detail: Row[] }, setting: R
     dua("Petugas", h.namakasir), garis);
   for (const d of order.detail) {
     L.push(String(d.namabarang ?? ""));
-    L.push(dua(`${qty(d.jmljual)} ${d.satuanjual} x ${rp(d.hrgterjual)}`, rp(Number(d.jmljual) * Number(d.hrgterjual) - Number(d.disknilai || 0))));
+    L.push(dua(`${qty(d.jmljual)} ${d.satuanjual} x ${rp(d.hrgterjual)}`, rp(Number(d.jmljual) * Number(d.hrgterjual))));
   }
   L.push(garis, dua("TOTAL", rp(h.jmltrans)));
   if (jual && Number(h.jmlbayar) > 0) L.push(dua("Uang muka", rp(h.jmlbayar)));

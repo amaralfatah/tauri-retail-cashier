@@ -32,7 +32,7 @@ fn user() -> User {
 }
 
 fn item(kode: &str, sat: &str, konv: f64, jml: f64, harga: f64) -> Item {
-    Item { kodebarang: kode.into(), namabarang: kode.into(), kodesatuan: "PCS".into(), satuanjual: sat.into(), konversi: konv, jmljual: jml, harga, disknilai: 0.0 }
+    Item { kodebarang: kode.into(), namabarang: kode.into(), kodesatuan: "PCS".into(), satuanjual: sat.into(), konversi: konv, jmljual: jml, harga, disknilai: 0.0, hrgnormal: 0.0 }
 }
 
 fn input(items: Vec<Item>, pelanggan: &str, bayar: f64) -> TransInput {
@@ -55,11 +55,11 @@ fn poin(c: &Connection) -> i64 {
 fn harga_promo_dipakai_walau_layar_mengirim_harga_normal() {
     let (mut c, _d) = setup();
     c.execute("INSERT INTO mdbarangdiskon (kodebarang,namabarang,hrgnormal,diskon,hrgdiskon,tglawal,tglakhir) VALUES ('A1','Sabun',10000,20,8000,'2026-11-01','2026-11-30')", []).unwrap();
-    // PCS: 8000, BOX isi 10: 80000 (lebih murah dari harga BOX 100000).
+    // PCS: 8000. BOX isi 10 tetap memakai harganya sendiri: seperti Toko Pro lama, harga promo hanya untuk baris berisi 1.
     let r = trans::penjualan(&mut c, &user(), &input(vec![item("A1", "PCS", 1.0, 2.0, 10000.0), item("A1", "BOX", 10.0, 1.0, 100000.0)], "", 200000.0)).unwrap();
-    assert_eq!(r["total"], 96000.0);
+    assert_eq!(r["total"], 116000.0);
     let h: Vec<f64> = c.prepare("SELECT hrgterjual FROM transaksidetil ORDER BY nourut").unwrap().query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
-    assert_eq!(h, [8000.0, 80000.0]);
+    assert_eq!(h, [8000.0, 100000.0]);
     // Harga manual yang sudah lebih murah dari promo tidak dinaikkan.
     let r = trans::penjualan(&mut c, &user(), &input(vec![item("A1", "PCS", 1.0, 1.0, 7000.0)], "", 7000.0)).unwrap();
     assert_eq!(r["total"], 7000.0);
@@ -111,8 +111,10 @@ fn pdp_potong_harga_kalau_belanja_cukup() {
     // Belanja 20 x 200 + 10 x 10000 = 104000 (>= 100000): permen jadi 100, potongan 20 x 100.
     let r = trans::penjualan(&mut c, &user(), &input(vec![item("B1", "PCS", 1.0, 20.0, 200.0), item("A1", "PCS", 1.0, 10.0, 10000.0)], "", 200000.0)).unwrap();
     assert_eq!(r["total"], 102000.0);
-    let d: f64 = c.query_row("SELECT disknilai FROM transaksidetil WHERE kodebarang='B1'", [], |r| r.get(0)).unwrap();
-    assert_eq!(d, 2000.0);
+    // Yang disimpan harga yang dibayar, dan potongannya per satuan, seperti di Toko Pro lama.
+    let (bayar, potongan, normal): (f64, f64, f64) =
+        c.query_row("SELECT hrgterjual, disknilai, hrgjual FROM transaksidetil WHERE kodebarang='B1'", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+    assert_eq!((bayar, potongan, normal), (100.0, 100.0, 200.0));
     let (jml, tot): (f64, f64) = c.query_row("SELECT jmltrans, totaltrans FROM transaksi", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     assert_eq!((jml, tot), (102000.0, 102000.0));
     // Belanja belum mencapai batas: tanpa potongan.
@@ -151,4 +153,45 @@ fn poin_hanya_untuk_member_dan_berlaku_kelipatan() {
     c.execute("UPDATE tseting SET aktifpoin = 1", []).unwrap();
     let r = trans::penjualan(&mut c, &user(), &input(vec![item("A1", "PCS", 1.0, 13.0, 10000.0)], "C1", 130000.0)).unwrap();
     assert_eq!(r["poin"], 2);
+}
+
+/// Arti HRGJUAL, DISKNILAI, dan HRGTERJUAL sama dengan Toko Pro lama, jadi laba, struk, dan retur benar untuk nota baru.
+#[test]
+fn harga_nota_baru_disimpan_seperti_toko_pro_lama() {
+    let (mut c, _d) = setup();
+    c.execute_batch("UPDATE mdbarang SET hrgbeli = 10300, hrgjual = 11500 WHERE kodebarang = 'A1'").unwrap();
+    let kolom = |c: &rusqlite::Connection, no: &str| -> (f64, f64, f64) {
+        c.query_row("SELECT ROUND(hrgjual,2), disknilai, hrgterjual FROM transaksidetil WHERE notrans = ?1", [no], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap()
+    };
+    let jual = |c: &mut rusqlite::Connection, sat: &str, konv: f64, jml: f64, harga: f64, normal: f64| -> String {
+        let mut it = item("A1", sat, konv, jml, harga);
+        it.hrgnormal = normal;
+        trans::penjualan(c, &user(), &input(vec![it], "", harga * jml)).unwrap()["notrans"].as_str().unwrap().to_string()
+    };
+    // Satu dus isi 30 dengan harga sendiri: laba 316.000 - 30 x 10.300 = 7.000, bukan 36.000.
+    let dus = jual(&mut c, "DUS", 30.0, 1.0, 316000.0, 316000.0);
+    assert_eq!(kolom(&c, &dus), (10533.33, 0.0, 316000.0));
+    let laba: f64 = c.query_row("SELECT SUM((hrgjual - hrgbeli) * jml) FROM transaksidetil WHERE notrans = ?1", [&dus], |r| r.get(0)).unwrap();
+    assert!((laba - 7000.0).abs() < 0.01, "laba {laba}");
+    // Harga diturunkan dan dinaikkan kasir.
+    let turun = jual(&mut c, "PCS", 1.0, 2.0, 11000.0, 11500.0);
+    assert_eq!(kolom(&c, &turun), (11500.0, 500.0, 11000.0));
+    let naik = jual(&mut c, "HRW", 1.0, 1.0, 12000.0, 11300.0);
+    assert_eq!(kolom(&c, &naik), (11300.0, -700.0, 12000.0));
+    // Layar versi lama belum mengirim harga normal: satuan eceran memakai Data Barang, satuan lain memakai harga terjualnya.
+    let ecer = jual(&mut c, "PCS", 1.0, 1.0, 11000.0, 0.0);
+    assert_eq!(kolom(&c, &ecer), (11500.0, 500.0, 11000.0));
+    let lain = jual(&mut c, "DUS", 30.0, 1.0, 310000.0, 0.0);
+    assert_eq!(kolom(&c, &lain), (10333.33, 0.0, 310000.0));
+    // Retur memakai harga yang dibayar, juga untuk nota Toko Pro lama yang harganya dinaikkan kasir (DISKNILAI minus).
+    for (no, bayar) in [(&turun, 11000.0), (&naik, 12000.0)] {
+        let r = crate::retur::retur_transaksi(
+            &mut c,
+            &user(),
+            &serde_json::from_value(serde_json::json!({ "tgl": "2026-11-20", "asal": no, "items": [{ "nourut": 1, "jml": 1 }] })).unwrap(),
+            false,
+        )
+        .unwrap();
+        assert_eq!(r["total"], bayar);
+    }
 }

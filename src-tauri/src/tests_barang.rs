@@ -93,3 +93,29 @@ fn pelanggan_jatuh_tempo_hanya_piutang_penjualan_belum_lunas_sampai_hari_ini() {
     assert_eq!(r[0]["kodepelanggan"], "C001");
     assert!(master::pelanggan_jatuh_tempo_daftar(&c, "budi").unwrap().is_empty());
 }
+
+/// Kasir mencari di `barcode` dan `barcode2`; keduanya harus ikut berganti supaya barcode lama tidak terbaca lagi.
+#[test]
+fn barcode_lama_tidak_terbaca_setelah_diganti() {
+    let (mut c, d) = setup();
+    let t = master::table("mdbarang").unwrap();
+    let mut b = data("A1", "Sabun");
+    b.insert("barcode".into(), json!("111"));
+    simpan_master(&mut c, t, &b, None).unwrap();
+    let ketemu = |c: &Connection, kode: &str| crate::trans::cari_satu_kasir(c, kode).unwrap().is_some();
+    assert!(ketemu(&c, "111"));
+    b.remove("stokawal");
+    b.insert("barcode".into(), json!("222"));
+    simpan_master(&mut c, t, &b, Some("A1")).unwrap();
+    assert!(ketemu(&c, "222") && !ketemu(&c, "111"));
+    // Lewat Import Data: tambah barang baru, lalu ganti barcodenya.
+    let impor = |c: &mut Connection, jenis: &str, isi: &str| {
+        let f = d.join(format!("{jenis}.csv"));
+        std::fs::write(&f, isi).unwrap();
+        crate::impor::impor(c, jenis, f.to_str().unwrap(), false, &d.join("backup")).unwrap();
+    };
+    impor(&mut c, "barang", "kodebarang,namabarang,barcode,stokawal\nB1,Teh,333,5\n");
+    assert!(ketemu(&c, "333"));
+    impor(&mut c, "updatebarang", "kodebarang,barcode\nB1,444\n");
+    assert!(ketemu(&c, "444") && !ketemu(&c, "333"));
+}

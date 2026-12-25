@@ -55,7 +55,6 @@ export function FilterWindow(props: { table: MasterTable; judul?: string; rows: 
   const sat = useList(table === "mdbarang" ? "mdsatuan" : null).rows;
   const pem = useList(table === "mdbarang" ? "mdpemasok" : null).rows;
 
-  const katFiltered = f.kelompok ? kat.filter((r) => r.kodekelompok === f.kelompok) : kat;
   const kotaList = distinct(props.rows, "kota");
   const provList = distinct(props.rows, "provinsi");
   const jabList = distinct(props.rows, "jabatan");
@@ -106,7 +105,7 @@ export function FilterWindow(props: { table: MasterTable; judul?: string; rows: 
               data-vb="cKelompokNama"
               className="w-full"
               value={f.kelompok ?? ""}
-              onChange={(e) => { set("kelompok", e.target.value); set("kategori", ""); }}
+              onChange={(e) => set("kelompok", e.target.value)}
             >
               <NativeSelectOption value="">Semua</NativeSelectOption>
               {kel.map((r) => <NativeSelectOption key={r.kodekelompok} value={r.kodekelompok}>{r.namakelompok} ({r.kodekelompok})</NativeSelectOption>)}
@@ -116,7 +115,7 @@ export function FilterWindow(props: { table: MasterTable; judul?: string; rows: 
             <Label htmlFor="flt-kat" className="text-xs">Kategori</Label>
             <NativeSelect id="flt-kat" size="sm" data-vb="cKategoriNama" className="w-full" value={f.kategori ?? ""} onChange={(e) => set("kategori", e.target.value)}>
               <NativeSelectOption value="">Semua</NativeSelectOption>
-              {katFiltered.map((r) => <NativeSelectOption key={r.kodekategori} value={r.kodekategori}>{r.namakategori} ({r.kodekategori})</NativeSelectOption>)}
+              {kat.map((r) => <NativeSelectOption key={r.kodekategori} value={r.kodekategori}>{r.namakategori} ({r.kodekategori})</NativeSelectOption>)}
             </NativeSelect>
           </div>
 

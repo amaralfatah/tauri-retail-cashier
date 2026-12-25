@@ -92,8 +92,24 @@ pub struct Item {
     pub jmljual: f64,
     /// Harga per satuan transaksi.
     pub harga: f64,
+    /// Potongan promo PDP untuk seluruh baris. Hanya dipakai selama nota belum disimpan (lihat `insert_detail`).
     #[serde(default)]
     pub disknilai: f64,
+    /// Penjualan: harga normal satuan yang dipilih, sebelum diubah kasir, level, grosir, atau promo. 0 = tidak dikirim layar.
+    #[serde(default)]
+    pub hrgnormal: f64,
+}
+
+impl Item {
+    /// Satuan eceran barang ini (bukan satuan tambahan).
+    fn satuan_dasar(&self) -> bool {
+        self.satuanjual == self.kodesatuan && (self.konversi - 1.0).abs() < 1e-9
+    }
+
+    /// Harga per satuan yang benar-benar dibayar, setelah potongan promo.
+    fn harga_akhir(&self) -> f64 {
+        if self.disknilai > 0.0 && self.jmljual > 0.0 { round2(self.harga - self.disknilai / self.jmljual) } else { self.harga }
+    }
 }
 
 #[derive(Deserialize, Clone)]
@@ -176,6 +192,13 @@ fn totals(input: &TransInput) -> Res<Totals> {
     Ok(Totals { jmltrans, diskon, total: round2(jmltrans - diskon + input.biaya) })
 }
 
+/// Simpan baris nota. Arti tiga kolom harga penjualan (TJ, SO, TP) sama dengan Toko Pro lama, jadi laporan, struk, dan retur
+/// membaca nota lama dan nota baru dengan rumus yang sama:
+/// - HRGTERJUAL: harga yang dibayar per satuan yang dijual, sudah termasuk semua potongan.
+/// - DISKNILAI: harga normal dikurangi HRGTERJUAL, per satuan. Minus kalau kasir menaikkan harga.
+/// - HRGJUAL: harga normal satuan yang dijual dibagi isinya.
+///
+/// Jadi HRGTERJUAL + DISKNILAI selalu sama dengan harga normal satuannya. Nota selain penjualan mencatat harga eceran di HRGJUAL.
 pub fn insert_detail(tx: &Transaction, notrans: &str, kode: &str, items: &[Item], beli: bool) -> Res<f64> {
     let mut nilai_beli = 0.0;
     for (i, it) in items.iter().enumerate() {
@@ -190,12 +213,25 @@ pub fn insert_detail(tx: &Transaction, notrans: &str, kode: &str, items: &[Item]
         // Pada pembelian, harga beli dasar diambil dari harga yang diisi; pada penjualan dari master.
         let hrgbeli = if beli { round2(it.harga / it.konversi) } else { hrgbeli_master };
         nilai_beli += hrgbeli * jml;
+        let harga = it.harga_akhir();
+        let (hrgjual, potongan) = if matches!(kode, "TJ" | "SO" | "TP") {
+            let normal = if it.hrgnormal > 0.0 {
+                it.hrgnormal
+            } else if it.satuan_dasar() && hrgjual_master > 0.0 {
+                hrgjual_master
+            } else {
+                it.harga
+            };
+            (normal / it.konversi, round2(normal - harga))
+        } else {
+            (hrgjual_master, 0.0)
+        };
         tx.execute(
             "INSERT INTO transaksidetil (notrans,kode,nourut,kodebarang,namabarang,kodesatuan,jml,hrgbeli,hrgjual,satuanjual,jmljual,hrgterjual,diskpersen,disknilai,subtotal,jmlretur,konversi,stokasal)
              VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,0,?13,?14,0,?15,?16)",
             params![
-                notrans, kode, (i + 1) as i64, it.kodebarang, it.namabarang, it.kodesatuan, jml, hrgbeli, hrgjual_master,
-                it.satuanjual, it.jmljual, it.harga, it.disknilai, round2(it.jmljual * it.harga - it.disknilai), it.konversi, stok
+                notrans, kode, (i + 1) as i64, it.kodebarang, it.namabarang, it.kodesatuan, jml, hrgbeli, hrgjual,
+                it.satuanjual, it.jmljual, harga, potongan, round2(it.jmljual * harga), it.konversi, stok
             ],
         ).map_err(e)?;
     }
@@ -260,8 +296,9 @@ pub fn promo_hitung(conn: &Connection, tgl: &str, items: &[Item]) -> Res<PromoHi
         }
         let jml = jml_barang.iter().find(|(k, _)| *k == it.kodebarang).map(|x| x.1).unwrap_or(0.0);
         let p = promo::promo_untuk(conn, &it.kodebarang, "", tgl, jml)?;
-        if let Some(h) = p.hrgdiskon {
-            out.baris[i].harga = round2(it.harga.min(h * it.konversi));
+        // Seperti Toko Pro lama (0x75cace), harga promo hanya untuk baris berisi 1. Kemasan tetap memakai harganya sendiri.
+        if let Some(h) = p.hrgdiskon.filter(|_| it.konversi == 1.0) {
+            out.baris[i].harga = round2(it.harga.min(h));
         }
         for b in p.bonus {
             // Satu barang bisa ada di beberapa baris (satuan berbeda): bonusnya cukup dihitung sekali.
@@ -284,7 +321,7 @@ pub fn promo_hitung(conn: &Connection, tgl: &str, items: &[Item]) -> Res<PromoHi
         }
         if let Some(p) = promo::pdp_untuk(conn, &it.kodebarang, tgl, belanja)? {
             let harga = out.baris[i].harga;
-            let baru = if p.hrgdiskon > 0.0 { p.hrgdiskon * it.konversi } else { harga * (1.0 - p.diskon / 100.0) };
+            let baru = round2(if p.hrgdiskon > 0.0 { p.hrgdiskon * it.konversi } else { harga * (1.0 - p.diskon / 100.0) });
             if baru < harga {
                 out.baris[i].disknilai = round2(it.disknilai.max((harga - baru) * it.jmljual));
             }
@@ -359,8 +396,14 @@ pub fn penjualan_tx(tx: &Transaction, user: &User, input_asli: &TransInput) -> R
     let promo = promo_hitung(tx, &input_asli.tgl, &input_asli.items)?;
     let mut efektif = input_asli.clone();
     for (it, b) in efektif.items.iter_mut().zip(&promo.baris) {
+        if it.hrgnormal <= 0.0 && !it.satuan_dasar() {
+            it.hrgnormal = it.harga;
+        }
         it.harga = b.harga;
         it.disknilai = b.disknilai;
+        // Potongan promo dilebur ke harganya, karena yang disimpan adalah harga yang dibayar.
+        it.harga = it.harga_akhir();
+        it.disknilai = 0.0;
     }
     let input = &efektif;
     let t = totals(input)?;
@@ -734,7 +777,7 @@ pub fn get_transaksi(db: &Db, notrans: String) -> Res<Value> {
     let detail = rows(
         &conn,
         "SELECT nourut, kodebarang, namabarang, satuanjual, jmljual, hrgjual, hrgterjual, disknilai, jml, stokasal,
-                (jmljual * hrgterjual - COALESCE(disknilai,0)) AS subtotal
+                jmljual * hrgterjual AS subtotal
          FROM transaksidetil WHERE notrans = ?1 ORDER BY nourut",
         params![notrans],
     )?;

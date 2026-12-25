@@ -428,6 +428,9 @@ pub fn impor_dengan(conn: &mut Connection, user: Option<&crate::auth::User>, kun
             nilai.push(kode);
             tx.execute(&sql, params_from_iter(nilai.iter())).map_err(e)?;
         }
+        if kolom.contains(&"barcode") {
+            samakan_barcode2(&tx)?;
+        }
         tx.commit().map_err(e)?;
         return Ok(json!({ "jumlah": baris_siap.len(), "cadangan": cadangan.display().to_string() }));
     }
@@ -452,9 +455,16 @@ pub fn impor_dengan(conn: &mut Connection, user: Option<&crate::auth::User>, kun
     if j.kunci == "barang" {
         // Barang baru: stok akhir = stok awal; tanpa isian, aktif dan jenis memakai bawaan.
         tx.execute("UPDATE mdbarang SET stokakhir = COALESCE(stokawal,0) + COALESCE(stokmasuk,0) - COALESCE(stokkeluar,0) + COALESCE(stokopname,0) WHERE jenis = 'Barang'", []).map_err(e)?;
+        samakan_barcode2(&tx)?;
     }
     tx.commit().map_err(e)?;
     Ok(json!({ "jumlah": baris_siap.len(), "cadangan": cadangan.display().to_string() }))
+}
+
+/// Kasir juga mencari barang lewat `barcode2`, yang isinya selalu sama dengan `barcode` (lihat `master::simpan_master`).
+fn samakan_barcode2(tx: &rusqlite::Transaction) -> Res<()> {
+    tx.execute("UPDATE mdbarang SET barcode2 = barcode WHERE COALESCE(barcode2,'') <> COALESCE(barcode,'')", []).map_err(e)?;
+    Ok(())
 }
 
 /* ---------------- Perintah Tauri ---------------- */

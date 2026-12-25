@@ -503,8 +503,12 @@ pub fn bangun_sqlite(sumber: &dyn Sumber, tujuan: &Path, progres: &mut dyn FnMut
         hasil.push(HasilTabel { tabel: tabel.to_string(), nama: nama.to_string(), jumlah });
         progres(Progres { tahap: "baca", tabel: tabel.to_string(), nama: nama.to_string(), ke: i + 1, dari: URUTAN.len(), jumlah });
     }
-    // Langkah migrasi tidak jalan untuk data pindahan, jadi level lama disamakan di sini.
+    // Langkah migrasi tidak jalan untuk data pindahan, jadi level lama dan spasi di ujung kode dirapikan di sini.
     crate::auth::samakan_level(&tx)?;
+    crate::master::rapikan_kode_barang(&tx)?;
+    // Layar kasir Toko Pro lama selalu memakai harga level dan promo; kedua pengaturannya ada tetapi tidak pernah dibaca.
+    // Dinyalakan di sini supaya harga di kasir tidak berubah setelah pindah.
+    tx.execute("UPDATE tseting SET aktiflevel = 1, aktifpromo = 1", []).map_err(e)?;
     tx.commit().map_err(e)?;
     conn.pragma_update(None, "foreign_keys", "ON").map_err(e)?;
     let rusak: Vec<String> = {

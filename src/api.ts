@@ -18,7 +18,10 @@ export interface TransItem {
   konversi: number;
   jmljual: number;
   harga: number;
+  /** Potongan promo PDP untuk seluruh baris. */
   disknilai?: number;
+  /** Penjualan: harga normal satuan ini sebelum diubah kasir, level, grosir, atau promo. Selisihnya tercetak sebagai Potongan di struk. */
+  hrgnormal?: number;
 }
 
 export interface TransInput {

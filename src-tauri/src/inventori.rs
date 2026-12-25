@@ -197,7 +197,7 @@ pub fn katalog_barang(db: &Db, search: Option<String>) -> Res<Vec<Value>> {
 /* ---------------- Riwayat stok ---------------- */
 
 /// Jenis transaksi yang mengubah stok, dengan aturan yang sama seperti trigger `transaksidetil_insert`
-/// dan `alat::hitung_ulang_stok`. SO dan PO (order) tidak mengubah stok, jadi tidak ikut.
+/// dan `alat::pindah_mutasi_ke_stok_awal`. SO dan PO (order) tidak mengubah stok, jadi tidak ikut.
 fn nama_jenis_stok(kode: &str) -> &'static str {
     match kode {
         "TJ" => "Penjualan",
@@ -555,12 +555,11 @@ mod tests {
         let c = conn();
         nota(&c, "TJ1", "TJ", "2026-09-10", "A1", 5.0);
         assert_eq!(riwayat(&c, "A1", "", "").unwrap()["cocok"], true);
-        // Angka di Data Barang diubah tanpa transaksi: riwayat tidak cocok sampai stok dihitung ulang.
+        // Angka di Data Barang berbeda dari notanya. Hitung Ulang Stok memakai angka di Data Barang, jadi stoknya tidak berubah.
         c.execute("UPDATE mdbarang SET stokkeluar = 0, stokakhir = 100 WHERE kodebarang = 'A1'", []).unwrap();
         assert_eq!(riwayat(&c, "A1", "", "").unwrap()["cocok"], false);
-        crate::alat::hitung_ulang_stok(&c).unwrap();
-        let r = riwayat(&c, "A1", "", "").unwrap();
-        assert_eq!((r["cocok"].as_bool(), r["sisa"].as_f64()), (Some(true), Some(95.0)));
+        assert_eq!(crate::alat::hitung_ulang_stok(&c).unwrap(), 0);
+        assert_eq!(angka(&c, "stokakhir"), 100.0);
 
         nota(&c, "TJ2", "TJ", "2026-09-10", "J1", 2.0);
         let j = riwayat(&c, "J1", "", "").unwrap();
