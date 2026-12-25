@@ -12,7 +12,9 @@ fn tmp(nama: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("tokopro-lokasi-{nama}-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
-    std::fs::canonicalize(d).unwrap()
+    let d = std::fs::canonicalize(d).unwrap();
+    // Di Windows hasilnya berawalan `\\?\`, padahal aplikasi selalu menerima alamat biasa seperti `D:\KasirJet`.
+    d.to_str().and_then(|s| s.strip_prefix(r"\\?\")).map(PathBuf::from).unwrap_or(d)
 }
 
 fn isi(c: &Connection, toko: &str, barang: i64) {
