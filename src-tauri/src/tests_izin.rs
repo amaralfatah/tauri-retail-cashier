@@ -47,7 +47,7 @@ fn input(items: Vec<Item>, bayar: f64) -> TransInput {
     TransInput {
         tgl: "2026-11-22".into(), kodepelanggan: String::new(), kodepemasok: String::new(), kodesales: String::new(), catatan: String::new(),
         items, diskonpersen: 0.0, diskonnilai: 0.0, biaya: 0.0, carabayar: "Tunai".into(), jmlbayar: bayar,
-        jenisnontunai: String::new(), kartu: String::new(), norefkartu: String::new(), jthtempo: String::new(), update_hrgbeli: false, lanjutkredit: false, bayarnontunai: 0.0, hargajual: vec![], kodekasir: String::new(),
+        jenisnontunai: String::new(), kartu: String::new(), norefkartu: String::new(), jthtempo: String::new(), update_hrgbeli: false, lanjutkredit: false, bayarnontunai: 0.0, hargajual: vec![], uangmuka: 0.0, kodekasir: String::new(),
     }
 }
 
@@ -256,8 +256,8 @@ fn cari_barang_kasir_tanpa_batas_stok_dan_scan_mengikuti_izin() {
          INSERT INTO mdbarang (kodebarang,namabarang,jenis,kodesatuan,hrgjual,stokakhir,aktif) VALUES ('N1','Sabun lama','Barang','PCS',1000,5,0);
          INSERT INTO mdbarang (kodebarang,namabarang,jenis,kodesatuan,hrgjual,aktif) VALUES ('J1','Sabun jasa','Jasa','KALI',1000,1);",
     ).unwrap();
-    // Frasa dicocokkan ke kode atau nama saja, bukan barcode.
-    assert!(trans::cari_barang_kasir(&c, "H-BC", 50).unwrap().is_empty());
+    // Frasa dicocokkan ke kode, nama, dan barcode, seperti yang tertulis di kotak pencariannya.
+    assert_eq!(trans::cari_barang_kasir(&c, "h-bc", 50).unwrap().len(), 1);
     assert_eq!(trans::cari_barang_kasir(&c, "sabun habis", 50).unwrap().len(), 1, "frasa utuh, bukan kata per kata");
     let kodes = |c: &Connection| -> Vec<String> {
         let mut v: Vec<String> = trans::cari_barang_kasir(c, "sabun", 50).unwrap().iter().map(|r| r["kodebarang"].as_str().unwrap().to_string()).collect();

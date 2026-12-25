@@ -45,7 +45,9 @@ export interface TransInput {
   lanjutkredit?: boolean;
   /** Penjualan: bagian yang dibayar non tunai (nominal sendiri, jenis di `jenisnontunai`). */
   bayarnontunai?: number;
-  /** Pembelian: harga jual per satuan dasar dari kolom Hrg. Jual. */
+  /** Penjualan dari order: bagian dari `jmlbayar` yang sudah dibayar sebagai uang muka. */
+  uangmuka?: number;
+  /** Pembelian: harga jual per satuan dasar yang diketik di kolom Hrg. Jual. */
   hargajual?: { kodebarang: string; hrgjual: number }[];
   /** Kasir yang dipilih di layar; kosong = user yang masuk. */
   kodekasir?: string;
@@ -85,8 +87,13 @@ export const api = {
 
   masterList: (tableName: MasterTable, opts: { search?: string; limit?: number; offset?: number; onlyActive?: boolean; kelompok?: string; kategori?: string; sort?: string; hanyaKodeNama?: boolean } = {}) =>
     invoke<{ rows: Row[]; total: number }>("master_list", { tableName, ...opts }),
-  masterSave: (tableName: MasterTable, data: Row, originalKey?: string | null) =>
-    invoke<void>("master_save", { tableName, data, originalKey: originalKey ?? null }),
+  /** Isi terbaru satu data, dibaca saat layar ubahnya dibuka. `null` kalau datanya sudah dihapus. */
+  masterGet: (tableName: MasterTable, key: string) => invoke<Row | null>("master_get", { tableName, key }),
+  /** Jumlah barang aktif dan barang yang stoknya sudah di batas minimum. */
+  barangRingkas: () => invoke<{ aktif: number; menipis: number }>("barang_ringkas"),
+  /** `asal` = nilai yang dibaca saat layar dibuka; penyimpanan ditolak kalau nilainya sudah diubah dari tempat lain. Hasilnya pesan untuk pengguna, bila ada. */
+  masterSave: (tableName: MasterTable, data: Row, originalKey?: string | null, asal?: Row | null) =>
+    invoke<string | null>("master_save", { tableName, data, originalKey: originalKey ?? null, asal: asal ?? null }),
   masterDelete: (tableName: MasterTable, key: string) => invoke<void>("master_delete", { tableName, key }),
   pelangganJatuhTempo: (search: string) => invoke<Row[]>("pelanggan_jatuh_tempo", { search }),
   barangFind: (code: string) => invoke<Row | null>("barang_find", { code }),

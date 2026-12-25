@@ -253,3 +253,107 @@ fn verifikasi_pengelola_pilih_akun_yang_levelnya_memenuhi() {
     assert!(verifikasi_pengelola(&c, "admin", "x").unwrap_err().contains("kata sandi salah"));
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn update_barang_mengubah_harga_dan_melewati_sel_kosong() {
+    let (mut c, d) = setup();
+    c.execute_batch(
+        "INSERT INTO mdbarang (kodebarang,namabarang,barcode,jenis,kodesatuan,rak,hrgbeli,hrgjual,marginpersen,marginnilai,stokmin,stokmax,stokakhir,aktif,hrglevel1,hrglevel2) VALUES
+         ('A1','Teh','111','Barang','PCS','R1',3200,4000,25,800,3,30,10,1,3800,0),
+         ('A2','Kopi','222','Barang','PCS','R2',5000,6000,20,1000,2,20,5,1,4500,0);",
+    )
+    .unwrap();
+    let folder = d.join("backup");
+    let mut impor = |isi: &str| {
+        let f = d.join("harga.csv");
+        std::fs::write(&f, isi).unwrap();
+        impor::impor(&mut c, "updatebarang", f.to_str().unwrap(), false, &folder)
+    };
+    // Judul seperti hasil Export. STOKAWAL tidak dipakai di sini; baris kedua hampir kosong.
+    let r = impor("KODE;NAMA;BARCODE;RAK;HRGBELI;HRGJUAL;STOKAWAL;STOKMIN;STOKMAX;AKTIF\na1;;;;3300;4500;99;4;;0\nA2;Kopi Hitam;;;;;;;;\n").unwrap();
+    assert_eq!(r["jumlah"], 2);
+    // Satu harga saja: margin ikut dihitung, harga lainnya tetap. Harga Level 1 yang sejak dulu di bawah harga beli tidak menghentikan impor.
+    impor("KODE;HRGJUAL;HRG LEVEL1\nA2;6250;4500\n").unwrap();
+    // Harga level baru yang di bawah harga beli ditolak, dan tidak ada yang tersimpan.
+    let err = impor("KODE;NAMA;HRG LEVEL2\nA1;Salah;3000\n").unwrap_err();
+    assert!(err.contains("harga level 2 lebih rendah dari harga beli"), "{err}");
+    assert!(impor("KODE;AKTIF\nA1;mungkin\n").is_err());
+
+    let baris = |c: &rusqlite::Connection, kode: &str| -> (String, String, String, Vec<f64>) {
+        c.query_row(
+            "SELECT namabarang, barcode, rak, hrgbeli, hrgjual, marginpersen, marginnilai, stokmin, stokmax, stokakhir, aktif, hrglevel1 FROM mdbarang WHERE kodebarang = ?1",
+            [kode],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, (3..12).map(|i| r.get::<_, f64>(i).unwrap()).collect())),
+        )
+        .unwrap()
+    };
+    assert_eq!(baris(&c, "A1"), ("Teh".into(), "111".into(), "R1".into(), vec![3300.0, 4500.0, 36.36, 1200.0, 4.0, 30.0, 10.0, 0.0, 3800.0]));
+    assert_eq!(baris(&c, "A2"), ("Kopi Hitam".into(), "222".into(), "R2".into(), vec![5000.0, 6250.0, 25.0, 1250.0, 2.0, 20.0, 5.0, 1.0, 4500.0]));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn impor_file_seperti_template_toko_pro_lama() {
+    let (mut c, d) = setup();
+    let folder = d.join("backup");
+    // Satu file dengan beberapa lembar dan judul seperti `Template Data.xls`.
+    let f = d.join("template.xlsx");
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let mut lembar = |nama: &str, baris: &[&[&str]]| {
+        let ws = wb.add_worksheet();
+        ws.set_name(nama).unwrap();
+        for (r, b) in baris.iter().enumerate() {
+            for (k, v) in b.iter().enumerate() {
+                match v.parse::<f64>() {
+                    Ok(x) if !v.starts_with('0') => ws.write(r as u32, k as u16, x).unwrap(),
+                    _ => ws.write(r as u32, k as u16, *v).unwrap(),
+                };
+            }
+        }
+    };
+    lembar("Barang", &[
+        &["KODE", "NAMA", "BARCODE", "KELOMPOK", "KATEGORI", "SUPPLIER", "SATUAN", "RAK", "HRGBELI", "HRGJUAL", "STOKAWAL", "STOKMIN", "STOKMAX", "HRG LEVEL1"],
+        &["0100100001", "Contoh A", "0899", "01", "001", "S001", "PCS", "RA-01", "3200", "4000", "10", "3", "30", "3800"],
+        &["0100100002", "Contoh B", "", "01", "001", "S001", "PCS", "RA-01", "0", "2500", "", "", "", ""],
+    ]);
+    lembar("Pelanggan", &[&["KODE", "NAMA", "TELP1", "MASA AKTIF", "LEVEL"], &["C9", "Contoh", "081", "21/01/2028", "Level 1"]]);
+    wb.save(&f).unwrap();
+    let f = f.to_str().unwrap();
+
+    assert_eq!(impor::impor(&mut c, "barang", f, false, &folder).unwrap()["jumlah"], 2);
+    let teks = |c: &rusqlite::Connection, sql: &str| c.query_row(sql, [], |r| r.get::<_, String>(0)).unwrap();
+    assert_eq!(teks(&c, "SELECT kodekelompok || kodekategori || kodepemasok || kodesatuan || barcode FROM mdbarang WHERE kodebarang='0100100001'"), "01001S001PCS0899");
+    assert_eq!(n(&c, "SELECT marginpersen FROM mdbarang WHERE kodebarang='0100100001'"), 25.0, "margin dihitung dari harganya");
+    assert_eq!(n(&c, "SELECT marginnilai FROM mdbarang WHERE kodebarang='0100100001'"), 800.0);
+    assert_eq!(n(&c, "SELECT stokakhir FROM mdbarang WHERE kodebarang='0100100001'"), 10.0);
+    assert_eq!(n(&c, "SELECT aktif FROM mdbarang WHERE kodebarang='0100100002'"), 1.0);
+    assert_eq!(impor::impor(&mut c, "pelanggan", f, false, &folder).unwrap()["jumlah"], 1);
+    assert_eq!(teks(&c, "SELECT tlp1 || ' ' || masaaktif FROM mdpelanggan WHERE kodepelanggan='C9'"), "081 2028-01-21");
+    // Lembar Barang tidak dibaca sebagai supplier.
+    assert!(impor::impor(&mut c, "pemasok", f, false, &folder).unwrap_err().contains("Supplier"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn hasil_export_data_barang_bisa_diimpor_lagi() {
+    let (mut c, d) = setup();
+    let folder = d.join("backup");
+    // Susunan Export Data Barang (`KOLOM_EXPORT` di src/pages/Master.tsx), lewat penulis Excel yang sama.
+    let judul: Vec<String> = "KODE,NAMA,BARCODE,KELOMPOK,KATEGORI,SUPPLIER,SATUAN,RAK,HRGBELI,HRGJUAL,STOKAWAL,STOKMIN,STOKMAX,HRG LEVEL1,HRG LEVEL2,HRG LEVEL3,HRG LEVEL4,HRG LEVEL5".split(',').map(String::from).collect();
+    let angka: Vec<bool> = (0..18).map(|i| i >= 8).collect();
+    let baris: Vec<Vec<String>> = vec!["0100100001,Sabun,0899123,01,001,S001,PCS,R1,3200,4000,12;5,3,30,3800,0,0,0,0".split(',').map(|s| s.replace(';', ",")).collect()];
+    let f = d.join("export.xlsx");
+    std::fs::write(&f, crate::berkas::buat_xlsx("Barang", &judul, &angka, &baris).unwrap()).unwrap();
+    let f = f.to_str().unwrap();
+    assert_eq!(impor::impor(&mut c, "barang", f, false, &folder).unwrap()["jumlah"], 1);
+    assert_eq!(n(&c, "SELECT stokakhir FROM mdbarang WHERE kodebarang='0100100001'"), 12.5);
+    c.execute("UPDATE mdbarang SET hrgjual = 1, stokawal = 7, stokakhir = 7", []).unwrap();
+    let p = impor::pratinjau("updatebarang", f).unwrap();
+    assert_eq!(p["diabaikan"], serde_json::json!(["STOKAWAL"]));
+    impor::impor(&mut c, "updatebarang", f, false, &folder).unwrap();
+    assert_eq!(n(&c, "SELECT hrgjual FROM mdbarang"), 4000.0);
+    assert_eq!(n(&c, "SELECT stokakhir FROM mdbarang"), 7.0, "Update Data Barang tidak menyentuh stok");
+    impor::impor_dengan(&mut c, Some(&pemilik()), "stokbarang", f, false, &folder).unwrap();
+    assert_eq!(n(&c, "SELECT stokakhir FROM mdbarang"), 12.5);
+    let _ = std::fs::remove_dir_all(d);
+}

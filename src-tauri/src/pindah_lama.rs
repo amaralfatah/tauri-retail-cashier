@@ -828,9 +828,25 @@ pub fn lama_pindahkan(k: &Konteks, db: &Db, session: &Session, file: String, fol
     let h = pindahkan(db, Path::new(&file), folder.as_deref(), &fb, &mut |p| {
         let _ = app.emit("pindah-lama", p.json());
     })?;
+    // Fotonya ikut hanya kalau data yang dipilih memang data Toko Pro lama di komputer ini. Foto yang sudah ada di KasirJet tidak ditimpa.
+    let inst = t.instalasi.as_ref().filter(|i| crate::pindah_otomatis::milik_instalasi(i, Path::new(&file)));
+    let foto = match inst.and_then(crate::pindah_otomatis::folder_foto_lama) {
+        Some(dari) => crate::pindah_otomatis::salin_foto_opsi(&dari, &k.folder_foto()?, &crate::pindah_otomatis::kode_barang(db)?, true),
+        None => Default::default(),
+    };
+    let sandi_sementara = tanpa_sandi(&*db.lock()?)?;
     Ok(json!({
+        "instalasi": inst.is_some(),
+        "foto": { "tersalin": foto.tersalin, "tidakCocok": foto.tidak_cocok, "gagal": foto.gagal },
+        "sandiSementara": sandi_sementara,
         "hasil": h.hasil.iter().map(|x| json!({ "tabel": x.tabel, "nama": x.nama, "jumlah": x.jumlah })).collect::<Vec<_>>(),
         "cadangan": h.cadangan.display().to_string(),
         "peringatan": h.peringatan,
     }))
+}
+
+/// Pengguna aktif yang kata sandi lamanya tidak terbaca, jadi masuk dengan kata sandi sementara (`auth::DEFAULT_PASSWORD`).
+pub fn tanpa_sandi(conn: &Connection) -> Res<Vec<String>> {
+    let mut st = conn.prepare("SELECT iduser FROM mduser WHERE pswduser IS NULL AND COALESCE(aktif,1) <> 0 ORDER BY iduser").map_err(e)?;
+    st.query_map([], |r| r.get(0)).map_err(e)?.collect::<Result<_, _>>().map_err(e)
 }

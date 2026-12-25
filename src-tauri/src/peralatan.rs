@@ -92,7 +92,8 @@ pub fn siapkan_struk_mentah(isi: &str, potong: bool) -> Vec<u8> {
     // ESC @ — inisialisasi ulang printer agar mode huruf kembali normal.
     out.extend_from_slice(&[0x1B, 0x40]);
 
-    for baris in isi.replace("\r\n", "\n").split('\n') {
+    // Baris kosong di akhir teks tidak ikut dihitung: jarak sobeknya selalu empat baris, seperti Toko Pro lama.
+    for baris in isi.replace("\r\n", "\n").trim_end_matches('\n').split('\n') {
         for ch in baris.chars() {
             match ch {
                 '\u{00A0}' => out.push(b' '),

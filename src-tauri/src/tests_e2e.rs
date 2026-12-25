@@ -91,7 +91,7 @@ fn trans_input(tgl: &str, items: Vec<Item>, cara: &str, bayar: f64) -> TransInpu
         update_hrgbeli: false,
         lanjutkredit: false,
         bayarnontunai: 0.0,
-        hargajual: vec![],
+        hargajual: vec![], uangmuka: 0.0,
         kodekasir: String::new(),
     }
 }
@@ -300,14 +300,14 @@ fn e2e_full_store_lifecycle() {
     // Retur Pembelian per Transaksi: retur 4 PCS (1/3 BOX) dari TB? Retur memakai satuan baris (BOX) -> retur 0.5 BOX = 6 PCS
     let rb = retur::retur_transaksi(&mut c, &admin, &ReturInput {
         tgl: tgl.into(), asal: notb.clone(), catatan: "Kemasan penyok".into(),
-        items: vec![ReturLine { nourut: 1, jml: 0.5 }], potong_piutang: false, kodekasir: String::new(),
+        items: vec![ReturLine { nourut: 1, jml: 0.5, dasar: false }], potong_piutang: false, kodekasir: String::new(),
     }, true).unwrap();
     assert!(rb["notrans"].as_str().unwrap().starts_with("RB2611-"));
     assert_eq!(stok(&c, "BRG01"), 68.0, "74 - 6 = 68");
 
     // Retur Pembelian per Barang: retur 2 PCS BRG02 langsung ke SUP1
     let rbb = retur::retur_beli_barang(&mut c, &admin, &ReturBrgInput {
-        tgl: tgl.into(), kodepemasok: "SUP1".into(), catatan: "Gelas retak".into(),
+        tgl: tgl.into(), kodepemasok: "SUP1".into(), kodesales: String::new(), catatan: "Gelas retak".into(),
         items: vec![item("BRG02", "PCS", "PCS", 1.0, 2.0, 1000.0)], kodekasir: String::new(),
     }).unwrap();
     assert!(rbb["notrans"].as_str().unwrap().starts_with("RB2611-"));
@@ -408,7 +408,7 @@ fn e2e_full_store_lifecycle() {
     // Retur Penjualan Kredit (potong piutang): retur 0.5 BOX = 6 PCS (Rp27.500) -> piutang 60.000 - 27.500 = 32.500
     let rj = retur::retur_transaksi(&mut c, &admin, &ReturInput {
         tgl: tgl.into(), asal: notj2.clone(), catatan: "Salah pesan".into(),
-        items: vec![ReturLine { nourut: 1, jml: 0.5 }], potong_piutang: true, kodekasir: String::new(),
+        items: vec![ReturLine { nourut: 1, jml: 0.5, dasar: false }], potong_piutang: true, kodekasir: String::new(),
     }, false).unwrap();
     assert_eq!(rj["dipotong"].as_f64().unwrap(), 27500.0);
     assert_eq!(stok(&c, "BRG01"), 52.0, "46 + 6 = 52");
@@ -530,7 +530,7 @@ fn e2e_full_store_lifecycle() {
 
     // Hapus transaksi penjualan pertama (TJ2611-00001: 10 PCS BRG01 + 1 bonus BRG02) -> stok harus kembali
     let tj1_no = tj1["notrans"].as_str().unwrap().to_string();
-    alat::hapus_transaksi(&mut c, &[tj1_no], &backup_dir).unwrap();
+    alat::hapus_transaksi(&mut c, &admin, &[tj1_no], &backup_dir).unwrap();
     assert_eq!(stok(&c, "BRG01"), 60.0, "50 + 10 kembali");
     assert_eq!(stok(&c, "BRG02"), 27.0, "26 + 1 bonus kembali");
 

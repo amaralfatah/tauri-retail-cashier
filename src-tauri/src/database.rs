@@ -95,19 +95,30 @@ pub fn cadangan_sebelum_kasir(db: &Db) -> Res<Option<PathBuf>> {
     backup_ke(&conn, &folder, "sebelum-jadi-kasir").map(Some)
 }
 
-/// Jumlah cadangan otomatis yang disimpan; yang lebih lama dihapus.
+/// Jumlah cadangan otomatis terbaru yang selalu disimpan.
 pub const CADANGAN_OTOMATIS_MAKS: usize = 10;
+/// Selain yang terbaru, cadangan terakhir dari tiap hari disimpan sebanyak ini. Kesalahan data sering baru ketahuan beberapa hari kemudian.
+pub const CADANGAN_HARIAN_MAKS: usize = 30;
 const AWALAN_OTOMATIS: &str = "otomatis";
 
-/// Cadangan saat program ditutup. Hanya `simpan` file otomatis terbaru yang dipertahankan;
-/// cadangan buatan Anda sendiri dan cadangan pengaman tidak pernah dihapus.
+/// Cadangan saat program ditutup atau penggunanya berganti. Yang dipertahankan `simpan` file otomatis terbaru dan file terakhir dari
+/// `CADANGAN_HARIAN_MAKS` hari terakhir yang punya cadangan; cadangan buatan Anda sendiri dan cadangan pengaman tidak pernah dihapus.
 pub fn backup_otomatis_ke(conn: &Connection, folder: &Path, simpan: usize) -> Res<PathBuf> {
-    backup_bergilir(conn, folder, AWALAN_OTOMATIS, simpan)
+    let file = backup_ke(conn, folder, AWALAN_OTOMATIS)?;
+    buang_lama(folder, AWALAN_OTOMATIS, simpan, CADANGAN_HARIAN_MAKS);
+    Ok(file)
 }
 
 /// Buat cadangan berawalan `awalan`, lalu hapus yang paling lama supaya tersisa `simpan` file berawalan sama.
 pub fn backup_bergilir(conn: &Connection, folder: &Path, awalan: &str, simpan: usize) -> Res<PathBuf> {
     let file = backup_ke(conn, folder, awalan)?;
+    buang_lama(folder, awalan, simpan, 0);
+    Ok(file)
+}
+
+/// Hapus cadangan berawalan `awalan` di `folder`, kecuali `simpan` yang terbaru dan yang terakhir dari `harian` hari terakhir.
+/// Harinya dibaca dari nama file (`<awalan>-YYYYMMDD-...`), karena waktu file berubah kalau foldernya disalin.
+fn buang_lama(folder: &Path, awalan: &str, simpan: usize, harian: usize) {
     let mut lama: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(folder)
         .map(|rd| {
             rd.flatten()
@@ -120,10 +131,15 @@ pub fn backup_bergilir(conn: &Connection, folder: &Path, awalan: &str, simpan: u
         })
         .unwrap_or_default();
     lama.sort_by(|a, b| b.cmp(a));
-    for (_, p) in lama.into_iter().skip(simpan.max(1)) {
-        let _ = std::fs::remove_file(p);
+    let mut hari = std::collections::BTreeSet::new();
+    for (i, (_, p)) in lama.into_iter().enumerate() {
+        let nama = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let tgl: String = nama.chars().skip(awalan.chars().count() + 1).take(8).collect();
+        let terakhir_hari_itu = hari.len() < harian && hari.insert(tgl);
+        if i >= simpan.max(1) && !terakhir_hari_itu {
+            let _ = std::fs::remove_file(p);
+        }
     }
-    Ok(file)
 }
 
 /// Hasil PRAGMA integrity_check (atau quick_check). Kosong berarti tidak ada masalah.
@@ -291,7 +307,7 @@ pub fn db_restore(db: &Db, session: &Session, file: String, folder: Option<Strin
     Ok(json!({ "cadangan": aman.display().to_string() }))
 }
 
-/// Dipanggil saat Anda keluar dari program kalau backup otomatis menyala. Boleh dipakai semua akun yang sedang masuk.
+/// Dipanggil saat Anda keluar dari program atau berganti pengguna, kalau backup otomatis menyala. Boleh dipakai semua akun yang sedang masuk.
 #[perintah]
 pub fn backup_otomatis(db: &Db, session: &Session, folder: Option<String>, simpan: Option<usize>) -> Res<Value> {
     session.user()?;

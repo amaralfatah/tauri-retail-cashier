@@ -122,6 +122,41 @@ fn foto_kode_jpg_tersalin_dan_yang_tidak_cocok_dihitung() {
 }
 
 #[test]
+fn foto_yang_sudah_ada_tidak_ditimpa_saat_pindah_lewat_alat_bantu() {
+    let lama = tmp("foto-lama-2");
+    let tujuan = tmp("foto-baru-2").join("foto");
+    std::fs::create_dir_all(&tujuan).unwrap();
+    std::fs::write(tujuan.join("B001.png"), "foto baru").unwrap();
+    for n in ["B001.jpg", "B002.jpg"] {
+        std::fs::write(lama.join(n), "foto lama").unwrap();
+    }
+    let ada: HashMap<String, String> = ["B001", "B002"].iter().map(|k| (k.to_lowercase(), k.to_string())).collect();
+    crate::pindah_otomatis::salin_foto_opsi(&lama, &tujuan, &ada, true);
+    assert_eq!(std::fs::read_to_string(tujuan.join("B001.png")).unwrap(), "foto baru");
+    assert!(!tujuan.join("B001.jpg").exists());
+    assert!(tujuan.join("B002.jpg").is_file());
+}
+
+#[test]
+fn foto_dan_pengaturan_hanya_dari_instalasi_pemilik_datanya() {
+    use crate::pindah_otomatis::{folder_foto_lama, milik_instalasi};
+    let (folder, data, backup, luar) = (tmp("milik-app"), tmp("milik-data"), tmp("milik-backup"), tmp("milik-luar"));
+    std::fs::create_dir_all(folder.join("_file")).unwrap();
+    for f in [data.join("DATAPOS.FDB"), backup.join("a.fdk"), folder.join("_file").join("b.fdk"), luar.join("DATAPOS.FDB")] {
+        std::fs::write(f, "x").unwrap();
+    }
+    let ini = format!("[Database]\nLokasiData={}\nLokasiBackup={}\n", data.join("DATAPOS.FDB").display(), backup.display());
+    let inst = crate::pindah_lama::Instalasi { folder: folder.clone(), ini: crate::pindah_lama::baca_ini(&ini) };
+    assert!(milik_instalasi(&inst, &data.join("DATAPOS.FDB")));
+    assert!(milik_instalasi(&inst, &backup.join("a.fdk")));
+    assert!(milik_instalasi(&inst, &folder.join("_file").join("b.fdk")));
+    assert!(!milik_instalasi(&inst, &luar.join("DATAPOS.FDB")), "file toko lain tidak membawa foto dan pengaturan komputer ini");
+    assert_eq!(folder_foto_lama(&inst), None);
+    std::fs::create_dir_all(folder.join("_foto")).unwrap();
+    assert_eq!(folder_foto_lama(&inst), Some(folder.join("_foto")));
+}
+
+#[test]
 fn pilah_foto_kasir() {
     let ada: HashMap<String, String> = [("b001", "B001"), ("b002", "B002")].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
     let nama: Vec<String> = ["b001", "B002", "zzz"].iter().map(|s| s.to_string()).collect();

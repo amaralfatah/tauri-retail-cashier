@@ -113,6 +113,93 @@ pub fn simpan_xlsx(k: &Konteks, session: &Session, path: String, lembar: String,
     Ok(tulis_baru_byte(&path, &isi, &k.folder_tujuan()?, &["xlsx"], "Nama file harus berakhiran .xlsx.")?.display().to_string())
 }
 
+/// Satu sel laporan yang diekspor ke Excel.
+#[derive(serde::Deserialize, Debug)]
+#[serde(untagged)]
+pub enum SelLaporan {
+    Kosong(()),
+    Teks(String),
+    /// Teks rata kanan, mis. "Total :" di kiri angkanya.
+    Kanan { kanan: String },
+    /// Tanggal `yyyy-mm-dd`.
+    Tgl { tgl: String },
+    /// `f`: rp (tanpa desimal), jml (dua desimal), kurung (minus ditulis dalam kurung).
+    Angka { n: f64, f: String },
+}
+
+#[derive(serde::Deserialize, Debug)]
+pub struct BarisLaporan {
+    /// Baris judul, kelompok, atau total ditulis tebal.
+    pub tebal: bool,
+    pub sel: Vec<SelLaporan>,
+}
+
+/// Laporan sebagai file Excel: kop di atas, lalu isinya. Angka dan tanggal ditulis sebagai angka dan tanggal, jadi bisa dijumlahkan dan disaring.
+pub fn buat_xlsx_laporan(kop: &[String], lebar: &[f64], baris: &[BarisLaporan]) -> Res<Vec<u8>> {
+    use rust_xlsxwriter::{ExcelDateTime, Format, FormatAlign, Workbook};
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name("Laporan").map_err(e)?;
+    for (c, l) in lebar.iter().enumerate() {
+        ws.set_column_width(c as u16, l.clamp(4.0, 80.0)).map_err(e)?;
+    }
+    // Format dibuat sekali; laporan setahun bisa berisi ratusan ribu baris.
+    let format = |tebal: bool| {
+        let dasar = if tebal { Format::new().set_bold() } else { Format::new() };
+        (
+            dasar.clone(),
+            dasar.clone().set_align(FormatAlign::Right),
+            dasar.clone().set_num_format("dd/mm/yyyy").set_align(FormatAlign::Left),
+            dasar.clone().set_num_format("#,##0"),
+            dasar.clone().set_num_format("#,##0.00"),
+            dasar.set_num_format("#,##0;(#,##0)"),
+        )
+    };
+    let (biasa, tebal) = (format(false), format(true));
+    for (r, k) in kop.iter().enumerate() {
+        ws.write_with_format(r as u32, 0, k.as_str(), &tebal.0).map_err(e)?;
+    }
+    let awal = kop.len() as u32 + 1;
+    for (i, b) in baris.iter().enumerate() {
+        let f = if b.tebal { &tebal } else { &biasa };
+        let r = awal + i as u32;
+        for (c, s) in b.sel.iter().enumerate() {
+            let c = c as u16;
+            match s {
+                SelLaporan::Kosong(()) => continue,
+                SelLaporan::Teks(t) => ws.write_with_format(r, c, t.as_str(), &f.0),
+                SelLaporan::Kanan { kanan } => ws.write_with_format(r, c, kanan.as_str(), &f.1),
+                SelLaporan::Tgl { tgl } => match ExcelDateTime::parse_from_str(tgl) {
+                    Ok(d) => ws.write_with_format(r, c, &d, &f.2),
+                    Err(_) => ws.write_with_format(r, c, tgl.as_str(), &f.0),
+                },
+                SelLaporan::Angka { n, f: jenis } => {
+                    let g = match jenis.as_str() { "jml" => &f.4, "kurung" => &f.5, _ => &f.3 };
+                    ws.write_with_format(r, c, *n, g)
+                }
+            }
+            .map_err(e)?;
+        }
+    }
+    wb.save_to_buffer().map_err(e)
+}
+
+/// Simpan laporan sebagai file Excel baru (.xlsx); mengembalikan alamat file yang dibuat.
+#[perintah]
+pub fn simpan_xlsx_laporan(k: &Konteks, session: &Session, path: String, kop: Vec<String>, lebar: Vec<f64>, baris: Vec<BarisLaporan>) -> Res<String> {
+    session.user()?;
+    let isi = buat_xlsx_laporan(&kop, &lebar, &baris)?;
+    Ok(tulis_baru_byte(&path, &isi, &k.folder_tujuan()?, &["xlsx"], "Nama file harus berakhiran .xlsx.")?.display().to_string())
+}
+
+/// Simpan file Excel yang sudah jadi di folder Documents (atau Downloads) dengan nama bertanggal; mengembalikan alamatnya.
+pub fn simpan_excel(k: &Konteks, nama: &str, isi: &[u8]) -> Res<String> {
+    let roots = k.folder_tujuan()?;
+    let dir = roots.iter().find(|d| d.is_dir()).ok_or("Folder Documents tidak ditemukan di komputer ini.")?;
+    let path = nama_baru_ext(dir, nama, &chrono::Local::now().format("%Y%m%d").to_string(), "xlsx");
+    Ok(tulis_baru_byte(&path.to_string_lossy(), isi, &roots, &["xlsx"], "Nama file harus berakhiran .xlsx.")?.display().to_string())
+}
+
 // ---- Foto barang ----
 
 /// Nama file foto dari kode barang; karakter selain huruf, angka, - dan _ diganti _.
@@ -138,6 +225,7 @@ fn foto_ada(dir: &Path, kode: &str) -> Res<Option<PathBuf>> {
 }
 
 /// Salin gambar `sumber` ke `dir` sebagai `<kode>.<ekstensi>`; foto lama barang itu diganti.
+#[cfg(test)]
 pub fn foto_salin(dir: &Path, kode: &str, sumber: &str) -> Res<String> {
     foto_salin_opsi(dir, kode, sumber, false)
 }
@@ -311,6 +399,36 @@ pub fn foto_data(dir: &Path, kode: &str) -> Res<Option<String>> {
     let bytes = std::fs::read(p).map_err(e)?;
     Ok(Some(format!("data:{mime};base64,{}", base64(&bytes))))
 }
+
+/// Kode barang diganti: fotonya ikut memakai kode baru. Foto lama di kode baru (sisa barang yang sudah dihapus) diganti. `true` kalau ada yang dipindah.
+pub fn foto_ganti_kode(dir: &Path, lama: &str, baru: &str) -> Res<bool> {
+    let (dari, ke) = (nama_foto(lama)?, nama_foto(baru)?);
+    let _kunci = kunci_foto();
+    if dari == ke {
+        return Ok(false);
+    }
+    let Some(foto) = foto_ada(dir, lama)? else { return Ok(false) };
+    let ext = foto.extension().and_then(|x| x.to_str()).unwrap_or("").to_string();
+    // Di Windows dan macOS huruf besar dan kecil dianggap satu nama file, jadi "ab1" ke "AB1" cukup diganti namanya.
+    if dari.eq_ignore_ascii_case(&ke) {
+        std::fs::rename(&foto, dir.join(format!("{ke}.{ext}"))).map_err(e)?;
+        return Ok(true);
+    }
+    // Lewat nama sementara: kalau gagal, fotonya kembali ke kode lama.
+    let sementara = dir.join(format!(".{ke}.baru"));
+    std::fs::rename(&foto, &sementara).map_err(e)?;
+    let tujuan = dir.join(format!("{ke}.{ext}"));
+    let sisa = foto_ada(dir, baru)?;
+    if let Err(err) = std::fs::rename(&sementara, &tujuan) {
+        let _ = std::fs::rename(&sementara, &foto);
+        return Err(e(err));
+    }
+    if let Some(s) = sisa.filter(|s| *s != tujuan) {
+        let _ = std::fs::remove_file(s);
+    }
+    Ok(true)
+}
+
 
 pub fn foto_buang(dir: &Path, kode: &str) -> Res<bool> {
     match foto_ada(dir, kode)? {

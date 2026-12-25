@@ -85,3 +85,21 @@ test("menutup modal satuan/cari di Transaksi mengembalikan fokus ke sel aktif, b
     "Kotak baris kosong (data-entry) tidak boleh mereset entryFocus saat blur ke dialog",
   );
 });
+
+test("menu tetap Manager sama di tampilan dan di backend, dan namanya ada di menu", () => {
+  const depan = ambilSet("MENU_TETAP");
+  const m = /const MENU_TETAP: &\[&str\] = &\[([^\]]*)\]/.exec(baca("../src-tauri/src/auth.rs"));
+  assert.ok(m, "MENU_TETAP tidak ditemukan di auth.rs");
+  assert.deepEqual([...depan].sort(), [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]).sort());
+  const nama = new Set();
+  const kumpul = (ns) => ns.forEach((n) => { nama.add(n.nama); kumpul(n.children ?? []); });
+  kumpul(Array.isArray(menuData) ? menuData : menuData.menu);
+  for (const n of depan) assert.ok(nama.has(n), `${n} tidak ada di menu.json`);
+});
+
+test("setiap laporan punya menu sendiri, supaya centangnya di Hak Akses benar-benar tersimpan", () => {
+  const nama = new Set();
+  const kumpul = (ns) => ns.forEach((n) => { nama.add(n.nama); kumpul(n.children ?? []); });
+  kumpul(Array.isArray(menuData) ? menuData : menuData.menu);
+  for (const k of defs.SUSUNAN) for (const l of k.laporan) for (const r of l.rincian) assert.ok(nama.has(r.menu), `${r.menu} tidak ada di menu.json`);
+});

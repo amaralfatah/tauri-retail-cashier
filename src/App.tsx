@@ -366,6 +366,8 @@ export default function App() {
   const isKasir = user.level === "Kasir";
   const bilahMac = document.documentElement.dataset.bilah === "mac";
   const logout = async () => {
+    // Backup dibuat selagi pengguna ini masih masuk. Pergantian kasir tidak menunggunya lebih dari 3 detik.
+    await Promise.race([cadanganSaatKeluar(), new Promise((r) => setTimeout(r, 3000))]);
     try { await api.logout(); } catch (e) {
       // Pusat sudah tidak mengenali komputer kasir ini, jadi sesinya memang sudah berakhir. Tombol sambung ulang ada di layar Login.
       if ((await muatStatusPusat())?.kasir.status !== "ditolak") throw e;

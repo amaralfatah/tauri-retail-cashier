@@ -2,7 +2,7 @@ import { invoke } from "@/lib/panggil";
 import { folderBackup } from "./keuangan";
 import { api } from "../api";
 
-/** Pilihan "Backup otomatis setiap kali KasirJet ditutup" (Alat Bantu Program, tab Backup Data), per komputer. Menyala kecuali pengguna mematikannya ("0"). */
+/** Pilihan "Backup otomatis setiap kali KasirJet ditutup atau penggunanya berganti" (Alat Bantu Program, tab Backup Data), per komputer. Menyala kecuali pengguna mematikannya ("0"). */
 const KEY_AUTO = "tokopro.autoBackup";
 export const autoBackup = {
   get: (): boolean => { try { return localStorage.getItem(KEY_AUTO) !== "0"; } catch { return true; } },
@@ -33,7 +33,7 @@ export const teksBackupGagal = (g: BackupGagal): string => {
 };
 
 /**
- * Buat cadangan otomatis kalau pilihannya aktif. Dipanggil sebelum keluar dari program, selagi pengguna masih masuk.
+ * Buat cadangan otomatis kalau pilihannya aktif. Dipanggil sebelum keluar dari program dan saat Ganti Pengguna, selagi pengguna masih masuk.
  * Tidak pernah melempar error supaya program tetap bisa ditutup; mengembalikan lokasi file cadangan, atau null.
  * Bila folder pilihan tidak bisa dipakai, cadangan dibuat di folder bawaan dan pengguna diberi tahu saat masuk berikutnya.
  */

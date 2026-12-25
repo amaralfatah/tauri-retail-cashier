@@ -394,17 +394,15 @@ pub fn delete_user(db: &Db, session: &Session, iduser: String) -> Res<()> {
 
 const MENU_JSON: &str = include_str!("../../src/vb/menu.json");
 
-/// Database baru belum punya isi MDMENU; isi dari daftar menu bawaan supaya hak akses bisa diatur.
+/// Lengkapi MDMENU dari daftar menu bawaan supaya hak akses semua menu bisa diatur: database baru belum punya isinya, dan data dari Toko Pro lama
+/// belum punya menu yang baru ada di KasirJet (mis. Data Jenis Non Tunai). Menu yang sudah ada tidak diubah.
 fn isi_menu(conn: &rusqlite::Connection) -> Res<()> {
-    let ada: i64 = conn.query_row("SELECT COUNT(*) FROM mdmenu", [], |r| r.get(0)).map_err(e)?;
-    if ada > 0 {
-        return Ok(());
-    }
     fn simpan(conn: &rusqlite::Connection, nodes: &Value, parent: &str, level: i64) -> Res<()> {
         for n in nodes.as_array().into_iter().flatten() {
             let id = n["id"].as_str().unwrap_or("");
             conn.execute(
-                "INSERT OR IGNORE INTO mdmenu (idmenu, namamenu, captionmenu, mlevel, parent, aktif) VALUES (?1, ?2, ?3, ?4, ?5, 1)",
+                "INSERT INTO mdmenu (idmenu, namamenu, captionmenu, mlevel, parent, aktif) SELECT ?1, ?2, ?3, ?4, ?5, 1
+                 WHERE NOT EXISTS (SELECT 1 FROM mdmenu WHERE idmenu = ?1 OR namamenu = ?2)",
                 params![id, n["nama"].as_str().unwrap_or(""), n["caption"].as_str().unwrap_or(""), level.to_string(), parent],
             )
             .map_err(e)?;
@@ -418,20 +416,36 @@ fn isi_menu(conn: &rusqlite::Connection) -> Res<()> {
 
 /// Nama menu (kolom namamenu) yang tidak boleh dibuka `iduser`: baris MDUSERMENU dengan akses 0.
 /// Menu tanpa baris dianggap tidak diatur per pengguna, jadi aturan level yang berlaku.
-/// Pengguna Manager tidak pernah dibatasi. ID pengguna dibandingkan tanpa melihat huruf besar/kecil,
+/// Menu di `MENU_TETAP` tidak pernah tertutup untuk Manager. ID pengguna dibandingkan tanpa melihat huruf besar/kecil,
 /// seperti data lama yang menyimpan "ADMIN", "Admin", dan "admin" bersamaan.
 pub fn menu_ditolak(conn: &rusqlite::Connection, user: &User) -> Res<Vec<String>> {
-    if user.level == "Manager" {
-        return Ok(vec![]);
-    }
     let mut stmt = conn
         .prepare(
             "SELECT m.namamenu FROM mdusermenu um JOIN mdmenu m ON m.idmenu = um.idmenu
              WHERE UPPER(um.iduser) = UPPER(?1) GROUP BY m.namamenu HAVING MAX(COALESCE(um.akses,0)) = 0 ORDER BY m.namamenu",
         )
         .map_err(e)?;
-    let list = stmt.query_map(params![user.iduser], |r| r.get::<_, String>(0)).map_err(e)?.collect::<Result<Vec<_>, _>>().map_err(e)?;
+    let mut list = stmt.query_map(params![user.iduser], |r| r.get::<_, String>(0)).map_err(e)?.collect::<Result<Vec<_>, _>>().map_err(e)?;
+    if user.level == "Manager" {
+        list.retain(|m| !MENU_TETAP.contains(&m.as_str()));
+    }
     Ok(list)
+}
+
+/// Menu yang selalu bisa dibuka Manager, apa pun centangnya: tanpa ini toko bisa terkunci dari pengaturannya sendiri. Sama dengan `MENU_TETAP` di `src/vb/shell.ts`.
+const MENU_TETAP: &[&str] = &["mnPengaturan", "mnPengaturanProgram", "mnPengaturanPengguna", "mnPengaturanDatabase", "mnPengaturanAlat"];
+
+/// Hapus centang mati milik Manager. Sampai v0.6.1 centang Manager tidak dipakai dan tidak bisa diubah, jadi yang tersisa di database bukan pilihan
+/// siapa pun (mis. sisa saat akunnya masih Admin). Dipanggil sekali lewat langkah migrasi, supaya tidak ada menu Manager yang hilang setelah pembaruan.
+/// Nama yang juga dipakai akun Admin atau Kasir (hanya beda huruf besar dan kecil) dilewati: centangnya milik bersama, dan menghapusnya melonggarkan akun itu.
+pub(crate) fn buka_menu_manager(conn: &rusqlite::Connection) -> Res<()> {
+    conn.execute(
+        "DELETE FROM mdusermenu WHERE COALESCE(akses,0) = 0 AND UPPER(iduser) IN (SELECT UPPER(iduser) FROM mduser WHERE \"level\" = 'Manager')
+           AND UPPER(iduser) NOT IN (SELECT UPPER(iduser) FROM mduser WHERE COALESCE(\"level\",'') <> 'Manager')",
+        [],
+    )
+    .map_err(e)?;
+    Ok(())
 }
 
 /// Tolak kalau menu `nama` (mis. "mnMDDataBarang") dinonaktifkan untuk pengguna ini.

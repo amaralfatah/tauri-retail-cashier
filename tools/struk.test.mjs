@@ -74,3 +74,17 @@ test("angka besar tidak kehilangan digit dan tidak melewati lebar kertas", () =>
     }
   }
 });
+
+test("nota pembelian memakai susunannya sendiri", () => {
+  const isi = (header) => cetak(K80, [barang(10, "PCS", 1000)], { header: { kode: "TB", notrans: "TB26120001", namapemasok: "CV Maju", ...header } }).map((b) => b.replace(/ +/g, " ").trim());
+  const tunai = isi({ totaltrans: 9500, diskonnilai: 500, jmlbayar: 10000, sisa: 500 });
+  for (const b of ["PEMBELIAN", "Supplier CV Maju", "10,00 PCS x 1.000 10.000", "Diskon 500", "TOTAL 9.500", "Dibayar 10.000", "Kembali 500"]) assert.ok(tunai.includes(b), `${b}\n${tunai.join("\n")}`);
+  assert.ok(!tunai.some((b) => b.includes("Pel.")), "bukan struk penjualan");
+  const kredit = isi({ jmlbayar: 4000, sisa: -6000, tgljthtempo: "2026-12-30" });
+  assert.ok(kredit.includes("Hutang 6.000") && kredit.includes("Jatuh tempo 30/12/2026"), kredit.join("\n"));
+});
+
+test("Cetak Ulang nota order tetap menyebut uang mukanya", () => {
+  const s = cetak(K80, [barang(10, "PCS", 1500)], { header: { jmlbayar: 10000, bayarlain2: 5000 } });
+  assert.ok(s.some((b) => /Uang Muka +: +5\.000/.test(b)) && s.some((b) => /Tunai +: +10\.000/.test(b)), s.join("\n"));
+});

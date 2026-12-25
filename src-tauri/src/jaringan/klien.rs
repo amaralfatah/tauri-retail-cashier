@@ -27,6 +27,19 @@ pub const AWALAN_PUSAT: &str = "[pusat] ";
 const WAKTU_HALO: Duration = Duration::from_secs(3);
 const WAKTU_BACA: Duration = Duration::from_secs(10);
 const WAKTU_SIMPAN: Duration = Duration::from_secs(30);
+/// Laporan dengan rentang panjang (sebulan sampai setahun) dihitung lama di Pusat, jadi ditunggu lebih lama dari perintah baca lain.
+const WAKTU_LAPORAN: Duration = Duration::from_secs(60);
+/// Batas menyambung. Tanpa ini, laporan ke Pusat yang sudah mati baru menyerah setelah `WAKTU_LAPORAN`.
+const WAKTU_SAMBUNG: Duration = Duration::from_secs(5);
+
+/// Lama menunggu jawaban Pusat untuk satu perintah.
+pub(crate) fn waktu_tunggu(perintah: &str, baca: bool) -> Duration {
+    match perintah {
+        "laporan_data" | "dashboard_data" => WAKTU_LAPORAN,
+        _ if baca => WAKTU_BACA,
+        _ => WAKTU_SIMPAN,
+    }
+}
 
 fn kunci<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
@@ -39,7 +52,7 @@ pub fn klien_http() -> reqwest::Client {
     SEKALI.call_once(|| {
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
-    reqwest::Client::new()
+    reqwest::Client::builder().connect_timeout(WAKTU_SAMBUNG).build().unwrap_or_default()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -887,7 +900,7 @@ impl Klien {
                 .post(format!("http://{a}/api/v1/jalankan"))
                 .bearer_auth(&token)
                 .header(super::server::HEADER_VERSI, self.versi.as_str())
-                .timeout(if baca { WAKTU_BACA } else { WAKTU_SIMPAN })
+                .timeout(waktu_tunggu(perintah, baca))
                 .json(&json!({ "perintah": perintah, "args": args, "sesi": sesi, "idPermintaan": id }))
                 .send()
                 .await;

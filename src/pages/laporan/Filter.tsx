@@ -12,6 +12,8 @@ import { Row } from "../../api";
 import { Modal } from "../../components/Modal";
 import { ModalFrame } from "../../vb/VbGrid";
 import { KEYS, useList } from "../masterLib";
+import type { Kind } from "./defs";
+import { labelKasir } from "./saring";
 
 export type LapFilterVal = Record<string, string>;
 type Who = "pelanggan" | "pemasok" | "kasir" | "sales";
@@ -29,12 +31,12 @@ const FORM_TITLE: Record<string, string> = {
   FrmFilterKas: "Filter Laporan Kas",
 };
 
-function Pilih(props: { who: Who; rows: Row[]; onPick: (kode: string) => void; onClose: () => void }) {
+function Pilih(props: { who: Who; judul: string; rows: Row[]; onPick: (kode: string) => void; onClose: () => void }) {
   const [q, setQ] = useState("");
   const { key, name } = KEYS[TABEL[props.who]];
   const list = props.rows.filter((r) => `${r[key]} ${r[name]}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 300);
   return (
-    <Modal title={`Pilih ${JUDUL[props.who]}`} onClose={props.onClose} footer={<Button variant="outline" className="h-8 text-xs" onClick={props.onClose}>Tutup <Kbd>Esc</Kbd></Button>}>
+    <Modal title={`Pilih ${props.judul}`} onClose={props.onClose} footer={<Button variant="outline" className="h-8 text-xs" onClick={props.onClose}>Tutup <Kbd>Esc</Kbd></Button>}>
       <Input aria-label="Cari kode atau nama" autoFocus className="h-8 text-xs" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ketik kode atau nama..." />
       <div className="tp-scroll max-h-70 rounded-md border border-border bg-card font-sans text-xs text-foreground">
         <Table className="border-collapse">
@@ -57,33 +59,44 @@ function Pilih(props: { who: Who; rows: Row[]; onPick: (kode: string) => void; o
   );
 }
 
-/** Dialog filter laporan (Penjualan, Pembelian, Piutang, Hutang, Laba Rugi, Transaksi Barang, Barang). */
-export function LapFilterDialog(props: { form: string; judul?: string; value: LapFilterVal; onApply: (f: LapFilterVal) => void; onClose: () => void }) {
+/**
+ * Dialog filter laporan (Penjualan, Pembelian, Piutang, Hutang, Laba Rugi, Transaksi Barang, Barang).
+ * Hanya menampilkan isian yang benar-benar menyaring: piutang dan hutang tidak punya No. Transaksi dan Kasir, nota opname tidak punya pelanggan dan sales.
+ */
+export function LapFilterDialog(props: { kind: Kind; form: string; judul?: string; value: LapFilterVal; onApply: (f: LapFilterVal) => void; onClose: () => void }) {
   const [f, setF] = useState<LapFilterVal>(props.value);
   const [pick, setPick] = useState<Who | null>(null);
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
 
   const isBarang = props.form === "FrmFilterBarang";
   const isTransBrg = props.form === "FrmFilterTransaksiBarang";
+  const isBrgJual = isTransBrg && props.kind !== "opname";
   const isJual = props.form === "FrmFilterPenjualan" || props.form === "FrmFilterLabaRugi";
   const isBeli = props.form === "FrmFilterPembelian";
   const isPiutang = props.form === "FrmFilterPenjualanPiutang";
   const isHutang = props.form === "FrmFilterPembelianHutang";
 
-  const pel = useList(isJual || isPiutang ? "mdpelanggan" : null).rows;
+  const pel = useList(isJual || isPiutang || isBrgJual ? "mdpelanggan" : null).rows;
   const pem = useList(isBeli || isHutang || isTransBrg || isBarang ? "mdpemasok" : null).rows;
-  const kar = useList(isJual || isBeli || isPiutang || isHutang ? "mdkaryawan" : null).rows;
+  const kar = useList(isJual || isBeli || isTransBrg ? "mdkaryawan" : null).rows;
   const kel = useList(isTransBrg || isBarang ? "mdkelompok" : null).rows;
   const kat = useList(isTransBrg || isBarang ? "mdkategori" : null).rows;
   const sat = useList(isBarang ? "mdsatuan" : null).rows;
   const data: Record<Who, Row[]> = { pelanggan: pel, pemasok: pem, kasir: kar, sales: kar };
 
-  const namaDari = (who: Who) => {
-    const { key, name } = KEYS[TABEL[who]];
-    return String(data[who].find((r) => String(r[key]).toLowerCase() === (f[who] ?? "").toLowerCase())?.[name] ?? "");
+  const cari = (who: Who) => {
+    const { key } = KEYS[TABEL[who]];
+    return data[who].find((r) => String(r[key]).toLowerCase() === (f[who] ?? "").toLowerCase());
   };
+  const namaDari = (who: Who) => String(cari(who)?.[KEYS[TABEL[who]].name] ?? "");
+  const keterangan = (who: Who) => (!f[who] ? "Semua" : namaDari(who) || "Kode ini belum terdaftar");
 
-  const tampil = () => props.onApply(f);
+  // Kode ditulis seperti di datanya ("c1" menjadi "C1"), supaya pilihan Kasir di atas laporan ikut menunjuk orang yang sama.
+  const tampil = () => {
+    const rapi = { ...f };
+    (Object.keys(TABEL) as Who[]).forEach((w) => { const r = f[w] ? cari(w) : undefined; if (r) rapi[w] = String(r[KEYS[TABEL[w]].key]); });
+    props.onApply(rapi);
+  };
 
   const enterTampil = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
@@ -109,7 +122,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
-        <Input aria-label={label} readOnly tabIndex={-1} value={namaDari(who) || "Semua"} className="h-8 bg-muted/40 text-xs text-muted-foreground" />
+        <Input aria-label={label} readOnly tabIndex={-1} value={keterangan(who)} className="h-8 bg-muted/40 text-xs text-muted-foreground" />
       </div>
     </div>
   );
@@ -143,13 +156,15 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
 
           {(isJual || isBeli || isPiutang || isHutang) && (
             <>
-              <div className="col-span-2 flex flex-col gap-1">
-                <Label htmlFor="lap-notrans" className="text-xs">No. Transaksi</Label>
-                <Input id="lap-notrans" data-vb="tNotrans" className="h-8 text-xs" value={f.notrans ?? ""} onChange={(e) => set("notrans", e.target.value)} placeholder="Kosongkan untuk semua" />
-              </div>
+              {(isJual || isBeli) && (
+                <div className="col-span-2 flex flex-col gap-1">
+                  <Label htmlFor="lap-notrans" className="text-xs">No. Transaksi</Label>
+                  <Input id="lap-notrans" data-vb="tNotrans" className="h-8 text-xs" value={f.notrans ?? ""} onChange={(e) => set("notrans", e.target.value)} placeholder="Kosongkan untuk semua" />
+                </div>
+              )}
               {(isJual || isPiutang) && renderWho("pelanggan", "Pelanggan", "tPelangganKode", "cOpenPelanggan")}
               {(isBeli || isHutang) && renderWho("pemasok", "Supplier", "tPemasokKode", "cOpenPemasok")}
-              {renderWho("kasir", "Kasir", "tKasirKode", "cOpenKasir")}
+              {(isJual || isBeli) && renderWho("kasir", "Kasir", "tKasirKode", "cOpenKasir")}
               {isJual && renderWho("sales", "Sales", "tSalesKode", "cOpenSales")}
               {(isJual || isBeli) && (
                 <div className="col-span-2 flex flex-col gap-1">
@@ -165,6 +180,9 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
             </>
           )}
 
+          {isBrgJual && renderWho("pelanggan", "Pelanggan", "tPelangganKode", "cOpenPelanggan")}
+          {isTransBrg && renderWho("kasir", labelKasir(props.kind), "tKasirKode", "cOpenKasir")}
+          {isBrgJual && renderWho("sales", "Sales", "tSalesKode", "cOpenSales")}
           {(isTransBrg || isBarang) && (
             <>
               {isBarang && (
@@ -255,7 +273,7 @@ export function LapFilterDialog(props: { form: string; judul?: string; value: La
             </>
           )}
         </div>
-        {pick && <Pilih who={pick} rows={data[pick]} onClose={() => setPick(null)} onPick={(k) => { set(pick, k); setPick(null); }} />}
+        {pick && <Pilih who={pick} judul={pick === "kasir" ? labelKasir(props.kind) : JUDUL[pick]} rows={data[pick]} onClose={() => setPick(null)} onPick={(k) => { set(pick, k); setPick(null); }} />}
       </ModalFrame>
     </div>
   );

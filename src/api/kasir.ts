@@ -14,6 +14,8 @@ export const kasirApi = {
   verifikasiAdmin: (iduser: string, password: string) => invoke<string>("verifikasi_admin", { iduser, password }),
   savePenjualan: (input: TransInput) =>
     invoke<{ notrans: string; total: number; kembali: number; poin?: number }>("save_penjualan", { input }),
+  /** Struk yang dilihat sebelum menyimpan: dihitung seperti saat disimpan, tetapi tidak ada yang tercatat. */
+  pratinjau: (input: TransInput) => invoke<{ header: Row; detail: Row[]; kembali: number }>("pratinjau_penjualan", { input }),
   savePembelian: (input: TransInput) => invoke<{ notrans: string; total: number }>("save_pembelian", { input }),
   cariBarang: (search: string, limit = 100) => invoke<Row[]>("barang_cari_kasir", { search, limit }),
   /** Scan kode atau barcode di layar kasir; aturan stoknya sama dengan daftar barang (F10). */

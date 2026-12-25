@@ -41,6 +41,8 @@ mod tests_izin;
 #[cfg(test)]
 mod tests_dashboard;
 #[cfg(test)]
+mod tests_laporan_saring;
+#[cfg(test)]
 mod tests_pelunasan;
 #[cfg(test)]
 mod tests_barang;
@@ -76,6 +78,8 @@ mod tests_pindah_otomatis;
 mod tests_firewall;
 #[cfg(test)]
 mod tests_perbaikan;
+#[cfg(test)]
+mod tests_kasir_lama;
 #[cfg(test)]
 mod tests_peralatan;
 #[cfg(test)]
@@ -140,6 +144,7 @@ daftar_perintah![
     berkas::ekspor_nama,
     berkas::simpan_file,
     berkas::simpan_xlsx,
+    berkas::simpan_xlsx_laporan,
     berkas::foto_simpan,
     berkas::foto_simpan_data,
     berkas::foto_baca,
@@ -150,6 +155,8 @@ daftar_perintah![
     master::master_delete,
     master::barang_find,
     master::barang_search,
+    master::master_get,
+    master::barang_ringkas,
     master::pelanggan_jatuh_tempo,
     master::jenis_nontunai,
     trans::save_penjualan,
@@ -161,6 +168,7 @@ daftar_perintah![
     trans::preview_notrans,
     trans::list_transaksi,
     trans::get_transaksi,
+    trans::pratinjau_penjualan,
     trans::promo_keranjang,
     order::save_order,
     order::list_order,
@@ -225,6 +233,7 @@ daftar_perintah![
     alat::alat_sql,
     impor::impor_jenis,
     impor::impor_baca,
+    impor::impor_contoh,
     impor::impor_proses,
     nontunai::nt_list,
     nontunai::nt_jenis_save,

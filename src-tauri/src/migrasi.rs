@@ -66,6 +66,11 @@ Migrasi {
     no: 8,
     deskripsi: "Spasi di ujung kode dan barcode dari Toko Pro lama dibuang, dan barcode lama yang tertinggal di barcode2 diganti",
     aksi: Aksi::Fungsi(|tx| crate::master::rapikan_kode_barang(tx)),
+},
+Migrasi {
+    no: 9,
+    deskripsi: "Centang hak akses Manager mulai dipakai, jadi centang mati yang dulu tidak berpengaruh dihapus",
+    aksi: Aksi::Fungsi(|tx| crate::auth::buka_menu_manager(tx)),
 }];
 
 /// Sampai v0.5, nota penjualan buatan KasirJet menyimpan harga eceran di HRGJUAL dan potongan promo seluruh baris di DISKNILAI.

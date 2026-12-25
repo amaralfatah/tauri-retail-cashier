@@ -42,9 +42,9 @@ fn dashboard_hitung_ringkasan_dan_grafik() {
     let d = dashboard_query(&c, "2026-11-22").unwrap();
     assert_eq!(d["hari_jual"], 90000.0);
     assert_eq!(d["hari_laba"], 15000.0);
-    // 30 hari terakhir: 10+5+20+30 = 65 sabun, dibagi 30.
-    assert_eq!(d["rata_jual"].as_f64().unwrap(), 65.0 * 6000.0 / 30.0);
-    assert_eq!(d["rata_laba"].as_f64().unwrap(), 65.0 * 1000.0 / 30.0);
+    // 30 hari penuh sebelum hari ini: 20+30 = 50 sabun, dibagi 30. Penjualan hari ini (15 sabun) tidak ikut.
+    assert_eq!(d["rata_jual"].as_f64().unwrap(), 50.0 * 6000.0 / 30.0);
+    assert_eq!(d["rata_laba"].as_f64().unwrap(), 50.0 * 1000.0 / 30.0);
     // Grafik 1: tanpa hari ini, hanya hari yang ada datanya.
     let p15 = d["penjualan15"].as_array().unwrap();
     assert_eq!(p15.len(), 1);

@@ -3,6 +3,7 @@
 
 use crate::auth::Session;
 use crate::db::{e, one, rows, to_sql, Db, Res};
+use crate::konteks::Konteks;
 use rusqlite::{params, params_from_iter};
 use serde_json::{json, Map, Value};
 use perintah_macro::perintah;
@@ -95,8 +96,39 @@ pub fn master_list(db: &Db, table_name: String, search: Option<String>, limit: O
     Ok(json!({ "rows": data, "total": total }))
 }
 
+/// Satu data menurut kodenya, untuk dialog ubah: isinya dibaca saat dialog dibuka, bukan dari daftar yang mungkin sudah lama tampil.
 #[perintah]
-pub fn master_save(db: &Db, session: &Session, table_name: String, data: Map<String, Value>, original_key: Option<String>) -> Res<()> {
+pub fn master_get(db: &Db, session: &Session, table_name: String, key: String) -> Res<Option<Value>> {
+    let user = session.user()?;
+    let t = table(&table_name)?;
+    let conn = db.lock()?;
+    if user.level == "Kasir" {
+        return Err("Akun kasir tidak bisa mengubah master data. Minta Admin atau Manager untuk mengubahnya.".into());
+    }
+    crate::auth::require_menu(&conn, &user, t.menu)?;
+    one(&conn, &format!("SELECT * FROM {} WHERE {} = ?1", t.name, q(t.key)), params![key])
+}
+
+/// Jumlah barang aktif dan yang stoknya sudah di batas minimum, untuk Home. Dihitung di database, jadi tidak dibatasi panjang daftar.
+#[perintah]
+pub fn barang_ringkas(db: &Db, session: &Session) -> Res<Value> {
+    session.user()?;
+    hitung_ringkas(&*db.lock()?)
+}
+
+pub fn hitung_ringkas(conn: &rusqlite::Connection) -> Res<Value> {
+    conn.query_row(
+        "SELECT COUNT(*), COALESCE(SUM(stokmin > 0 AND COALESCE(stokakhir,0) <= stokmin), 0) FROM mdbarang WHERE COALESCE(aktif,1) = 1",
+        [],
+        |r| Ok(json!({ "aktif": r.get::<_, i64>(0)?, "menipis": r.get::<_, i64>(1)? })),
+    )
+    .map_err(e)
+}
+
+/// Simpan data baru (`original_key` kosong) atau ubah data yang ada. `asal` berisi nilai yang dilihat pengguna saat membuka dialognya: kalau salah
+/// satunya sudah diganti dari tempat lain, tidak ada yang disimpan. Hasilnya pesan untuk pengguna kalau foto barangnya tidak ikut ke kode baru.
+#[perintah]
+pub fn master_save(k: &Konteks, db: &Db, session: &Session, table_name: String, data: Map<String, Value>, original_key: Option<String>, asal: Option<Map<String, Value>>) -> Res<Option<String>> {
     let user = session.user()?;
     if user.level == "Kasir" {
         return Err("Akun kasir tidak bisa mengubah master data. Minta Admin atau Manager untuk mengubahnya.".into());
@@ -104,11 +136,45 @@ pub fn master_save(db: &Db, session: &Session, table_name: String, data: Map<Str
     let t = table(&table_name)?;
     crate::auth::require_menu(&*db.lock()?, &user, t.menu)?;
     let mut conn = db.lock()?;
-    simpan_master(&mut conn, t, &data, original_key.as_deref())
+    simpan_master_asal(&mut conn, t, &data, original_key.as_deref(), asal.as_ref())?;
+    let baru = data.get(t.key).and_then(Value::as_str).map(str::trim).unwrap_or("");
+    // Data barangnya sudah tersimpan. Masalah pada file foto cukup diberitahukan, tidak membatalkannya.
+    Ok(match original_key.as_deref() {
+        Some(lama) if t.name == "mdbarang" && lama != baru => k
+            .folder_foto()
+            .and_then(|dir| crate::berkas::foto_ganti_kode(&dir, lama, baru))
+            .err()
+            .map(|_| "Data sudah tersimpan, tetapi fotonya belum ikut ke kode yang baru. Silakan pilih lagi foto barang ini.".to_string()),
+        _ => None,
+    })
 }
 
-/// Isi `master_save` tanpa pemeriksaan hak akses (dipakai juga oleh uji).
+const SUDAH_BERUBAH: &str = "Data ini baru saja diubah dari tempat lain, jadi belum disimpan. Tutup jendela ini, lalu buka lagi supaya Anda melihat isian terbarunya.";
+
+/// Apakah dua nilai isian sama. Kosong sama dengan 0 dan teks kosong, karena dialognya juga menampilkannya begitu.
+fn nilai_sama(a: &Value, b: &Value) -> bool {
+    let angka = |v: &Value| match v {
+        Value::Null => Some(0.0),
+        Value::Bool(x) => Some(f64::from(u8::from(*x))),
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) if s.trim().is_empty() => Some(0.0),
+        _ => None,
+    };
+    let teks = |v: &Value| v.as_str().unwrap_or("").trim().to_string();
+    if a.is_number() || b.is_number() {
+        return matches!((angka(a), angka(b)), (Some(x), Some(y)) if (x - y).abs() < 1e-6);
+    }
+    teks(a) == teks(b)
+}
+
+/// `simpan_master_asal` tanpa pemeriksaan perubahan dari tempat lain.
+#[cfg(test)]
 pub fn simpan_master(conn: &mut rusqlite::Connection, t: &Table, data: &Map<String, Value>, original_key: Option<&str>) -> Res<()> {
+    simpan_master_asal(conn, t, data, original_key, None)
+}
+
+/// Isi `master_save` tanpa pemeriksaan hak akses dan tanpa urusan foto.
+pub fn simpan_master_asal(conn: &mut rusqlite::Connection, t: &Table, data: &Map<String, Value>, original_key: Option<&str>, asal: Option<&Map<String, Value>>) -> Res<()> {
     let key_val = data.get(t.key).and_then(Value::as_str).map(str::trim).unwrap_or("");
     if key_val.is_empty() {
         return Err("Kode belum diisi.".into());
@@ -136,6 +202,13 @@ pub fn simpan_master(conn: &mut rusqlite::Connection, t: &Table, data: &Map<Stri
             }
         }
         Some(orig) => {
+            if let Some(asal) = asal.filter(|a| !a.is_empty()) {
+                let kini = one(&tx, &format!("SELECT * FROM {} WHERE {} = ?1", t.name, q(t.key)), params![orig])?
+                    .ok_or("Data ini sudah tidak ada. Silakan muat ulang daftar.")?;
+                if asal.iter().any(|(k, v)| t.cols.contains(&k.as_str()) && !nilai_sama(&kini[k.as_str()], v)) {
+                    return Err(SUDAH_BERUBAH.into());
+                }
+            }
             // Barang: kode boleh diganti seperti aslinya (`update mdbarang set ... kodebarang=? ... where bid=?`); stok awal tidak.
             // Aslinya referensi di transaksi tidak ikut diubah; di sini ikut diubah supaya riwayat tetap menunjuk ke barang yang sama.
             let ganti_kode = t.name == "mdbarang" && key_val != orig;
@@ -147,7 +220,12 @@ pub fn simpan_master(conn: &mut rusqlite::Connection, t: &Table, data: &Map<Stri
                 Value::String(s) => rusqlite::types::Value::Text(s.trim().to_string()),
                 v => to_sql(v),
             }).collect();
-            let set = cols.iter().enumerate().map(|(i, c)| format!("{} = ?{}", q(c), i + 1)).collect::<Vec<_>>().join(", ");
+            // Tidak ada isian yang berubah: barisnya tetap disentuh, supaya data yang sudah dihapus ketahuan.
+            let set = if cols.is_empty() {
+                format!("{0} = {0}", q(t.key))
+            } else {
+                cols.iter().enumerate().map(|(i, c)| format!("{} = ?{}", q(c), i + 1)).collect::<Vec<_>>().join(", ")
+            };
             let n = cols.len() + 1;
             let mut all = vals;
             all.push(orig.to_string().into());
@@ -301,6 +379,7 @@ pub fn barang_search(db: &Db, search: String, limit: Option<i64>, stok_min: Opti
 }
 
 /// Daftar Cari Barang seperti aslinya: frasa dicocokkan ke kode atau nama, barang nonaktif ikut tampil, urut kode.
+/// Barang yang hanya cocok barcodenya menyusul di bawahnya, jadi urutan yang sudah dihafal kasir tidak berubah.
 pub fn cari_barang_daftar(conn: &rusqlite::Connection, search: &str, limit: i64) -> Res<Vec<Value>> {
     cari_barang_opsi(conn, search, limit, false)
 }
@@ -309,7 +388,8 @@ pub fn cari_barang_daftar(conn: &rusqlite::Connection, search: &str, limit: i64)
 pub fn cari_barang_opsi(conn: &rusqlite::Connection, search: &str, limit: i64, stok_min: bool) -> Res<Vec<Value>> {
     let pola = format!("%{}%", search.trim().to_uppercase());
     let sql = format!(
-        "SELECT * FROM mdbarang WHERE kodebarang<>'' {} AND (UPPER(kodebarang) LIKE ?1 OR UPPER(namabarang) LIKE ?1) ORDER BY kodebarang LIMIT {}",
+        "SELECT * FROM mdbarang WHERE kodebarang<>'' {} AND (UPPER(kodebarang) LIKE ?1 OR UPPER(namabarang) LIKE ?1 OR UPPER(barcode) LIKE ?1)
+         ORDER BY COALESCE(UPPER(kodebarang) LIKE ?1 OR UPPER(namabarang) LIKE ?1, 0) DESC, kodebarang LIMIT {}",
         if stok_min { "AND stokakhir <= stokmin" } else { "" },
         limit.clamp(1, 500)
     );

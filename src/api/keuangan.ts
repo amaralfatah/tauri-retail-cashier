@@ -16,7 +16,11 @@ export interface KasInput {
 
 export interface KasDaftar { rows: Row[]; masuk: number; keluar: number; kas: number }
 export interface FileBackup { nama: string; path: string; ukuran: number; waktu: string }
-export interface PratinjauImpor { kolom: string[]; baris: string[][]; jumlah: number; wajib_hilang: string[]; tidak_dikenal: string[] }
+export interface PratinjauImpor { kolom: string[]; baris: string[][]; jumlah: number; wajib_hilang: string[]; tidak_dikenal: string[];
+  /** Judul kolom seperti tertulis di file, urutannya sama dengan `kolom`. */
+  judul: string[];
+  /** Judul kolom yang dikenali, tetapi tidak dipakai di jenis impor ini (mis. STOKAWAL di Update Data Barang). */
+  diabaikan: string[] }
 export interface HasilSql { kolom: string[]; baris: unknown[][]; terpotong: boolean; cadangan: string | null }
 
 export const kasApi = {
@@ -62,6 +66,8 @@ export const alatApi = {
 export const imporApi = {
   jenis: () => invoke<{ kunci: string; nama: string }[]>("impor_jenis"),
   baca: (jenis: string, path: string) => invoke<PratinjauImpor>("impor_baca", { jenis, path }),
+  /** Simpan contoh file dengan judul kolom yang benar di folder Documents. Hasilnya alamat file. */
+  contoh: (jenis: string) => invoke<string>("impor_contoh", { jenis }),
   proses: (jenis: string, path: string, hapusLama: boolean, folder?: string) =>
     invoke<{ jumlah: number; cadangan: string; notrans?: string }>("impor_proses", { jenis, path, hapusLama, folder: folder || null }),
 };
@@ -91,6 +97,11 @@ export type HasilLama = {
   hasil: { tabel: string; nama: string; jumlah: number }[];
   cadangan: string;
   peringatan: string[];
+  /** Data yang dipindahkan milik Toko Pro lama di komputer ini. Hanya kalau `true`, foto dan pengaturannya ikut dipakai. */
+  instalasi: boolean;
+  foto: { tersalin: number; tidakCocok: number; gagal: number };
+  /** Pengguna yang kata sandi lamanya tidak terbaca, jadi masuk dengan kata sandi sementara. */
+  sandiSementara: string[];
 };
 export type KemajuanLama = { tahap: "salin" | "baca" | "selesai"; tabel?: string; nama?: string; ke: number; dari: number; jumlah?: number };
 

@@ -12,5 +12,9 @@
   .daftar-cetak td { padding: 1px 3px; vertical-align: top; overflow-wrap: anywhere; }
   .daftar-cetak .r { text-align: right; }
   .daftar-cetak tr { break-inside: avoid; }
+  .daftar-cetak .dc-kelompok { break-after: avoid; }
+  .daftar-cetak .dc-kelompok td { padding-top: 5px; font-weight: 700; }
+  .daftar-cetak .dc-total { width: 240px; margin: 6px 0 0 auto; border-top: 1px solid #000; font-weight: 700; }
+  .daftar-cetak .dc-total div { display: flex; justify-content: space-between; gap: 12px; padding: 1px 3px; }
   .daftar-cetak .dc-jumlah { margin-top: 6px; font-weight: 700; }
 }

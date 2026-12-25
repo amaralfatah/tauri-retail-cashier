@@ -18,10 +18,13 @@
     "tes:kolom": "node --test tools/lebar-kolom.test.mjs",
     "tes:harga": "node --test tools/harga-satuan.test.mjs",
     "tes:struk": "node --test tools/struk.test.mjs",
+    "tes:retur": "node --test tools/retur.test.mjs",
     "tes:scan": "node --test tools/scanner.test.mjs",
     "tes:angka": "node --test tools/angka.test.mjs",
     "tes:bayar": "node --test tools/cara-bayar.test.mjs",
-    "tes:kosong": "node --test tools/daftar-kosong.test.mjs"
+    "tes:kosong": "node --test tools/daftar-kosong.test.mjs",
+    "tes:laporan": "node --test tools/laporan.test.mjs",
+    "tes:daftar": "node --test tools/daftar-file.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -31,7 +31,7 @@ fn input(items: Vec<Item>, cara: &str, bayar: f64) -> TransInput {
     TransInput {
         tgl: "2026-11-22".into(), kodepelanggan: String::new(), kodepemasok: String::new(), kodesales: String::new(), catatan: String::new(),
         items, diskonpersen: 0.0, diskonnilai: 0.0, biaya: 0.0, carabayar: cara.into(), jmlbayar: bayar,
-        jenisnontunai: String::new(), kartu: String::new(), norefkartu: String::new(), jthtempo: String::new(), update_hrgbeli: false, lanjutkredit: false, bayarnontunai: 0.0, hargajual: vec![], kodekasir: String::new(),
+        jenisnontunai: String::new(), kartu: String::new(), norefkartu: String::new(), jthtempo: String::new(), update_hrgbeli: false, lanjutkredit: false, bayarnontunai: 0.0, hargajual: vec![], uangmuka: 0.0, kodekasir: String::new(),
     }
 }
 
@@ -249,7 +249,7 @@ fn retur_jual_menambah_stok_dan_mencatat_kas() {
     let r = trans::penjualan(&mut c, &user("Manager"), &input(vec![item("A1", "PCS", 1.0, 5.0, 6000.0)], "Tunai", 30000.0)).unwrap();
     let asal = r["notrans"].as_str().unwrap().to_string();
     assert_eq!(stok(&c, "A1"), 95.0);
-    let ri = |jml: f64| ReturInput { tgl: "2026-11-22".into(), asal: asal.clone(), catatan: String::new(), items: vec![ReturLine { nourut: 1, jml }], potong_piutang: true, kodekasir: String::new() };
+    let ri = |jml: f64| ReturInput { tgl: "2026-11-22".into(), asal: asal.clone(), catatan: String::new(), items: vec![ReturLine { nourut: 1, jml, dasar: false }], potong_piutang: true, kodekasir: String::new() };
     let hasil = retur_transaksi(&mut c, &user("Manager"), &ri(2.0), false).unwrap();
     assert_eq!(hasil["notrans"], "RJ2611-00001");
     assert_eq!(hasil["total"], 12000.0);
@@ -266,7 +266,7 @@ fn retur_jual_tidak_boleh_melebihi_penjualan() {
     let (mut c, _d) = setup();
     let r = trans::penjualan(&mut c, &user("Manager"), &input(vec![item("A1", "PCS", 1.0, 3.0, 6000.0)], "Tunai", 18000.0)).unwrap();
     let asal = r["notrans"].as_str().unwrap().to_string();
-    let ri = |jml: f64| ReturInput { tgl: "2026-11-22".into(), asal: asal.clone(), catatan: String::new(), items: vec![ReturLine { nourut: 1, jml }], potong_piutang: true, kodekasir: String::new() };
+    let ri = |jml: f64| ReturInput { tgl: "2026-11-22".into(), asal: asal.clone(), catatan: String::new(), items: vec![ReturLine { nourut: 1, jml, dasar: false }], potong_piutang: true, kodekasir: String::new() };
     retur_transaksi(&mut c, &user("Manager"), &ri(2.0), false).unwrap();
     let err = retur_transaksi(&mut c, &user("Manager"), &ri(2.0), false).unwrap_err();
     assert!(err.contains("melebihi"), "{err}");
@@ -285,7 +285,7 @@ fn retur_jual_kredit_memotong_piutang_dulu() {
     inp.jthtempo = "2026-12-22".into();
     let asal = trans::penjualan(&mut c, &user("Manager"), &inp).unwrap()["notrans"].as_str().unwrap().to_string();
     let kas_sebelum = count(&c, "SELECT COUNT(*) FROM keuangan");
-    let ri = ReturInput { tgl: "2026-11-22".into(), asal, catatan: String::new(), items: vec![ReturLine { nourut: 1, jml: 2.0 }], potong_piutang: true, kodekasir: String::new() };
+    let ri = ReturInput { tgl: "2026-11-22".into(), asal, catatan: String::new(), items: vec![ReturLine { nourut: 1, jml: 2.0, dasar: false }], potong_piutang: true, kodekasir: String::new() };
     let h = retur_transaksi(&mut c, &user("Manager"), &ri, false).unwrap();
     assert_eq!((h["dipotong"].clone(), h["kas"].clone()), (12000.0.into(), 0.0.into()));
     let (kurang, bayar): (f64, f64) = c.query_row("SELECT kekurangan, jmlterbayar FROM trkartupiutang", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
@@ -302,7 +302,7 @@ fn retur_beli_mengurangi_stok_dan_menjaga_batas() {
     inp.kodepemasok = "S1".into();
     let asal = trans::pembelian(&mut c, &user("Manager"), &inp).unwrap()["notrans"].as_str().unwrap().to_string();
     assert_eq!(stok(&c, "A1"), 110.0);
-    let ri = |jml: f64| ReturInput { tgl: "2026-11-22".into(), asal: asal.clone(), catatan: String::new(), items: vec![ReturLine { nourut: 1, jml }], potong_piutang: true, kodekasir: String::new() };
+    let ri = |jml: f64| ReturInput { tgl: "2026-11-22".into(), asal: asal.clone(), catatan: String::new(), items: vec![ReturLine { nourut: 1, jml, dasar: false }], potong_piutang: true, kodekasir: String::new() };
     let h = retur_transaksi(&mut c, &user("Manager"), &ri(4.0), true).unwrap();
     assert_eq!(h["notrans"], "RB2611-00001");
     assert_eq!(stok(&c, "A1"), 106.0);
@@ -315,11 +315,14 @@ fn retur_beli_mengurangi_stok_dan_menjaga_batas() {
         .query_row("SELECT (SELECT jenis FROM transaksi WHERE notrans='RB2611-00001'), (SELECT jmlretur FROM transaksidetil WHERE notrans=?1)", [&asal], |r| Ok((r.get(0)?, r.get(1)?)))
         .unwrap();
     assert_eq!((jenis.as_str(), retur), ("Sales Return", 11.0), "jenis dan JMLRETUR per kode barang seperti aslinya");
-    let brg = |jml: f64, pemasok: &str| ReturBrgInput { tgl: "2026-11-22".into(), kodepemasok: pemasok.into(), catatan: String::new(), items: vec![item("A1", "PCS", 1.0, jml, 5000.0)], kodekasir: String::new() };
+    let brg = |jml: f64, pemasok: &str| ReturBrgInput { tgl: "2026-11-22".into(), kodepemasok: pemasok.into(), kodesales: String::new(), catatan: String::new(), items: vec![item("A1", "PCS", 1.0, jml, 5000.0)], kodekasir: String::new() };
     let h3 = retur_beli_barang(&mut c, &user("Kasir"), &brg(6.0, "S1")).unwrap();
     assert_eq!(h3["total"], 30000.0);
     assert_eq!(stok(&c, "A1"), 93.0);
-    assert!(retur_beli_barang(&mut c, &user("Manager"), &brg(1.0, "")).is_err(), "pemasok wajib");
+    // Barang yang dulu dibeli tanpa supplier juga bisa dikembalikan, seperti Toko Pro lama.
+    let h4 = retur_beli_barang(&mut c, &user("Manager"), &brg(1.0, "")).unwrap();
+    let supplier: String = c.query_row("SELECT kodepemasok FROM transaksi WHERE notrans = ?1", [h4["notrans"].as_str().unwrap()], |r| r.get(0)).unwrap();
+    assert_eq!((supplier.as_str(), stok(&c, "A1")), ("Tunai", 92.0));
 }
 
 #[test]
@@ -512,7 +515,7 @@ fn bayar_campuran_tunai_dan_non_tunai_dengan_nominal_sendiri() {
     let (cara, tunai, lain, ket, sisa): (String, f64, f64, String, f64) = c
         .query_row("SELECT carabayar, jmlbayar, bayarlain1, ketbayarlain1, sisa FROM transaksi", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
         .unwrap();
-    assert_eq!((cara.as_str(), tunai, lain, ket.as_str(), sisa), ("Tunai", 10000.0, 25000.0, "Kartu Debit", 5000.0));
+    assert_eq!((cara.as_str(), tunai, lain, ket.as_str(), sisa), ("Non Tunai", 10000.0, 25000.0, "Kartu Debit", 5000.0));
     // Non tunai tidak boleh melebihi total.
     let mut lebih = input(vec![item("A1", "PCS", 1.0, 1.0, 6000.0)], "Tunai", 0.0);
     lebih.jenisnontunai = "Kartu Debit".into();
@@ -559,7 +562,7 @@ fn kas_transaksi_hanya_ditulis_kalau_hubungkan_kas_aktif() {
     let mut beli = input(vec![item("A1", "PCS", 1.0, 2.0, 5000.0)], "Tunai", 0.0);
     beli.kodepemasok = String::new();
     trans::pembelian(&mut c, &user("Manager"), &beli).unwrap();
-    let ri = ReturInput { tgl: "2026-11-22".into(), asal: no, catatan: String::new(), items: vec![ReturLine { nourut: 1, jml: 1.0 }], potong_piutang: true, kodekasir: String::new() };
+    let ri = ReturInput { tgl: "2026-11-22".into(), asal: no, catatan: String::new(), items: vec![ReturLine { nourut: 1, jml: 1.0, dasar: false }], potong_piutang: true, kodekasir: String::new() };
     retur_transaksi(&mut c, &user("Manager"), &ri, false).unwrap();
     assert_eq!(count(&c, "SELECT COUNT(*) FROM keuangan"), 0, "penjualan, pembelian, dan retur tidak menulis kas");
     assert_eq!(count(&c, "SELECT COUNT(*) FROM transaksi WHERE kode IN ('TJ','TB','RJ')"), 3);
@@ -618,7 +621,7 @@ fn retur_jual_boleh_tidak_memotong_piutang() {
     inp.kodepelanggan = "C1".into();
     inp.jthtempo = "2026-12-22".into();
     let asal = trans::penjualan(&mut c, &user("Manager"), &inp).unwrap()["notrans"].as_str().unwrap().to_string();
-    let ri = |potong: bool| ReturInput { tgl: "2026-11-22".into(), asal: asal.clone(), catatan: String::new(), items: vec![ReturLine { nourut: 1, jml: 1.0 }], potong_piutang: potong, kodekasir: "E9".into() };
+    let ri = |potong: bool| ReturInput { tgl: "2026-11-22".into(), asal: asal.clone(), catatan: String::new(), items: vec![ReturLine { nourut: 1, jml: 1.0, dasar: false }], potong_piutang: potong, kodekasir: "E9".into() };
     let h = retur_transaksi(&mut c, &user("Manager"), &ri(false), false).unwrap();
     assert_eq!((h["dipotong"].as_f64().unwrap(), h["kas"].as_f64().unwrap()), (0.0, 6000.0));
     let kurang: f64 = c.query_row("SELECT kekurangan FROM trkartupiutang", [], |r| r.get(0)).unwrap();

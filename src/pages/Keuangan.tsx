@@ -65,7 +65,7 @@ export function Keuangan() {
     Baru: () => setBaru(true),
     Hapus: hapus,
     Filter: () => setShowFilter(true),
-    Refresh: () => { const f = { dari: today(), sampai: today() }; setFilter(f); load(f); },
+    Refresh: () => load(),
     Export: () => void file.ekspor(),
     Cetak: () => void file.cetak(),
     Tutup: () => go("home"),
@@ -86,7 +86,10 @@ export function Keuangan() {
     { title: "Keluar", width: 105, align: "right", render: (r) => rp(r.keluar) },
     { title: "Saldo", width: 115, align: "right", render: (r) => rp(r.saldo) },
   ];
-  const file = useDaftarFile(formCaption("FrmTranskas"), cols, data.rows, msg);
+  const file = useDaftarFile(formCaption("FrmTranskas"), cols, data.rows, msg, undefined, {
+    periode: `${tglID(filter.dari)} s/d ${tglID(filter.sampai)}`,
+    total: [["Total Pemasukan", Number(data.masuk) || 0], ["Total Pengeluaran", Number(data.keluar) || 0], ["Total Kas", Number(data.kas) || 0]],
+  });
   const toolItems: ToolItem[] = ACTIONS.map((c) => ({ caption: c, onClick: handlers[c] ?? (() => msg.alert(BELUM_ADA)), sepBefore: sepBefore.has(c) }));
 
   return (
@@ -107,7 +110,7 @@ export function Keuangan() {
           </div>
         </div>
         <div className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-display-foreground/80">Saldo Kas</span>
+          <span className="text-xs font-medium text-display-foreground/80">Total Kas</span>
           <span className="angka -my-1 text-4xl leading-none">{uang(data.kas)}</span>
         </div>
       </div>

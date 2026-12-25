@@ -33,7 +33,7 @@ fn kredit(c: &mut Connection, jml: f64, tempo: &str) {
         tgl: "2026-11-22".into(), kodepelanggan: "C1".into(), kodepemasok: String::new(), kodesales: String::new(), catatan: String::new(),
         items: vec![Item { kodebarang: "A1".into(), namabarang: "A1".into(), kodesatuan: "PCS".into(), satuanjual: "PCS".into(), konversi: 1.0, jmljual: jml, harga: 6000.0, disknilai: 0.0, hrgnormal: 0.0 }],
         diskonpersen: 0.0, diskonnilai: 0.0, biaya: 0.0, carabayar: "Kredit".into(), jmlbayar: 0.0,
-        jenisnontunai: String::new(), kartu: String::new(), norefkartu: String::new(), jthtempo: tempo.into(), update_hrgbeli: false, lanjutkredit: false, bayarnontunai: 0.0, hargajual: vec![], kodekasir: String::new(),
+        jenisnontunai: String::new(), kartu: String::new(), norefkartu: String::new(), jthtempo: tempo.into(), update_hrgbeli: false, lanjutkredit: false, bayarnontunai: 0.0, hargajual: vec![], uangmuka: 0.0, kodekasir: String::new(),
     };
     trans::penjualan(c, &user("Manager"), &i).unwrap();
 }

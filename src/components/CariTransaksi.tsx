@@ -10,6 +10,9 @@ import { rp, tglID, today } from "../format";
 import { GridCol, ModalFrame, VbGrid } from "../vb/VbGrid";
 import { DIALOG_ISI, DIALOG_KAKI } from "./KerangkaDialog";
 
+/** Paling banyak baris yang dikirim `list_transaksi` (`BATAS_CARI_TRANSAKSI` di `trans.rs`). */
+const BATAS_CARI = 2000;
+
 /**
  * FrmCariTransJual / FrmCariTransBeli: daftar transaksi untuk dipilih (asal retur, cetak ulang, surat jalan, SPK).
  * Tanggal awal dan akhir hari ini, daftar dimuat ulang tiap ketikan, panah bawah dari kotak cari pindah ke daftar.
@@ -87,7 +90,8 @@ export function CariTransaksi(props: { kode: "TJ" | "TB"; onPick: (notrans: stri
         </div>
 
         <div className="relative min-h-0 flex-1" data-vb="lsData">
-          <VbGrid cols={cols} rows={rows} rowKey={(r) => String(r.notrans)} selected={sel} onSelect={setSel} onOpen={ambil} />
+          <VbGrid cols={cols} rows={rows} rowKey={(r) => String(r.notrans)} selected={sel} onSelect={setSel} onOpen={ambil}
+            ket={rows.length >= BATAS_CARI ? "Yang tampil 2.000 nota terbaru. Persempit tanggalnya untuk melihat nota lain." : undefined} />
           {rows.length === 0 && (
             <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
               {jual ? "Transaksi tidak ditemukan. Ubah tanggal atau coba kata lain." : "Pembelian tidak ditemukan. Ubah tanggal atau coba kata lain."}

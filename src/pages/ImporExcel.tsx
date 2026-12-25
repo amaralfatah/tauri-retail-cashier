@@ -27,8 +27,18 @@ export function ImporExcel(props: { jenis: string; nama: string; onClose: () => 
       setData(d);
       setSel(null);
       if (d.wajib_hilang.length) msg.alert(`Kolom ${d.wajib_hilang.join(", ")} tidak ada di file ini. Periksa judul kolom di baris pertama.`);
-      else if (d.tidak_dikenal.length) msg.alert(`Kolom ${d.tidak_dikenal.join(", ")} tidak dikenali, jadi tidak ikut diimpor.`);
+      else {
+        const catatan = [
+          d.tidak_dikenal.length ? `Kolom ${d.tidak_dikenal.join(", ")} tidak dikenali, jadi tidak ikut diimpor.` : "",
+          d.diabaikan.length ? `Kolom ${d.diabaikan.join(", ")} tidak dipakai di ${props.nama}.` : "",
+          props.jenis === "updatebarang" && d.diabaikan.some((k) => /stok/i.test(k)) ? "Untuk mengubah stok, pakai Update Stok Barang." : "",
+        ].filter(Boolean);
+        if (catatan.length) msg.alert(catatan.join(" "));
+      }
     } catch (e) { setData(null); msg.alert(errText(e)); }
+  };
+  const contoh = async () => {
+    try { msg.alert(`Contoh file tersimpan di ${await imporApi.contoh(props.jenis)}. Isi data Anda di file itu, lalu pilih filenya di sini.`); } catch (e) { msg.alert(errText(e)); }
   };
   const ubah = props.jenis === "updatebarang" || props.jenis === "stokbarang";
   const proses = () => {
@@ -46,7 +56,7 @@ export function ImporExcel(props: { jenis: string; nama: string; onClose: () => 
 
   const cols: GridCol<string[]>[] = [
     { title: "No", width: 42, align: "right", render: (_, i) => i + 1 },
-    ...(data?.kolom ?? []).map<GridCol<string[]>>((k, j) => ({ title: k, width: Math.max(90, k.length * 9), render: (r) => r[j] })),
+    ...(data?.judul ?? []).map<GridCol<string[]>>((k, j) => ({ title: k, width: Math.max(90, k.length * 9), render: (r) => r[j] })),
   ];
 
   return (
@@ -57,6 +67,9 @@ export function ImporExcel(props: { jenis: string; nama: string; onClose: () => 
       onClose={props.onClose}
       footer={
         <>
+          <Button type="button" variant="outline" className="h-8 text-xs" onClick={() => void contoh()}>
+            Simpan Contoh File
+          </Button>
           <span className="mr-auto text-xs font-medium text-muted-foreground tabular-nums" data-vb="lblJml">
             Jumlah Data: {data?.jumlah ?? 0}
           </span>
@@ -87,6 +100,9 @@ export function ImporExcel(props: { jenis: string; nama: string; onClose: () => 
           </InputGroup>
         </div>
 
+        {props.jenis === "updatebarang" && (
+          <p className="text-xs text-foreground">Yang berubah hanya kolom yang ada di file ini. Sel yang kosong tidak menghapus data Anda.</p>
+        )}
         {!ubah && (
           <Label className="flex w-fit cursor-pointer items-center gap-2 text-xs font-normal">
             <Checkbox data-vb="chkHapus" checked={hapusLama} onCheckedChange={(c) => setHapusLama(Boolean(c))} />

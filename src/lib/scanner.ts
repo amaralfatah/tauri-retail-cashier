@@ -45,3 +45,30 @@ export function hurufTunggal() {
 
 /** Jumlah bayar yang hampir pasti salah ketik, atau barcode dari scanner yang terlalu lambat untuk dikenali: lebih sejuta dan sepuluh kali lipat dari total. */
 export const jumlahTidakWajar = (dibayar: number, total: number) => dibayar - total >= 1_000_000 && dibayar > total * 10;
+
+/** Angka sepanjang ini di kolom jumlah hampir pasti barcode, juga kalau scannernya mengetik terlalu lambat untuk dikenali. */
+const DIGIT_BARCODE = 8;
+
+/**
+ * Barcode yang discan saat kursor ada di kotak angka tabel. Setelah barang masuk, kursor menunggu di kolom jumlah, jadi scan berikutnya
+ * mendarat di sana. `tombol` dipanggil di setiap `keydown`; hasilnya kode yang discan dan isi kotak sebelum scan, supaya bisa dikembalikan.
+ */
+export function penangkapScan() {
+  const kenali = pengenalScan();
+  let isiFokus = "";
+  let isiAwal = "";
+  let kode = "";
+  return {
+    /** Kotak baru dimasuki: ingat isinya, untuk scanner yang lambat. */
+    fokus(isi: string) { isiFokus = isi; },
+    tombol(ev: Pick<KeyboardEvent, "key" | "repeat" | "timeStamp">, isi: string, kotakJumlah: boolean): { kode: string; isi: string } | null {
+      const h = kenali(ev);
+      if (h === "mulai") { isiAwal = isi; kode = ""; }
+      if (ev.key.length === 1) kode += ev.key;
+      if (ev.key !== "Enter") return null;
+      const hasil = h === "scan" && kode ? { kode, isi: isiAwal } : kotakJumlah && new RegExp(`^\\d{${DIGIT_BARCODE},}$`).test(isi) ? { kode: isi, isi: isiFokus } : null;
+      kode = "";
+      return hasil;
+    },
+  };
+}

@@ -234,6 +234,12 @@
       "nama": "mnLapPenjualanPelunasan",
       "caption": "Daftar Pelunasan Piutang",
       "children": []
+     },
+     {
+      "id": "M072",
+      "nama": "mnLapNotaBatal",
+      "caption": "Nota Dibatalkan",
+      "children": []
      }
     ]
    },

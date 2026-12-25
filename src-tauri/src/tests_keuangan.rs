@@ -44,7 +44,7 @@ fn jual(c: &mut Connection, jml: f64) -> String {
         tgl: "2026-11-22".into(), kodepelanggan: String::new(), kodepemasok: String::new(), kodesales: String::new(), catatan: String::new(),
         items: vec![Item { kodebarang: "A1".into(), namabarang: "Sabun".into(), kodesatuan: "PCS".into(), satuanjual: "PCS".into(), konversi: 1.0, jmljual: jml, harga: 6000.0, disknilai: 0.0, hrgnormal: 0.0 }],
         diskonpersen: 0.0, diskonnilai: 0.0, biaya: 0.0, carabayar: "Tunai".into(), jmlbayar: jml * 6000.0,
-        jenisnontunai: String::new(), kartu: String::new(), norefkartu: String::new(), jthtempo: String::new(), update_hrgbeli: false, lanjutkredit: false, bayarnontunai: 0.0, hargajual: vec![], kodekasir: String::new(),
+        jenisnontunai: String::new(), kartu: String::new(), norefkartu: String::new(), jthtempo: String::new(), update_hrgbeli: false, lanjutkredit: false, bayarnontunai: 0.0, hargajual: vec![], uangmuka: 0.0, kodekasir: String::new(),
     };
     trans::penjualan(c, &user("Manager"), &inp).unwrap()["notrans"].as_str().unwrap().to_string()
 }
@@ -266,7 +266,7 @@ fn hapus_transaksi_mengembalikan_stok_dan_kas() {
     assert_eq!(daftar.len(), 2);
     assert!(alat::daftar_transaksi(&c, "Retur", "", "", "").is_err());
 
-    let r = alat::hapus_transaksi(&mut c, &[a.clone()], &folder).unwrap();
+    let r = alat::hapus_transaksi(&mut c, &user("Manager"), &[a.clone()], &folder).unwrap();
     assert_eq!(r["dihapus"], 1);
     assert!(std::path::Path::new(r["cadangan"].as_str().unwrap()).is_file());
     assert_eq!(angka(&c, "SELECT stokakhir FROM mdbarang"), 99.0);
@@ -275,10 +275,10 @@ fn hapus_transaksi_mengembalikan_stok_dan_kas() {
 
     // Transaksi yang pernah diretur tidak boleh dihapus, dan tidak ada yang berubah.
     c.execute("UPDATE transaksidetil SET jmlretur = 1 WHERE notrans = ?1", [&b]).unwrap();
-    assert!(alat::hapus_transaksi(&mut c, &[b.clone()], &folder).unwrap_err().contains("diretur"));
+    assert!(alat::hapus_transaksi(&mut c, &user("Manager"), &[b.clone()], &folder).unwrap_err().contains("diretur"));
     assert_eq!(angka(&c, "SELECT stokakhir FROM mdbarang"), 99.0);
-    assert!(alat::hapus_transaksi(&mut c, &[], &folder).is_err());
-    assert!(alat::hapus_transaksi(&mut c, &["TJ0000-00001".into()], &folder).is_err());
+    assert!(alat::hapus_transaksi(&mut c, &user("Manager"), &[], &folder).is_err());
+    assert!(alat::hapus_transaksi(&mut c, &user("Manager"), &["TJ0000-00001".into()], &folder).is_err());
 }
 
 #[test]
@@ -354,12 +354,12 @@ fn impor_barang_csv() {
     let folder = d.0.join("backup");
     let f = d.0.join("barang.csv");
     std::fs::write(&f, "KodeBarang,Nama Barang,Barcode,Jenis,Satuan,HrgBeli,HrgJual,StokAwal,Kolom Asing\nB1,Kecap,111,Barang,PCS,2000,2500,10,x\nB2,Servis,,Jasa,,0,15000,0,y\n").unwrap();
-    // Judul tanpa spasi: "Nama Barang" dikenali sebagai namabarang, "Satuan" bukan nama kolom asli.
+    // Judul tanpa spasi: "Nama Barang" dikenali sebagai namabarang, dan "Satuan" judul di template aplikasi lama.
     let p = impor::pratinjau("barang", f.to_str().unwrap()).unwrap();
     assert_eq!(p["jumlah"], 2);
     assert!(p["wajib_hilang"].as_array().unwrap().is_empty());
     assert!(p["kolom"].as_array().unwrap().iter().any(|k| k == "namabarang"));
-    assert!(p["tidak_dikenal"].as_array().unwrap().iter().any(|k| k == "Satuan"));
+    assert_eq!(p["tidak_dikenal"], serde_json::json!(["Kolom Asing"]));
     let r = impor::impor(&mut c, "barang", f.to_str().unwrap(), false, &folder).unwrap();
     assert_eq!(r["jumlah"], 2);
     let (nama, stok, jenis): (String, f64, String) = c.query_row("SELECT namabarang, stokakhir, jenis FROM mdbarang WHERE kodebarang='B1'", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
@@ -384,7 +384,7 @@ fn impor_barang_csv() {
     // Kolom wajib hilang, file Excel, dan file kosong.
     let k = d.0.join("tanpa-nama.csv");
     std::fs::write(&k, "kodebarang,hrgjual\nX1,5\n").unwrap();
-    assert!(impor::impor(&mut c, "barang", k.to_str().unwrap(), false, &folder).unwrap_err().contains("namabarang"));
+    assert!(impor::impor(&mut c, "barang", k.to_str().unwrap(), false, &folder).unwrap_err().contains("Kolom NAMA tidak ada"));
     assert!(impor::impor(&mut c, "barang", "/tmp/tidak-ada-data.xlsx", false, &folder).unwrap_err().contains("tidak bisa dibuka"));
     let kosong = d.0.join("kosong.csv");
     std::fs::write(&kosong, "kodebarang,namabarang\n").unwrap();

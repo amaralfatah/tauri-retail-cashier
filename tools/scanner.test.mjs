@@ -71,3 +71,22 @@ test("huruf Y di dalam barcode tidak menjawab Ya, tetapi Y dari kasir tetap menj
   t.mock.timers.tick(1000);
   assert.equal(ya, 1, "pertanyaannya sudah ditutup");
 });
+
+test("barcode yang discan di kolom jumlah tidak menjadi jumlah", async () => {
+  const { penangkapScan } = await import("../src/lib/scanner.ts");
+  const jalankan = (teks, sela, { isiAwal = "1", jumlah = true } = {}) => {
+    const p = penangkapScan();
+    p.fokus(isiAwal);
+    let t = 1000, isi = isiAwal, hasil = null;
+    for (const key of [...teks, "Enter"]) {
+      hasil = p.tombol({ key, repeat: false, timeStamp: (t += sela) }, isi, jumlah);
+      if (key !== "Enter") isi = isi === isiAwal ? key : isi + key; // isi terpilih, jadi huruf pertama menimpa
+    }
+    return hasil;
+  };
+  assert.deepEqual(jalankan("8991002105423", 8), { kode: "8991002105423", isi: "1" });
+  assert.deepEqual(jalankan("8991002105423", 90), { kode: "8991002105423", isi: "1" }, "scanner lambat, dikenali dari panjangnya");
+  assert.equal(jalankan("240", 90), null, "jumlah yang diketik");
+  assert.equal(jalankan("12500000", 90, { jumlah: false }), null, "harga delapan angka tetap harga");
+  assert.equal(jalankan("", 90), null, "Enter tanpa mengetik");
+});

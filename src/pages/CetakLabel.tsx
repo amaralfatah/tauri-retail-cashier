@@ -313,7 +313,8 @@ export function CetakLabel({ mode }: { mode: LabelMode }) {
       )}
       {preview && createPortal(
         <div className="lbl-print">
-          <style>{tag ? "@page { size: A4; margin: 8mm; }" : "@page { size: 101mm auto; margin: 0; }"}</style>
+          {/* Kertas barcode mengikuti pilihan di printer, karena ada toko yang memakai gulungan stiker dan ada yang memakai lembaran. */}
+          <style>{tag ? "@page { size: A4; margin: 8mm; }" : "@page { margin: 0; }"}</style>
           <Sheet mode={mode} items={preview} />
         </div>,
         document.body,

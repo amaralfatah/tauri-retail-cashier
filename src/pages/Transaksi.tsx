@@ -96,6 +96,8 @@ let lineKey = Date.now();
 
 /** Jumlah per baris yang dianggap tidak wajar untuk satu kali belanja (biasanya salah ketik atau barcode masuk ke kolom jumlah). */
 const JML_BESAR = 100;
+/** Di pembelian, ratusan sampai ribuan barang itu biasa. Yang ditanyakan hanya jumlah yang mungkin barcode. */
+const JML_BESAR_BELI = 100_000;
 
 const KBD_BAWAH = "border border-border bg-muted text-foreground";
 
@@ -160,6 +162,7 @@ function VNum(props: { value: number; onChange?: (v: number) => void; f: string;
     <Input
       ref={props.inputRef}
       data-f={props.f}
+      data-jumlah={props.f === "jml" ? "1" : undefined}
       aria-label={NAMA_ANGKA[props.f] ?? props.f}
       inputMode="decimal"
       readOnly={readOnly}
@@ -210,6 +213,8 @@ function DetailGrid(props: {
   onUpdate: (key: number, patch: Partial<Line>) => void;
   onDelete: (key: number) => void;
   onEnterScan: () => void;
+  /** Barcode yang discan saat kursor ada di kolom jumlah atau harga. */
+  onScanDiSel: (kode: string) => void;
   onCariKode: (key: number) => void;
   /** Kode atau barcode yang diketik di sel Kode baris yang ada: ganti barang di baris itu. Hasil false = tidak ditemukan. */
   onGantiKode: (key: number, kode: string) => Promise<boolean>;
@@ -372,8 +377,7 @@ function DetailGrid(props: {
     }
     else if (act === "satuan" && selected != null) bukaSatuan(selected);
     else if (act === "nama") pindah("jml");
-    // Layar jual lama: Enter di Jml langsung ke baris baru (mode Grid) atau kotak scan (mode TextBox), kolom harga dilewati.
-    else if (act === "jml" && !props.hargaTerkunci && !props.jual) pindah("hrg");
+    // Seperti Toko Pro lama, Enter di Jml langsung ke baris baru (mode Grid) atau kotak scan (mode TextBox), juga di pembelian. Harga dicapai lewat panah atau Tab.
     else if (act === "hrg" && !props.jual) pindah("hjual");
     else if (act === "hjual") pindah("margin");
     else props.onEnterScan();
@@ -566,6 +570,7 @@ function DetailGrid(props: {
 
     return (
       <EntryGrid
+        onScanDiSel={props.onScanDiSel}
         cols={gridCols}
         colKey={props.jual ? "jual" : "beli"}
         gridRef={props.gridRef}
@@ -627,16 +632,36 @@ function BonusGrid({ g, bonus }: { g?: Geom; bonus: PromoHitung["bonus"] }) {
 /* Pilih pelanggan / pemasok / sales                                   */
 /* ------------------------------------------------------------------ */
 
-function PilihModal(props: { title: string; rows: { kode: string; nama: string }[]; kosong: string; onPick: (kode: string) => void; onClose: () => void }) {
+/** Baris biru adalah yang dipilih Enter: awalnya pilihan yang sekarang, lalu nama pertama yang cocok dengan ketikan. Panah memindahkannya. */
+function PilihModal(props: { title: string; rows: { kode: string; nama: string }[]; kosong: string; aktif: string; onPick: (kode: string) => void; onClose: () => void }) {
   const [q, setQ] = useState("");
-  const list = props.rows.filter((r) => r.nama.toLowerCase().includes(q.toLowerCase()) || r.kode.toLowerCase().includes(q.toLowerCase()));
+  const cari = q.trim().toLowerCase();
+  const daftar = useMemo(() => {
+    const cocok = props.rows.filter((r) => r.nama.toLowerCase().includes(cari) || r.kode.toLowerCase().includes(cari)).slice(0, 200);
+    return cari ? cocok : [{ kode: "", nama: props.kosong }, ...cocok];
+  }, [props.rows, props.kosong, cari]);
+  const awal = () => (cari ? 0 : Math.max(0, daftar.findIndex((r) => r.kode === props.aktif)));
+  const [pilih, setPilih] = useState(awal);
+  useEffect(() => setPilih(awal()), [cari, daftar.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kotak = useRef<HTMLDivElement>(null);
+  useEffect(() => { kotak.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }); }, [pilih, daftar]);
   return (
     <Modal title={props.title} onClose={props.onClose}>
       <Input aria-label="Cari nama" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ketik nama untuk mencari" className="h-8 text-sm"
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); props.onPick(list[0]?.kode ?? ""); } }} />
-      <div className="flex max-h-[50vh] flex-col gap-0.5 overflow-auto">
-        <Button variant="ghost" className="w-full justify-start text-muted-foreground" onClick={() => props.onPick("")}>{props.kosong}</Button>
-        {list.slice(0, 200).map((r) => <Button key={r.kode} variant="ghost" className="w-full justify-start" onClick={() => props.onPick(r.kode)}>{r.nama}</Button>)}
+        role="combobox" aria-expanded aria-controls="pilih-nama" aria-activedescendant={daftar[pilih] ? `pilih-nama-${pilih}` : undefined}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") { e.preventDefault(); if (daftar[pilih]) props.onPick(daftar[pilih].kode); }
+          else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            setPilih((i) => Math.min(daftar.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1))));
+          }
+        }} />
+      <div ref={kotak} id="pilih-nama" role="listbox" aria-label={props.title} className="flex max-h-[50vh] flex-col gap-0.5 overflow-auto">
+        {daftar.map((r, i) => (
+          <Button key={r.kode || "kosong"} id={`pilih-nama-${i}`} role="option" aria-selected={i === pilih} tabIndex={-1} variant={i === pilih ? "default" : "ghost"}
+            className="w-full justify-start" onMouseDown={(e) => e.preventDefault()} onClick={() => props.onPick(r.kode)}>{r.nama}</Button>
+        ))}
+        {daftar.length === 0 && <p role="status" className="px-2 py-3 text-sm">Nama itu tidak ditemukan. Coba ketik nama lain.</p>}
       </div>
     </Modal>
   );
@@ -827,12 +852,16 @@ function CariDataDialog(props: { jenis: CariJenis; onAmbil: (nomor: string) => v
   );
 }
 
-/** Tombol Stok Min: daftar barang yang stoknya sudah di bawah atau sama dengan stok minimal; pengguna memilih satu per satu. */
+/**
+ * Tombol Stok Menipis: barang yang stoknya sudah sampai atau di bawah stok minimalnya; pengguna memilih satu per satu. Seperti Toko Pro lama
+ * (0x71e481), barang yang stoknya habis ikut tampil walaupun stok minimalnya belum diisi. Yang stok minimalnya diisi tampil lebih dulu.
+ */
 function StokMinDialog(props: { onPick: (b: Row) => void; onClose: () => void }) {
   const [daftar, setDaftar] = useState<Row[] | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [dipilih, setDipilih] = useState<Set<string>>(new Set());
   const [err, setErr] = useState("");
+  const [q, setQ] = useState("");
   const tabel = useRef<HTMLDivElement | null>(null);
   // Kursor langsung di daftar, supaya panah dan Enter bekerja tanpa mengklik dulu.
   useEffect(() => { tabel.current?.querySelector<HTMLElement>("[data-slot=vbg]")?.focus(); }, []);
@@ -844,14 +873,24 @@ function StokMinDialog(props: { onPick: (b: Row) => void; onClose: () => void })
         semua.push(...r.rows);
         if (semua.length >= r.total || r.rows.length === 0) break;
       }
-      const tipis = semua.filter((b) => b.jenis === "Barang" && Number(b.stokmin) > 0 && Number(b.stokakhir) <= Number(b.stokmin));
+      const tipis = semua.filter((b) => b.jenis === "Barang" && Number(b.stokakhir) <= Number(b.stokmin))
+        .sort((x, y) => Number(Number(y.stokmin) > 0) - Number(Number(x.stokmin) > 0));
       setDaftar(tipis);
       setSel(tipis[0]?.kodebarang ?? null);
     })().catch((e) => setErr(errText(e)));
   }, []);
 
+  const tampil = useMemo(() => {
+    const kata = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return (daftar ?? []).filter((b) => {
+      const isi = `${b.namabarang} ${b.kodebarang} ${b.barcode ?? ""}`.toLowerCase();
+      return kata.every((k) => isi.includes(k));
+    });
+  }, [daftar, q]);
+  useEffect(() => { setSel((s) => (tampil.some((b) => b.kodebarang === s) ? s : tampil[0]?.kodebarang ?? null)); }, [tampil]);
+
   const pilih = (b?: Row) => {
-    const x = b ?? (daftar ?? []).find((y) => y.kodebarang === sel);
+    const x = b ?? tampil.find((y) => y.kodebarang === sel);
     if (!x) return;
     props.onPick(x);
     setDipilih((s) => new Set(s).add(x.kodebarang));
@@ -880,11 +919,16 @@ function StokMinDialog(props: { onPick: (b: Row) => void; onClose: () => void })
     >
       <Alert>{err}</Alert>
       <p>Klik dua kali atau tekan Enter pada barang yang akan dipesan. Jumlahnya bisa Anda ubah di tabel.</p>
+      <Input aria-label="Cari barang" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ketik nama atau kode barang untuk mencari" className="h-8 text-sm"
+        onKeyDown={(e) => {
+          if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); pilih(); }
+          else if (e.key === "ArrowDown") { e.preventDefault(); tabel.current?.querySelector<HTMLElement>("[data-slot=vbg]")?.focus(); }
+        }} />
       <div ref={tabel} className="relative h-75">
-        <VbGrid cols={cols} rows={daftar ?? []} rowKey={(b) => String(b.kodebarang)} selected={sel} onSelect={setSel} onOpen={pilih} />
-        {daftar && daftar.length === 0 && (
+        <VbGrid cols={cols} rows={tampil} rowKey={(b) => String(b.kodebarang)} selected={sel} onSelect={setSel} onOpen={pilih} />
+        {daftar && tampil.length === 0 && (
           <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
-            Tidak ada barang yang stoknya sudah di bawah stok minimal.
+            {q.trim() ? "Tidak ada barang menipis dengan nama itu. Coba ketik kata lain." : "Tidak ada barang yang stoknya habis atau di bawah stok minimal."}
           </div>
         )}
         {!daftar && !err && (
@@ -1006,8 +1050,10 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
   /** Setelah barang masuk: kursor ke kolom jumlah (pengaturan "Arahkan kursor ke kolom jumlah") atau kembali ke kotak scan. */
   /** Kursor masuk ke kolom Jml baris terpilih. Sorotan tabel baru tampil di sini, bukan selama kursor di kotak scan. */
   const keJml = () => { setScanFokus(false); fokusTerakhirRef.current = { jenis: "sel" }; setFokusJml((n) => n + 1); };
+  /** Di pembelian dan order, kursor selalu ke Jml setelah barang masuk, seperti Toko Pro lama. */
+  const isiJmlDulu = kursorKeJml || !jual || order;
   const setelahTambah = () => {
-    if (kursorKeJml) keJml();
+    if (isiJmlDulu) keJml();
     else { fokusTerakhirRef.current = { jenis: "scan" }; setTimeout(() => scanRef.current?.focus(), 0); }
   };
   /** Kembalikan fokus ke sel tabel atau kolom yang aktif sebelum dialog dibuka; kalau tidak ada, ke kotak scan. */
@@ -1054,6 +1100,8 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       if (jml <= 0 && !ada) return setMsg(pesanStok(b, u0, maks));
       setMsg(pesanStok(b, u0, maks));
     } else setMsg(null);
+    // Nomor barisnya ditentukan di sini, karena React boleh menjalankan pengubah daftarnya lebih dari sekali.
+    const key = lineKey++;
     setLines((ls) => {
       const i = ls.findIndex(barisSama);
       if (i >= 0) {
@@ -1064,7 +1112,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
         tandaiBaru(copy[i].key);
         return copy;
       }
-      const l: Line = { key: lineKey++, b, units: unitsOf(b), ui: 0, jml, harga: 0, manual: false };
+      const l: Line = { key, b, units: unitsOf(b), ui: 0, jml, harga: 0, manual: false };
       l.harga = priceOf(l);
       setSelected(l.key);
       tandaiBaru(l.key);
@@ -1076,7 +1124,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
   /** Barang yang belum terdaftar bisa didaftarkan dari nota pembelian. Di layar jual pesannya tetap seperti dulu. */
   const cepat = useBarangCepat<number>({
     pemasok: jual ? undefined : kontak,
-    onJadi: (b, key) => { if (key === undefined) addBarang(b); else update(key, { b, units: unitsOf(b), ui: 0, manual: false }); setelahTambah(); },
+    onJadi: (b, key) => { if (key === undefined) addBarang(b); else gantiBarang(key, b); setelahTambah(); },
   });
   const [tawar, setTawar] = useState<{ pesan: string; kode: string; key?: number } | null>(null);
   const pesanKode = (kode: string, key?: number) => {
@@ -1085,9 +1133,8 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     setMsg(pesan);
   };
 
-  const onScan = async () => {
-    const code = scan.trim();
-    if (!code) return setModal("cari");
+  const onScan = () => (scan.trim() ? masukkanKode(scan.trim()) : setModal("cari"));
+  const masukkanKode = async (code: string) => {
     // Format "3*kode" untuk langsung mengisi jumlah, seperti kebiasaan kasir.
     const { jml, kode } = pisahJumlah(code);
     try {
@@ -1108,12 +1155,24 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     }
   };
 
+  /** Ganti barang di baris yang ada. Jumlah, nama, dan harga yang tadinya diketik milik barang sebelumnya, jadi dimulai dari awal. Di penjualan,
+   *  barang yang sudah punya baris sendiri digabung ke sana, seperti saat discan ulang. */
+  const gantiBarang = (key: number, b: Row) => {
+    if (lines.find((l) => l.key === key)?.b.kodebarang === b.kodebarang) return;
+    if (jual && lines.some((l) => l.key !== key && l.b.kodebarang === b.kodebarang)) {
+      setLines((ls) => ls.filter((l) => l.key !== key));
+      addBarang(b);
+      return;
+    }
+    update(key, { b, units: unitsOf(b), ui: 0, manual: false, jml: 1, nama: undefined, hrgjual: undefined, normal: undefined });
+  };
+
   /** Sel Kode baris yang ada diketik ulang: cari kode/barcode itu lalu ganti barang di baris tersebut. */
   const gantiKode = async (key: number, kode: string): Promise<boolean> => {
     try {
       const b = await (jual && !order ? kasirApi.findBarang(kode) : api.barangFind(kode));
       if (b) {
-        update(key, { b, units: unitsOf(b), ui: 0, manual: false });
+        gantiBarang(key, b);
         setelahTambah();
         return true;
       }
@@ -1141,7 +1200,8 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       const n = { ...l, ...patch };
       if ("ui" in patch && !("hrgjual" in patch)) n.hrgjual = undefined;
       if ("ui" in patch) n.normal = undefined;
-      return "harga" in patch || "hrgjual" in patch || "nama" in patch ? n : { ...n, harga: priceOf(n) };
+      // Mengetik harga, harga jual, atau nama tidak menghitung ulang harganya. Barang yang diganti selalu dihitung ulang.
+      return !("b" in patch) && ("harga" in patch || "hrgjual" in patch || "nama" in patch) ? n : { ...n, harga: priceOf(n) };
     }));
   };
 
@@ -1201,7 +1261,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     }
     setModal("bayar");
   };
-  const jmlBesar = (l: Line) => l.jml >= JML_BESAR;
+  const jmlBesar = (l: Line) => l.jml >= (jual ? JML_BESAR : JML_BESAR_BELI);
 
   const itemsInput = () => lines.map((l) => ({
     kodebarang: l.b.kodebarang, namabarang: namaBaris(l).trim() || l.b.namabarang, kodesatuan: l.b.kodesatuan || l.units[0].satuan,
@@ -1216,12 +1276,21 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
         jual, tgl, kodepelanggan: jual ? kontak : undefined, kodepemasok: jual ? undefined : kontak, kodesales: sales, catatan,
         dp: jual ? dp : 0, items: itemsInput(), notrans: noKoreksi || undefined, kodekasir: kasir.kode,
       });
-      const o = await orderApi.getOrder(r.notrans);
+      // Order sudah tersimpan. Kalau isinya gagal dibaca lagi, layar tetap dikosongkan supaya order yang sama tidak disimpan dua kali.
       reset();
-      tanya.confirm(`Order ${r.notrans} tersimpan. Cetak nota order?`, () => setUlangOrder(o));
+      const o = await orderApi.getOrder(r.notrans).catch(() => null);
+      if (o) tanya.confirm(`Order ${r.notrans} tersimpan. Cetak nota order?`, () => setUlangOrder(o));
+      else setMsg(`Order ${r.notrans} sudah tersimpan, tetapi notanya belum tercetak. Cetak lewat tombol Cetak Ulang.`);
     } catch (e) {
       setMsg(errText(e));
     }
+  };
+
+  /** Nama yang diubah kasir di nota: draf menyimpannya sendiri, order dan tundaan menyimpannya sebagai nama barangnya. */
+  const namaDiketik = (d: Row, b: Row): string | undefined => {
+    if (d.nama !== undefined || d.manual !== undefined) return d.nama;
+    const nama = String(d.namabarang ?? "").trim();
+    return nama && nama !== String(b.namabarang ?? "").trim() ? nama : undefined;
   };
 
   /** Isi layar dari baris order, pending, atau draf. Harga yang tersimpan dipakai apa adanya, kecuali baris draf yang harganya tidak diisi manual. */
@@ -1241,7 +1310,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
         ui = 0; jml *= k; harga /= k;
         if (normal) normal /= k;
       }
-      const l: Line = { key: lineKey++, b, units, ui, jml, harga, manual: d.manual !== false, nama: d.nama, hrgjual: d.hrgjual, normal };
+      const l: Line = { key: lineKey++, b, units, ui, jml, harga, manual: d.manual !== false, nama: namaDiketik(d, b), hrgjual: d.hrgjual, normal };
       if (!l.manual) l.harga = jual ? hargaJual(b, units[ui], jml, levelKontak, aktifLevel) : units[ui].hargaBeli;
       baru.push(l);
     }
@@ -1387,11 +1456,12 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     cetakDokumen_(setMsg).finally(() => setDok(null));
   }, [dok]);
 
-  /** Isi pesanan dengan barang yang dipilih dari daftar Stok Min: jumlah = kekurangan sampai stok maksimal. */
+  /** Isi pesanan dengan barang yang dipilih dari daftar Stok Menipis: jumlah = kekurangan sampai stok maksimal. */
   const tambahStokMin = (b: Row) => {
     const min = Number(b.stokmin), max = Number(b.stokmax), akhir = Number(b.stokakhir);
-    const jml = Math.round((max > min ? max - akhir : min - akhir) * 100) / 100;
-    if (jml <= 0) return;
+    // Stok minus dihitung nol, supaya pesanannya tidak membengkak. Yang batasnya belum diisi dipesan 1, seperti Toko Pro lama.
+    const kurang = Math.round((Math.max(min, max) - Math.max(0, akhir)) * 100) / 100;
+    const jml = kurang > 0 ? kurang : 1;
     setLines((ls) => {
       const i = ls.findIndex((l) => l.b.kodebarang === b.kodebarang && l.ui === 0);
       if (i >= 0) { const c = [...ls]; c[i] = { ...c[i], jml: Math.max(c[i].jml, jml) }; return c; }
@@ -1419,7 +1489,8 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       const ui = units[lama.ui]?.satuan === dulu.satuan ? lama.ui : Math.max(0, indeksSatuan(units, dulu.satuan, dulu.konversi, dulu.hargaJual));
       setLines((ls) => ls.map((l) => {
         if (l.key !== lama.key) return l;
-        const n = { ...l, b, units, ui, manual: false };
+        // Harga beli yang sudah Anda ketik di nota pembelian tidak diganti harga dari Data Barang.
+        const n = { ...l, b, units, ui, manual: !jual && l.manual };
         return { ...n, harga: priceOf(n) };
       }));
     } catch (e) {
@@ -1786,6 +1857,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
                 onUpdate={update}
                 onDelete={hapusBaris}
                 onEnterScan={() => scanRef.current?.focus()}
+                onScanDiSel={(kode) => void masukkanKode(kode)}
                 onCariKode={(k) => { setGantiKey(k); setCariAwal(""); setModal("cari"); }}
                 onGantiKode={gantiKode}
                 onCariSatuan={(k) => { setSatuanKey(k); setModal("satuan"); }}
@@ -1914,9 +1986,9 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
           onDaftar={!jual && cepat.boleh ? (k) => { const key = gantiKey ?? undefined; setModal(null); setGantiKey(null); setScan(""); cepat.buka(k, /^\d+$/.test(k) ? "kode" : "nama", key); } : undefined}
           onPick={(b) => {
             if (gantiKey != null) {
-              update(gantiKey, { b, units: unitsOf(b), ui: 0, manual: false });
+              gantiBarang(gantiKey, b);
               setGantiKey(null); setModal(null);
-              if (kursorKeJml) keJml();
+              if (isiJmlDulu) keJml();
               else setTimeout(fokusKembali, 0);
             } else { addBarang(b); setModal(null); setelahTambah(); }
           }} />
@@ -1933,12 +2005,12 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
           }} />;
       })()}
       {modal === "kontak" && (
-        <PilihModal title={jual ? "Pilih Pelanggan" : "Pilih Supplier"} kosong="Tunai"
+        <PilihModal title={jual ? "Pilih Pelanggan" : "Pilih Supplier"} kosong="Tunai" aktif={kontak}
           rows={kontakList.map((k) => ({ kode: jual ? k.kodepelanggan : k.kodepemasok, nama: jual ? `${k.namapelanggan}${k.level ? ` (${k.level})` : ""}` : k.namapemasok }))}
           onClose={() => setModal(null)} onPick={(k) => { setKontak(k); setModal(null); setTimeout(() => fokusCtl(kontakKey), 0); }} />
       )}
       {modal === "sales" && (
-        <PilihModal title="Pilih Sales" kosong="Tanpa sales"
+        <PilihModal title="Pilih Sales" kosong="Tanpa sales" aktif={sales}
           rows={salesList.map((k) => ({ kode: k.kodekaryawan, nama: k.namakaryawan }))}
           onClose={() => setModal(null)} onPick={(k) => { setSales(k); setModal(null); setTimeout(() => fokusCtl("tSalesNama"), 0); }} />
       )}
@@ -1946,12 +2018,13 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
         <BayarDialog mode={mode} tgl={tgl} kontak={kontak} sales={sales} kasir={kasir.kode} catatan={catatan} lines={shown} noorder={noOrder} dpAwal={dp}
           onClose={() => setModal(null)}
           onTanpaPemasok={(pesan) => { setModal(null); setMsg(pesan); setTimeout(() => fokusCtl("tPemasokNama"), 0); }}
-          onSaved={(no, cetak, kembali) => {
+          onSaved={(no, cetak, kembali, pesan) => {
             if (cetak) setUlang(cetak);
             if (no) setSelesai({ notrans: no, kembali });
-            if (noPending) orderApi.pendingSelesai(noPending).catch(() => undefined);
+            if (noPending) orderApi.pendingSelesai(noPending).catch(() => toast.error(`Tundaan ${noPending} sudah dibayar, tetapi belum hilang dari daftar. Hapus lewat Buka Tundaan supaya tidak dibayar dua kali.`));
             setModal(null);
             reset();
+            if (pesan) setMsg(pesan);
           }} />
       )}
       {modal === "ambilorder" && <CariDataDialog jenis={jual ? "orderjual" : "orderbeli"} onClose={() => setModal(null)} onAmbil={(n) => void ambilOrder(n, false)} />}
@@ -2048,7 +2121,7 @@ function DokumenGudang({ dok, setting }: { dok: { jenis: "sj" | "spk"; header: R
         <tbody>
           <tr><td>{spk ? "No. Transaksi" : "Nomor"}</td><td>: {h.notrans}</td><td>Tanggal</td><td>: {tglID(h.tgltrans)}</td></tr>
           <tr><td>Pelanggan</td><td>: {h.namapelanggan}</td><td>Karyawan</td><td>: {h.namakasir}</td></tr>
-          {!spk && <tr><td>Cara bayar</td><td>: {h.carabayar}</td><td>Jth Tempo</td><td>: {h.tgljthtempo ? tglID(h.tgljthtempo) : ""}</td></tr>}
+          {!spk && <tr><td>Cara bayar</td><td>: {h.carabayar}</td><td>Jth Tempo</td><td>: {h.carabayar === "Kredit" && h.tgljthtempo ? tglID(h.tgljthtempo) : ""}</td></tr>}
           {!spk && <tr><td>Catatan</td><td colSpan={3}>: {h.catatan}</td></tr>}
         </tbody>
       </table>
@@ -2075,13 +2148,15 @@ function DokumenGudang({ dok, setting }: { dok: { jenis: "sj" | "spk"; header: R
   );
 }
 
-export function NumInput(props: { value: number; onChange: (v: number) => void; label: string; className?: string; autoFocus?: boolean }) {
+/** `jumlah`: kotak jumlah barang, tempat kursor menunggu setelah barang masuk. Angka sepanjang barcode di sini dibaca sebagai barcode. */
+export function NumInput(props: { value: number; onChange: (v: number) => void; label: string; className?: string; autoFocus?: boolean; jumlah?: boolean }) {
   const [text, setText] = useState(teksAngka(props.value));
   const [focus, setFocus] = useState(false);
   useEffect(() => { if (!focus) setText(teksAngka(props.value)); }, [props.value, focus]);
   return (
     <Input
       aria-label={props.label}
+      data-jumlah={props.jumlah ? "1" : undefined}
       inputMode="decimal"
       autoFocus={props.autoFocus}
       value={focus ? text : new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(props.value)}
@@ -2145,7 +2220,10 @@ function TanyaBayar(props: { judul: string; ya: () => void; tidak: () => void; a
   );
 }
 
-function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: string; kasir: string; catatan: string; lines: ShownLine[]; noorder?: string; dpAwal?: number; onClose: () => void; onTanpaPemasok: (pesan: string) => void; onSaved: (notrans?: string, cetak?: { header: Row; detail: Row[] }, kembali?: number) => void }) {
+/** `dariStruk`: disimpan dari jendela Lihat struk, dengan atau tanpa mencetak. */
+interface OpsiSimpan { piutang?: boolean; lanjutkredit?: boolean; dariTanya?: boolean; uangBenar?: boolean; dariStruk?: "cetak" | "simpan" }
+
+function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: string; kasir: string; catatan: string; lines: ShownLine[]; noorder?: string; dpAwal?: number; onClose: () => void; onTanpaPemasok: (pesan: string) => void; onSaved: (notrans?: string, cetak?: { header: Row; detail: Row[] }, kembali?: number, pesan?: string) => void }) {
   const { setting, user } = useApp();
   const jual = props.mode === "jual";
   const formName = jual ? "FrmTransJualBayar" : "FrmTransBeliBayar";
@@ -2171,7 +2249,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
   // Jatuh tempo = hari ini + pengaturan Tempo Piutang (FrmTransJualBayar.Form_Load).
   const [tempo, setTempo] = useState(addDays(today(), Number(setting.tempopiutang) || 0));
   // Aplikasi lama mematikan dan mengosongkan "Preview Struk" untuk kertas A4/A5 dan printer Direct-Custom.
-  const previewMati = ["Kertas A4", "Kertas A5"].includes(getLocal("ukuranKertas")) || getLocal("jnsPrinter") === "Direct-Custom";
+  const previewMati = !jual || ["Kertas A4", "Kertas A5"].includes(getLocal("ukuranKertas")) || getLocal("jnsPrinter") === "Direct-Custom";
   const [previewPilihan, setPreviewNilai] = useState(getLihatStruk);
   const preview = previewPilihan && !previewMati;
   const setPreview = (v: boolean | ((p: boolean) => boolean)) => { if (previewMati) return; setPreviewNilai((p) => { const n = typeof v === "function" ? v(p) : v; setLihatStruk(n); return n; }); };
@@ -2179,18 +2257,20 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
   const diskonTerkunci = jual && user.level === "Kasir" && Number(setting.izindiskon) !== 1;
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [hasil, setHasil] = useState<{ notrans: string; kembali?: number; cara: string; poin?: number; trans?: { header: Row; detail: Row[] } } | null>(null);
+  /** Struk yang dilihat sebelum disimpan, dengan jawaban pertanyaan yang sudah diberikan (piutang, batas kredit). */
+  const [lihat, setLihat] = useState<{ trans: { header: Row; detail: Row[] }; opsi: OpsiSimpan } | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   /** Bagian diskon, biaya, uang muka, dan non tunai (skin modern) terbuka kalau sudah ada isinya. */
   const [lain, setLain] = useState(!!props.dpAwal);
   // Kembalian dari transaksi yang baru disimpan, diteruskan ke layar kasir supaya tetap terlihat setelah dialog tertutup.
   const kembaliRef = useRef<number | undefined>(undefined);
-  const selesai = (no?: string, cetak?: { header: Row; detail: Row[] }) => props.onSaved(no, cetak, kembaliRef.current);
+  const selesai = (no?: string, cetak?: { header: Row; detail: Row[] }, pesan?: string) => props.onSaved(no, cetak, kembaliRef.current, pesan);
 
   // Jenis dan item non tunai diambil dari data Jenis Non Tunai (MDJENISNONTUNAI / MDJENISNONTUNAIITEM).
   useEffect(() => { if (jual) ntApi.list().then((r) => { setJenisList(r.jenis); setItemNt(r.item); }).catch(() => undefined); }, [jual]);
 
-  const diskon = diskonNilai > 0 ? diskonNilai : Math.round(subtotal * diskonPersen) / 100;
+  // Diskon persen dibulatkan ke rupiah, seperti Toko Pro lama.
+  const diskon = diskonNilai > 0 ? diskonNilai : Math.round(subtotal * diskonPersen / 100);
   // Aplikasi lama tidak punya PPN di layar bayar: total = jumlah - diskon + biaya.
   const total = Math.round((subtotal - diskon + biaya) * 100) / 100;
 
@@ -2246,8 +2326,8 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
   const simpanBusy = useRef(false);
   // Selagi menyimpan, jendela ini tetap terbuka. Kalau ditutup, nota yang sudah tersimpan masih tampil dan bisa dibayar dua kali.
   const tutup = () => { if (!simpanBusy.current) props.onClose(); };
-  const simpan = async (o: { piutang?: boolean; lanjutkredit?: boolean; dariTanya?: boolean; uangBenar?: boolean } = {}) => {
-    if (simpanBusy.current || busy || hasil || tanyaCetak || (tanya && !o.dariTanya)) return;
+  const simpan = async (o: OpsiSimpan = {}) => {
+    if (simpanBusy.current || busy || (lihat && !o.dariStruk) || tanyaCetak || (tanya && !o.dariTanya)) return;
     setErr("");
     if (jual && bayarNt > 0 && !jenis) return setErr("Pilih dulu jenis pembayaran non tunai.");
     // Barcode dari scanner yang terlalu lambat untuk dikenali terbaca sebagai uang, jadi ditanyakan dulu (seperti jumlah barang yang besar).
@@ -2283,17 +2363,19 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
       kodesales: props.sales,
       kodekasir: props.kasir,
       catatan: props.catatan,
-      hargajual: jual ? undefined : props.lines.map((l) => ({ kodebarang: l.b.kodebarang, hrgjual: hrgJualBaris(l) / l.units[l.ui].konversi })),
+      // Hanya harga jual yang diketik di nota. Yang lain mengikuti margin barangnya saat harga beli berubah.
+      hargajual: jual ? undefined : props.lines.filter((l) => l.hrgjual !== undefined).map((l) => ({ kodebarang: l.b.kodebarang, hrgjual: hrgJualBaris(l) / l.units[l.ui].konversi })),
       items: props.lines.map((l) => ({
         kodebarang: l.b.kodebarang, namabarang: namaBaris(l).trim() || l.b.namabarang, kodesatuan: l.b.kodesatuan || l.units[0].satuan,
         satuanjual: l.units[l.ui].satuan, konversi: l.units[l.ui].konversi, jmljual: l.jml, harga: l.harga, disknilai: l.pdp,
         hrgnormal: jual ? hargaNormal(l) : undefined,
       })),
-      diskonpersen: diskonNilai > 0 ? 0 : diskonPersen,
+      diskonpersen: diskonNilai > 0 ? (subtotal > 0 ? Math.round((diskonNilai / subtotal) * 10000) / 100 : 0) : diskonPersen,
       diskonnilai: diskon,
       biaya,
       carabayar: caraKirim,
       jmlbayar: jual ? bayar + dp : diterima,
+      uangmuka: jual ? dp : 0,
       bayarnontunai: jual ? bayarNt : 0,
       jenisnontunai: jual && bayarNt > 0 ? jenis : "",
       kartu,
@@ -2302,28 +2384,32 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
       lanjutkredit: o.lanjutkredit,
     };
     try {
-      if (jual) {
-        const r = props.noorder ? await orderApi.savePenjualanOrder(input, props.noorder) : await kasirApi.savePenjualan(input);
-        // Urutan aplikasi lama (FrmTransJualBayar_cSimpan_Click): simpan, buka laci, baru bertanya soal cetak struk.
-        void bukaLaciOtomatis().catch((e) => toast.error(errText(e)));
-        const trans = await api.getTransaksi(r.notrans);
-        // Struk lama memisahkan Uang Muka (DP order) dari Tunai; di database keduanya tergabung di jmlbayar.
-        trans.header.uangmuka = dp;
-        trans.header.tunaibayar = bayar;
-        const poin = Number((r as { poin?: number }).poin) || 0;
-        kembaliRef.current = caraKirim === "Tunai" ? Number(r.kembali) || 0 : undefined;
-        // Faktur lama tidak punya jendela Struk Penjualan: aplikasi lama langsung mencetak fakturnya (Custom membuka pratinjau cetak).
-        if (preview && !pakaiFaktur(trans)) setHasil({ notrans: r.notrans, kembali: r.kembali, cara: caraKirim, poin, trans });
-        // Dengan "Lihat struk dulu" aplikasi lama tidak bertanya, karena struknya memang diminta tampil.
-        else if (!preview && getLocal("tanyaCetakStruk") === "1") setTanyaCetak({ ...trans, notrans: r.notrans });
-        else selesai(r.notrans, trans);
-      } else {
-        const r = props.noorder ? await orderApi.savePembelianOrder(input, props.noorder) : await kasirApi.savePembelian(input);
-        const trans = await api.getTransaksi(r.notrans);
-        // "Data sudah disimpan. Apakah akan cetak nota pembelian?"
-        setTanyaCetak({ ...trans, notrans: r.notrans });
+      // "Lihat struk dulu": struknya dihitung tanpa menyimpan. Notanya baru tersimpan dari jendela struknya, seperti Toko Pro lama.
+      // Faktur tidak punya jendela itu: aplikasi lama langsung mencetaknya (Custom membuka pratinjau cetak).
+      if (jual && preview && !pakaiFaktur() && !o.dariStruk) {
+        setLihat({ trans: await kasirApi.pratinjau(input), opsi: o });
+        return;
       }
+      const r: { notrans: string; kembali?: number } = jual
+        ? await (props.noorder ? orderApi.savePenjualanOrder(input, props.noorder) : kasirApi.savePenjualan(input))
+        : await (props.noorder ? orderApi.savePembelianOrder(input, props.noorder) : kasirApi.savePembelian(input));
+      // Urutan aplikasi lama (FrmTransJualBayar_cSimpan_Click): simpan, buka laci, baru bertanya soal cetak struk.
+      if (jual) {
+        void bukaLaciOtomatis().catch((e) => toast.error(errText(e)));
+        kembaliRef.current = caraKirim === "Tunai" ? Number(r.kembali) || 0 : undefined;
+      }
+      if (o.dariStruk === "simpan") return selesai(r.notrans);
+      // Dari sini notanya sudah tersimpan. Kalau isinya gagal dibaca lagi (mis. jaringan ke Pusat putus), layar tetap dikosongkan
+      // supaya penjualan yang sama tidak disimpan dua kali.
+      const trans = await api.getTransaksi(r.notrans).catch(() => null);
+      if (!trans) {
+        return selesai(r.notrans, undefined, `${jual ? "Penjualan" : "Pembelian"} ${r.notrans} sudah tersimpan, tetapi ${jual ? "struknya" : "notanya"} belum tercetak. Cetak lewat tombol Cetak Ulang.`);
+      }
+      // Pembelian selalu ditanya: "Data sudah disimpan. Apakah akan cetak nota pembelian?" Dengan struk yang sudah dilihat, kasir sudah menjawab.
+      if (!jual || (!o.dariStruk && !preview && getLocal("tanyaCetakStruk") === "1")) setTanyaCetak({ ...trans, notrans: r.notrans });
+      else selesai(r.notrans, trans);
     } catch (e) {
+      setLihat(null);
       const pertanyaan = pesanKonfirmasi(errText(e));
       if (pertanyaan) setTanya({ pesan: pertanyaan, piutang: !!o.piutang, kredit: true });
       else setErr(errText(e));
@@ -2349,7 +2435,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
       if (h !== "scan") return;
       ev.preventDefault();
       ev.stopPropagation();
-      if (!hasil && !tanyaCetak) {
+      if (!lihat && !tanyaCetak) {
         sebelumScan.current();
         if (tanya || err) { setTanya(null); setErr(""); field("tJmlBayar")?.focus(); }
       }
@@ -2362,7 +2448,7 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
 
   // Alt+huruf sesuai tanda & pada caption; Esc menutup.
   useEffect(() => {
-    if (hasil || err || tanya || tanyaCetak || scanMasuk) return;
+    if (lihat || err || tanya || tanyaCetak || scanMasuk) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") { ev.stopPropagation(); tutup(); return; }
       if (!ev.altKey) return;
@@ -2421,28 +2507,11 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
     fokusSetelah(cur);
   };
 
-  if (hasil && jual && hasil.trans) {
-    // Jendela "Struk Penjualan": Cetak mencetak lalu selesai, Batal selesai tanpa mencetak.
-    return <StrukPenjualan trans={hasil.trans} setting={setting} onSelesai={() => selesai(hasil.notrans)}
-      peringatan={scanMasuk && "Barang yang baru Anda scan belum masuk ke nota. Tutup struk ini dulu, lalu scan lagi barangnya."} />;
-  }
-
-  if (hasil) {
-    return (
-      <Modal title="Transaksi tersimpan" onClose={() => selesai(hasil.notrans)}
-        footer={<>
-          {hasil.trans && <Button variant="outline" onClick={() => cetakPenjualan(hasil.trans!, strukTeks(hasil.trans!, setting)).catch((e) => setErr(errText(e)))}>Cetak Struk</Button>}
-          <Button autoFocus onClick={() => selesai(hasil.notrans)}>Transaksi Baru [Enter]</Button>
-        </>}>
-        <div>
-          <p>Nomor transaksi <strong className="tabular-nums">{hasil.notrans}</strong> sudah tersimpan.</p>
-          {jual && hasil.cara === "Tunai" && <div className="mt-2 rounded-md bg-muted px-3 py-2 text-base tabular-nums">Kembalian <strong>Rp {rp(hasil.kembali)}</strong></div>}
-          {jual && !!hasil.poin && <p>Poin Anda bertambah {qty(hasil.poin)} dari transaksi ini.</p>}
-          <Alert>{err}</Alert>
-        </div>
-        <Struk trans={hasil.trans ?? null} setting={setting} />
-      </Modal>
-    );
+  if (lihat) {
+    return <StrukPenjualan trans={lihat.trans} setting={setting} busy={busy}
+      onSimpan={(cetak) => void simpan({ ...lihat.opsi, uangBenar: true, dariTanya: true, dariStruk: cetak ? "cetak" : "simpan" })}
+      onKembali={() => { if (!simpanBusy.current) { setLihat(null); setTimeout(() => field("tJmlBayar")?.focus(), 0); } }}
+      peringatan={scanMasuk && "Barang yang baru Anda scan belum masuk ke nota. Kembali ke layar kasir dulu, lalu scan lagi barangnya."} />;
   }
 
   const dialogTanya = (
@@ -2620,10 +2689,12 @@ function BayarDialog(props: { mode: Mode; tgl: string; kontak: string; sales: st
           </div>
 
           <footer className="flex flex-none items-center gap-2 border-t bg-muted/30 px-5 py-3">
-            <label data-slot="label" className="flex min-h-6 flex-1 cursor-pointer items-center gap-2 text-sm text-foreground select-none">
-              <input type="checkbox" data-slot="checkbox-native" className="size-4 accent-primary disabled:opacity-50" checked={preview} disabled={previewMati} onChange={(e) => setPreview(e.target.checked)} />
-              Lihat struk dulu <span className="text-xs text-muted-foreground">Alt+P</span>
-            </label>
+            {jual ? (
+              <label data-slot="label" className="flex min-h-6 flex-1 cursor-pointer items-center gap-2 text-sm text-foreground select-none">
+                <input type="checkbox" data-slot="checkbox-native" className="size-4 accent-primary disabled:opacity-50" checked={preview} disabled={previewMati} onChange={(e) => setPreview(e.target.checked)} />
+                Lihat struk dulu <span className="text-xs text-muted-foreground">Alt+P</span>
+              </label>
+            ) : <span className="flex-1" />}
             <Button type="button" variant="outline" size="lg" onClick={tutup}>
               Tutup <Kbd className="border border-border bg-muted text-foreground">Esc</Kbd>
             </Button>

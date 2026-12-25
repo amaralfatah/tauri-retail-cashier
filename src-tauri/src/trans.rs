@@ -64,13 +64,14 @@ pub fn insert_kas_paksa(tx: &Transaction, petugas: (&str, &str), tgl: &str, jeni
 }
 
 /// Kas dari transaksi (penjualan, pembelian, retur) hanya ditulis bila pengaturan "hubungkan kas" aktif (TSETING.AKTIFTRANSKAS = 1),
-/// seperti aplikasi lama. Catatan kas manual dan pelunasan tidak lewat sini.
+/// seperti aplikasi lama. Catatan kas manual dan pelunasan tidak lewat sini. Petugasnya kasir yang dipilih di layar, sama dengan yang tertulis di nota.
 #[allow(clippy::too_many_arguments)]
-pub fn insert_kas_transaksi(tx: &Transaction, user: &User, tgl: &str, jenis: &str, kategori: &str, noref: &str, kontak: (&str, &str), jumlah: f64, ket: &str) -> Res<()> {
+pub fn insert_kas_transaksi(tx: &Transaction, kasir: &str, tgl: &str, jenis: &str, kategori: &str, noref: &str, kontak: (&str, &str), jumlah: f64, ket: &str) -> Res<()> {
     if !kas_aktif(tx) {
         return Ok(());
     }
-    insert_kas(tx, user, tgl, jenis, kategori, noref, kontak, jumlah, ket)
+    let nama_kasir = nama(tx, "SELECT namakaryawan FROM mdkaryawan WHERE kodekaryawan = ?1", kasir);
+    insert_kas_oleh(tx, (kasir, &nama_kasir), tgl, jenis, kategori, noref, kontak, jumlah, ket)
 }
 
 /// Pengaturan "hubungkan kas" (TSETING.AKTIFTRANSKAS = 1).
@@ -157,6 +158,9 @@ pub struct TransInput {
     /// Kasir yang dipilih di layar (tombol cari kasir). Kosong = user yang masuk.
     #[serde(default)]
     pub kodekasir: String,
+    /// Penjualan dari order: bagian dari `jmlbayar` yang berupa uang muka. Disimpan di BAYARLAIN2 seperti Toko Pro lama, dan JMLBAYAR berisi tunainya saja.
+    #[serde(default)]
+    pub uangmuka: f64,
 }
 
 #[derive(Deserialize, Clone)]
@@ -171,7 +175,8 @@ struct Totals {
     total: f64,
 }
 
-/// Total = jumlah belanja - diskon + biaya. Aplikasi lama tidak punya PPN di layar bayar maupun di tabel transaksi.
+/// Total = jumlah belanja - diskon + biaya. Diskon persen dibulatkan ke rupiah seperti Toko Pro lama (0x79e670), supaya totalnya tidak berkoma.
+/// Aplikasi lama tidak punya PPN di layar bayar maupun di tabel transaksi.
 fn totals(input: &TransInput) -> Res<Totals> {
     if input.items.is_empty() {
         return Err("Belum ada barang di transaksi ini.".into());
@@ -185,7 +190,7 @@ fn totals(input: &TransInput) -> Res<Totals> {
         }
     }
     let jmltrans = round2(input.items.iter().map(|i| i.jmljual * i.harga - i.disknilai).sum());
-    let diskon = if input.diskonnilai > 0.0 { input.diskonnilai } else { round2(jmltrans * input.diskonpersen / 100.0) };
+    let diskon = if input.diskonnilai > 0.0 { input.diskonnilai } else { (jmltrans * input.diskonpersen / 100.0).round() };
     if diskon > jmltrans {
         return Err("Diskon tidak boleh melebihi jumlah belanja.".into());
     }
@@ -430,7 +435,8 @@ pub fn penjualan_tx(tx: &Transaction, user: &User, input_asli: &TransInput) -> R
             if diterima + 0.005 < t.total {
                 return Err("Uang yang dibayar masih kurang dari total belanja.".into());
             }
-            let cara = if nontunai > 0.0 && input.jmlbayar < 0.005 { "Non Tunai" } else { "Tunai" };
+            // Bayar campuran dicatat Non Tunai seperti Toko Pro lama, supaya ikut terhitung saat laporan dicocokkan dengan mutasi bank.
+            let cara = if nontunai > 0.0 { "Non Tunai" } else { "Tunai" };
             (input.jmlbayar, round2(diterima - t.total), cara, t.total)
         }
         "Kredit" => {
@@ -468,18 +474,19 @@ pub fn penjualan_tx(tx: &Transaction, user: &User, input_asli: &TransInput) -> R
         _ => return Err("Cara bayar tidak dikenal.".into()),
     };
     let bayarlain1 = nontunai;
+    let uangmuka = input.uangmuka.clamp(0.0, jmlbayar.max(0.0));
     let ketbayarlain1 = ketnontunai;
 
     let notrans = next_number(&tx, "transaksi", "notrans", "TJ", &input.tgl)?;
     tx.execute(
         "INSERT INTO transaksi (tid,notrans,tgltrans,kode,jenis,kodekaryawan,kodesales,kodepelanggan,catatan,jmltrans,diskonpersen,diskonnilai,biaya,
-           totaltrans,jmlbayar,sisa,carabayar,kartu,norefkartu,status,bayarlain1,ketbayarlain1,tahun,bulan,tgljthtempo,tglupload,jamupload)
-         VALUES (?1,?2,?3,'TJ','Sales',?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,0,?18,?19,?20,?21,?22,date('now','localtime'),time('now','localtime'))",
+           totaltrans,jmlbayar,sisa,carabayar,kartu,norefkartu,status,bayarlain1,ketbayarlain1,tahun,bulan,tgljthtempo,bayarlain2,tglupload,jamupload)
+         VALUES (?1,?2,?3,'TJ','Sales',?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,0,?18,?19,?20,?21,?22,?23,date('now','localtime'),time('now','localtime'))",
         params![
             next_id(&tx, "transaksi", "tid")?, notrans, input.tgl, kasir, input.kodesales, pelanggan, input.catatan,
-            t.jmltrans, input.diskonpersen, t.diskon, input.biaya, t.total, jmlbayar, sisa, carabayar,
+            t.jmltrans, input.diskonpersen, t.diskon, input.biaya, t.total, round2(jmlbayar - uangmuka), sisa, carabayar,
             input.kartu, input.norefkartu, bayarlain1, ketbayarlain1, &input.tgl[0..4], &input.tgl[5..7],
-            if carabayar == "Kredit" { Some(input.jthtempo.clone()) } else { None }
+            if carabayar == "Kredit" { Some(input.jthtempo.clone()) } else { None }, uangmuka
         ],
     ).map_err(e)?;
     let mut nilai_beli = insert_detail(&tx, &notrans, "TJ", &input.items, false)?;
@@ -495,8 +502,8 @@ pub fn penjualan_tx(tx: &Transaction, user: &User, input_asli: &TransInput) -> R
             params![nopiutang, notrans, input.jthtempo, piutang, format!("Piutang penjualan {notrans}"), pelanggan],
         ).map_err(e)?;
     }
-    let ket = if nontunai > 0.0 { format!("Non tunai {} {}", input.jenisnontunai, input.kartu) } else { carabayar.to_string() };
-    insert_kas_transaksi(&tx, user, &input.tgl, "Masuk", "Penjualan barang dagang", &notrans, (&pelanggan, &namapelanggan), kas_masuk, &ket)?;
+    let ket = if nontunai > 0.0 { format!("Penerimaan Penjualan via {} {}", input.jenisnontunai, input.kartu).trim_end().to_string() } else { "Penerimaan Penjualan".to_string() };
+    insert_kas_transaksi(&tx, &kasir, &input.tgl, "Masuk", "Penjualan barang dagang", &notrans, (&pelanggan, &namapelanggan), kas_masuk, &ket)?;
 
     // Poin hanya untuk pelanggan terdaftar (bukan "Tunai").
     let mut poin_dapat = 0i64;
@@ -508,7 +515,7 @@ pub fn penjualan_tx(tx: &Transaction, user: &User, input_asli: &TransInput) -> R
         if terdaftar {
             poin_dapat = poin::poin_dari_transaksi(&PoinSetting::dari_db(tx), t.total).round() as i64;
             if poin_dapat > 0 {
-                poin::catat_poin(tx, &user.kodekaryawan, &pelanggan, &input.tgl, poin_dapat, 0, &format!("Perolehan Poin dari transaksi: {notrans}"), &notrans)?;
+                poin::catat_poin(tx, &kasir, &pelanggan, &input.tgl, poin_dapat, 0, &format!("Perolehan Poin dari transaksi: {notrans}"), &notrans)?;
             }
         }
     }
@@ -558,6 +565,8 @@ fn perbarui_harga(tx: &Transaction, input: &TransInput, bit_jual_paksa: bool) ->
         if jual_upd {
             jual = match diisi {
                 Some(h) if h > 0.0 => h,
+                // Harga belinya sama: harga jual dibiarkan, supaya tidak bergeser serupiah karena margin persen yang tersimpan sudah dibulatkan.
+                _ if beli_lama > 0.0 && jual_lama > 0.0 && (beli_baru - beli_lama).abs() < 0.005 => jual_lama,
                 _ if mp_lama > 0.0 => (beli_baru * (1.0 + mp_lama / 100.0)).round(),
                 _ if beli_lama > 0.0 && jual_lama > 0.0 && (beli_baru - beli_lama).abs() >= 0.005 => (beli_baru * jual_lama / beli_lama).round(),
                 _ => jual_lama,
@@ -606,7 +615,9 @@ fn pembelian_isi(tx: &Transaction, user: &User, input: &TransInput, jual_paksa: 
         }
         check_date(&input.jthtempo).map_err(|_| "Tanggal jatuh tempo belum diisi dengan benar.".to_string())?;
     }
-    let jmlbayar = if kredit { input.jmlbayar.min(t.total) } else { t.total };
+    // Nota mencatat uang yang diserahkan dan kembaliannya, seperti Toko Pro lama. Kas dan hutang tetap dihitung dari total.
+    let jmlbayar = if kredit { input.jmlbayar.min(t.total) } else { input.jmlbayar.max(t.total) };
+    let kas = jmlbayar.min(t.total);
     let notrans = next_number(&tx, "transaksi", "notrans", "TB", &input.tgl)?;
     tx.execute(
         "INSERT INTO transaksi (tid,notrans,tgltrans,kode,jenis,kodekaryawan,kodepemasok,catatan,noref,jmltrans,diskonpersen,diskonnilai,biaya,totaltrans,
@@ -631,7 +642,7 @@ fn pembelian_isi(tx: &Transaction, user: &User, input: &TransInput, jual_paksa: 
             params![nohutang, notrans, input.jthtempo, hutang, format!("Hutang pembelian {notrans}"), pemasok],
         ).map_err(e)?;
     }
-    insert_kas_transaksi(&tx, user, &input.tgl, "Keluar", "Harga pokok penjualan", &notrans, (&pemasok, &namapemasok), jmlbayar, "Pembayaran Pembelian")?;
+    insert_kas_transaksi(&tx, &kasir, &input.tgl, "Keluar", "Harga pokok penjualan", &notrans, (&pemasok, &namapemasok), kas, "Pembayaran Pembelian")?;
     Ok(json!({ "notrans": notrans, "total": t.total }))
 }
 
@@ -708,10 +719,35 @@ pub fn barang_cari_kasir(db: &Db, search: String, limit: Option<i64>) -> Res<Vec
 /// Huruf besar/kecil tidak dibedakan, seperti `upper(barcode)` di aplikasi lama.
 pub fn cari_satu_kasir(conn: &Connection, code: &str) -> Res<Option<Value>> {
     let sql = format!(
-        "SELECT * FROM mdbarang WHERE COALESCE(aktif,1) = 1{} AND (UPPER(kodebarang) = UPPER(?1) OR UPPER(barcode) = UPPER(?1) OR UPPER(barcode2) = UPPER(?1)) LIMIT 1",
+        "SELECT * FROM mdbarang WHERE COALESCE(aktif,1) = 1{} AND (UPPER(kodebarang) = UPPER(?1) OR UPPER(barcode) = UPPER(?1) OR UPPER(barcode2) = UPPER(?1)) ORDER BY rowid",
         syarat_stok_kasir(conn)
     );
-    one(conn, &sql, params![code.trim()])
+    pilih_kembar(conn, rows(conn, &sql, params![code.trim()])?)
+}
+
+/// Barcode yang dipakai beberapa barang: pilih barang yang terakhir terjual, karena itu yang dijual toko sekarang. Kalau belum ada yang
+/// pernah terjual, barang yang lebih dulu didaftarkan.
+pub fn pilih_kembar(conn: &Connection, mut calon: Vec<Value>) -> Res<Option<Value>> {
+    if calon.len() < 2 {
+        return Ok(calon.pop());
+    }
+    let mut terpilih = 0;
+    let mut terbaru = String::new();
+    for (i, b) in calon.iter().enumerate() {
+        let terakhir: String = conn
+            .query_row(
+                "SELECT COALESCE(MAX(t.tgltrans || ' ' || t.notrans),'') FROM transaksidetil d JOIN transaksi t ON t.notrans = d.notrans
+                 WHERE d.kodebarang = ?1 AND d.kode = 'TJ'",
+                params![b["kodebarang"].as_str().unwrap_or("")],
+                |r| r.get(0),
+            )
+            .map_err(e)?;
+        if terakhir > terbaru {
+            terbaru = terakhir;
+            terpilih = i;
+        }
+    }
+    Ok(Some(calon.swap_remove(terpilih)))
 }
 
 #[perintah]
@@ -744,18 +780,44 @@ pub fn list_transaksi(db: &Db, kode: String, dari: String, sampai: String, searc
            AND (UPPER(t.notrans) LIKE ?4 OR UPPER(COALESCE(t.kodepelanggan,'')) LIKE ?4 OR UPPER(COALESCE(t.kodepemasok,'')) LIKE ?4
                 OR UPPER(COALESCE(t.kodesales,'')) LIKE ?4 OR UPPER(COALESCE(p.namapelanggan,'')) LIKE ?4
                 OR UPPER(COALESCE(s.namapemasok,'')) LIKE ?4 OR UPPER(COALESCE(sl.namakaryawan,'')) LIKE ?4)
-         ORDER BY t.notrans LIMIT 2000",
-        params![kode, dari, sampai, s],
+         ORDER BY t.tgltrans DESC, t.notrans DESC LIMIT ?5",
+        params![kode, dari, sampai, s, BATAS_CARI_TRANSAKSI],
     )
 }
 
+/// Paling banyak baris di dialog Cari Transaksi. Yang tampil nota terbaru, dan layarnya memberi tahu kalau daftarnya terpotong
+/// (`BATAS_CARI` di `src/components/CariTransaksi.tsx`).
+const BATAS_CARI_TRANSAKSI: i64 = 2000;
+
 #[perintah]
 pub fn get_transaksi(db: &Db, notrans: String) -> Res<Value> {
-    let conn = db.lock()?;
+    isi_nota(&*db.lock()?, &notrans)
+}
+
+/// Struk yang dilihat sebelum disimpan ("Lihat struk dulu"): notanya dihitung seperti saat disimpan, lalu dibatalkan. Tidak ada yang berubah
+/// di database, dan alasan penolakan (stok, izin, batas kredit) muncul di sini, sebelum struknya tampil.
+#[perintah]
+pub fn pratinjau_penjualan(db: &Db, session: &Session, input: TransInput) -> Res<Value> {
+    let user = session.user()?;
+    let mut conn = db.lock()?;
+    crate::auth::require_menu(&conn, &user, "mnTRTrPenjualan")?;
+    pratinjau(&mut conn, &user, &input)
+}
+
+pub fn pratinjau(conn: &mut Connection, user: &User, input: &TransInput) -> Res<Value> {
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(e)?;
+    let r = penjualan_tx(&tx, user, input)?;
+    let mut nota = isi_nota(&tx, r["notrans"].as_str().unwrap_or(""))?;
+    tx.rollback().map_err(e)?;
+    nota["kembali"] = r["kembali"].clone();
+    Ok(nota)
+}
+
+pub fn isi_nota(conn: &Connection, notrans: &str) -> Res<Value> {
     // piutangpelanggan: baris "Piutang belum terbayar" di struk lama, total kekurangan piutang pelanggan yang belum lunas.
     // poinpelanggan: poin pelanggan saat ini, untuk baris "Total poin Anda" pada Cetak Ulang.
     let mut header = one(
-        &conn,
+        conn,
         "SELECT t.*, COALESCE(p.namapelanggan, t.kodepelanggan) AS namapelanggan, COALESCE(s.namapemasok, t.kodepemasok) AS namapemasok,
                 COALESCE(k.namakaryawan, t.kodekaryawan) AS namakasir, COALESCE(sl.namakaryawan, '') AS namasales,
                 CASE WHEN COALESCE(t.kodepelanggan, 'Tunai') = 'Tunai' THEN 0 ELSE
@@ -775,14 +837,14 @@ pub fn get_transaksi(db: &Db, notrans: String) -> Res<Value> {
     .ok_or("Transaksi tidak ditemukan.")?;
     // Data lama menyimpan SUBTOTAL = 0, jadi subtotal dihitung ulang dari jumlah x harga.
     let detail = rows(
-        &conn,
+        conn,
         "SELECT nourut, kodebarang, namabarang, satuanjual, jmljual, hrgjual, hrgterjual, disknilai, jml, stokasal,
                 jmljual * hrgterjual AS subtotal
          FROM transaksidetil WHERE notrans = ?1 ORDER BY nourut",
         params![notrans],
     )?;
     // Poin yang didapat dari transaksi ini dan saldo sesudahnya (kalau ada).
-    let poin = one(&conn, "SELECT poinmasuk, poinawal + poinmasuk - poinkeluar AS poinakhir FROM transaksipoin WHERE reftukar = ?1 AND poinmasuk > 0 ORDER BY notukar LIMIT 1", params![notrans])?;
+    let poin = one(conn, "SELECT poinmasuk, poinawal + poinmasuk - poinkeluar AS poinakhir FROM transaksipoin WHERE reftukar = ?1 AND poinmasuk > 0 ORDER BY notukar LIMIT 1", params![notrans])?;
     if let (Some(p), Some(h)) = (poin, header.as_object_mut()) {
         h.insert("poinmasuk".into(), p["poinmasuk"].clone());
         h.insert("poinakhir".into(), p["poinakhir"].clone());

@@ -19,7 +19,7 @@ pub enum Golongan {
 /// Perintah yang selalu jalan di komputer sendiri.
 pub const LOKAL: &[&str] = &[
     "cetak", "daftar_printer", "cetak_langsung", "buka_laci", "ekspor_nama", "simpan_file", "simpan_xlsx",
-    "simpan_laporan", "baca_gambar", "lama_pengaturan", "lama_foto_daftar",
+    "simpan_xlsx_laporan", "simpan_laporan", "baca_gambar", "lama_pengaturan", "lama_foto_daftar",
 ];
 
 /// Dikerjakan sebagian di kasir, sebagian di Pusat (`foto_simpan`: Kasir membaca file gambarnya lalu mengirim isinya
@@ -29,7 +29,7 @@ pub const CAMPURAN: &[&str] = &["foto_simpan"];
 /// Hanya di komputer Pusat.
 pub const KHUSUS_PUSAT: &[&str] = &[
     "db_daftar_backup", "db_backup", "db_cek", "db_perbaiki", "db_restore", "db_lokasi_periksa", "db_pindah_lokasi", "db_pakai_lokasi", "backup_otomatis", "lama_cari",
-    "lama_pindahkan", "alat_sql", "impor_baca", "impor_proses", "akun_awal", "reset_daftar_manager", "reset_minta_kode", "reset_periksa",
+    "lama_pindahkan", "alat_sql", "impor_baca", "impor_contoh", "impor_proses", "akun_awal", "reset_daftar_manager", "reset_minta_kode", "reset_periksa",
 ];
 
 /// Perintah yang mengganti atau memindahkan seluruh database di Pusat: dijalankan dalam mode perawatan (rancangan 6.1).
@@ -42,10 +42,10 @@ pub const PENGEMBANGAN: &[&str] = &["restore_session"];
 pub const DATA: &[&str] = &[
     "db_path", "login", "login_bawaan", "logout", "current_user", "change_password", "get_settings",
     "save_settings", "list_users", "save_user", "delete_user", "my_menus", "user_akses", "save_user_akses",
-    "foto_baca", "foto_perlu_kirim", "foto_hapus", "foto_simpan_data", "master_list", "master_save", "master_delete", "barang_find", "barang_search",
+    "foto_baca", "foto_perlu_kirim", "foto_hapus", "foto_simpan_data", "master_list", "master_get", "barang_ringkas", "master_save", "master_delete", "barang_find", "barang_search",
     "pelanggan_jatuh_tempo", "jenis_nontunai", "save_penjualan", "verifikasi_admin", "barang_cari_kasir",
     "barang_find_kasir", "save_pembelian", "save_opname", "preview_notrans", "list_transaksi",
-    "get_transaksi", "promo_keranjang", "save_order", "list_order", "get_order", "delete_order",
+    "get_transaksi", "pratinjau_penjualan", "promo_keranjang", "save_order", "list_order", "get_order", "delete_order",
     "save_penjualan_order", "save_pembelian_order", "save_pending", "list_pending", "get_pending",
     "delete_pending", "pending_selesai", "get_retur_sumber", "save_retur_jual", "save_retur_beli",
     "save_retur_beli_barang", "kartu_kontak", "kartu_list", "save_pelunasan", "dashboard",

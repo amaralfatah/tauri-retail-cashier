@@ -9,7 +9,7 @@ jadi tata letak layar lama boleh dipakai. Nama aplikasinya sekarang KasirJet (li
 - `npx tsc --noEmit -p .`: cek tipe. Wajib bersih sebelum selesai.
 - `npm run build`: build tampilan. Wajib berhasil sebelum selesai.
 - `cargo test` di `src-tauri/`: tes backend, termasuk tes E2E siklus toko (`src-tauri/src/tests_e2e.rs`).
-- `npm run tes:draf`, `tes:kolom`, `tes:simpan`, `tes:menu`, `tes:pengaturan`, `tes:jam`, `tes:harga`, `tes:reset`, `tes:struk`, `tes:scan`, `tes:angka`, `tes:bayar`, `tes:kosong`: tes kecil tampilan di `tools/`.
+- `npm run tes:draf`, `tes:kolom`, `tes:simpan`, `tes:menu`, `tes:pengaturan`, `tes:jam`, `tes:harga`, `tes:reset`, `tes:struk`, `tes:retur`, `tes:laporan`, `tes:scan`, `tes:angka`, `tes:bayar`, `tes:kosong`, `tes:daftar`: tes kecil tampilan di `tools/`.
   Modul yang memakai alias `@/` atau berakhiran `.tsx` dimuat lewat `tools/muat.mjs`.
 - Lihat tampilan tanpa Tauri: buka `http://localhost:1420` di browser biasa saat `npm run dev` atau `tauri dev` berjalan.
   `src/dev/tauriMock.ts` meniru backend dengan data contoh, hanya saat pengembangan dan hanya di luar jendela Tauri.
@@ -30,6 +30,7 @@ Layar kasir penjualan dan dialog Pembayaran (`BayarDialog`) sengaja menyusun ula
 lalu kembalian; kontrak `data-f` (mis. `tJmlBayar`, `tDP`, `cmbJenis`) tetap dipakai untuk fokus dan urutan Enter.
 Perilakunya tetap mengikuti aplikasi lama: kursor awal di Diskon %, Enter pindah sesuai TabIndex form VB, dan di penjualan
 Enter di Jml Bayar baru menyimpan kalau uangnya sudah cukup.
+"Lihat struk dulu" menampilkan struk **sebelum** notanya tersimpan (`pratinjau_penjualan` menghitungnya lalu membatalkan transaksinya); yang menyimpan adalah tombol di jendela struk itu.
 
 ### Peta file
 
@@ -179,6 +180,9 @@ banyak teks, jarak tepi yang tipis, garis tabel yang pudar, susunan yang tidak s
   jadi jangan menulisnya ulang per layar. Masuk ke sel = seluruh isi terpilih dan panah kiri/kanan pindah sel. Mengetik, Backspace/Delete,
   F2, atau klik pada sel yang sudah aktif masuk mode edit (`data-edit="1"`, cek dengan `sedangDiedit`); baru di mode itu panah menggeser kursor teks.
   Di layar transaksi (prop `onHapusBaris`), Delete pada sel yang belum diedit menghapus barangnya, seperti Toko Pro lama.
+- **Kursor setelah barang masuk**, seperti Toko Pro lama: di pembelian, order, retur per barang, opname, dan stok awal pindah ke kolom jumlah, dan Enter di sana kembali ke kolom kode.
+  Di penjualan tetap di kolom kode, kecuali pengaturan "Arahkan kursor ke kolom jumlah" menyala. Karena scan berikutnya bisa mendarat di kolom jumlah, layar baru yang memakai pola ini
+  wajib mengisi `onScanDiSel` di `EntryGrid` dan memberi `jumlah` di `NumInput`-nya, supaya barcode tidak menjadi jumlah (`penangkapScan` di `src/lib/scanner.ts`).
 - **Kolom tabel transaksi mengikuti aplikasi lama.** F10 melihat kolomnya (Satuan: daftar satuan; Kode yang terisi: ganti barang itu; lainnya: Cari Barang).
   Scan ulang di penjualan menambah jumlah di baris yang sama dengan satuan baris itu (`barisSama`).
 - **Elemen HTML bawaan yang Anda buat di skin modern wajib punya `data-slot`** (komponen shadcn sudah punya).
@@ -227,6 +231,14 @@ banyak teks, jarak tepi yang tipis, garis tabel yang pudar, susunan yang tidak s
   Laporan Nota Dibatalkan membaca awalan itu, jadi jangan mengubahnya.
 - **Arti kolom harga di `transaksidetil`** sama dengan Toko Pro lama, jadi nota lama dan baru dihitung dengan rumus yang sama: `hrgterjual` = harga yang dibayar per satuan jual,
   `disknilai` = harga normal dikurangi `hrgterjual` (minus kalau kasir menaikkan harga), `hrgjual` = harga normal dibagi isi. Baris pindahan berisi `konversi = 0`.
+- **Uang muka order** disimpan di `bayarlain2` dan `jmlbayar` hanya berisi tunainya, seperti Toko Pro lama. `TransInput.jmlbayar` dari layar masih berisi keduanya, dengan `uangmuka` sebagai bagiannya.
+- **Setelah perintah simpan berhasil, jangan menampilkan kesalahan dari pembacaan ulangnya.** Layar harus tetap dikosongkan dan menyebut bahwa notanya sudah tersimpan, supaya kasir tidak menyimpannya dua kali.
+- **Retur kemasan** boleh dalam satuan dasar (`dasar: true` di `ReturLine`). Kemasan yang kembali utuh dicatat sebagai kemasan. Rumus di `retur.rs` dan `src/lib/hitungRetur.ts` harus sama.
+- **Menghapus pelunasan** tidak mengubah kas di tanggal lama, tetapi menulis baris koreksi hari ini.
+- **Hak akses** berlaku untuk semua level: centang yang mati menutup menunya, juga untuk Manager. `MENU_TETAP` (sama di `auth.rs` dan `shell.ts`) selalu terbuka untuk Manager supaya toko tidak terkunci dari pengaturannya.
+  Layar atau laporan baru wajib punya entri di `menu.json`, supaya centangnya tersimpan; data lama melengkapinya sendiri (`isi_menu`).
+- **Dialog ubah data** membaca ulang datanya saat dibuka (`useDasar`) dan hanya mengirim isian yang berubah beserta nilai asalnya (`ubahan`, `MasterEdit.tsx`), supaya perubahan dari komputer lain tidak tertimpa.
+- **Kolom Export Data Barang** (`KOLOM_EXPORT` di `Master.tsx`) sama dengan `Template Data.xls` aplikasi lama dan harus tetap bisa diimpor lagi. Judul lain yang diterima ada di `judul_lain` (`impor.rs`).
 - **Stok akhir** = `stokawal + stokmasuk - stokkeluar + stokopname`. Jangan menghitungnya dari nota: nota pindahan tidak lengkap, karena sebagian kode barang pernah diganti atau dihapus.
 - **Satuan dengan harga sendiri** (`unitsOf` dan `hargaJual` di `src/format.ts`). Toko membuat satuan dengan nama bebas untuk harga warung, mis. HRW, BND10, BND20. Isinya bisa 1 barang atau lebih.
   Seperti aplikasi lama, harga satuan yang dipilih kasir selalu dipakai walaupun isinya 1. Isi 0 atau kosong dihitung 1 (di aplikasi lama penjualannya tidak mengurangi stok).

@@ -9,11 +9,12 @@ import { Label } from "@/components/ui/label";
 import { pilihSimpan } from "../../api/dialog";
 import { berkasApi } from "../../api/berkas";
 import { ModalFrame } from "../../vb/VbGrid";
+import { Built, excelLaporan, gridLaporan } from "./Preview";
 
 export type FormatEkspor = "text" | "excel" | "rtf" | "pdf" | "html";
-/** Isi menu Ekspor seperti aslinya (LblMenuPopUp 0 sampai 4). */
+/** Isi menu Ekspor seperti aslinya (LblMenuPopUp 0 sampai 4). PDF dibuat lewat jendela cetak, jadi namanya bukan "Ekspor". */
 export const MENU_EKSPOR: [FormatEkspor, string][] = [
-  ["text", "Ekspor ke Text"], ["excel", "Ekspor ke Excel"], ["rtf", "Ekspor ke RTF"], ["pdf", "Ekspor ke PDF"], ["html", "Ekspor ke HTML"],
+  ["text", "Ekspor ke Text"], ["excel", "Ekspor ke Excel"], ["rtf", "Ekspor ke RTF"], ["pdf", "Cetak ke PDF"], ["html", "Ekspor ke HTML"],
 ];
 
 export interface OpsiText { pemisahKolom: string; pemisahHalaman: string; lewatiKosong: boolean; unicode: boolean }
@@ -49,15 +50,16 @@ export function buatRtf(kop: string[], grid: string[][]): string {
 }
 
 /** Simpan hasil ekspor sebagai file baru di folder Documents. Mengembalikan alamat file. */
-export async function simpanEkspor(format: Exclude<FormatEkspor, "pdf">, judul: string, kop: string[], grid: string[][], path?: string, o?: OpsiText): Promise<string> {
+export async function simpanEkspor(format: Exclude<FormatEkspor, "pdf">, judul: string, kop: string[], built: Built, path?: string, o?: OpsiText): Promise<string> {
   const extBaru = format === "text" ? "txt" : format === "excel" ? "xlsx" : format;
   const dasar = path ?? (await berkasApi.eksporNama(judul, extBaru));
   const ganti = (ext: string) => dasar.replace(/\.[^./\\]+$/, `.${ext}`);
-  if (format === "text") return berkasApi.simpanFile(ganti("txt"), buatText(kop, grid, o ?? { pemisahKolom: ";", pemisahHalaman: "", lewatiKosong: true, unicode: true }));
+  if (format === "text") return berkasApi.simpanFile(ganti("txt"), buatText(kop, gridLaporan(built), o ?? { pemisahKolom: ";", pemisahHalaman: "", lewatiKosong: true, unicode: true }));
   if (format === "excel") {
-    const baris = [...kop.map((k) => [k]), [""], ...grid.filter((b) => b.some((x) => x.trim() !== ""))];
-    return berkasApi.simpanXlsx(ganti("xlsx"), "Laporan", [], [], baris);
+    const x = excelLaporan(built);
+    return berkasApi.simpanXlsxLaporan(ganti("xlsx"), kop, x.lebar, x.baris);
   }
+  const grid = gridLaporan(built);
   const ext = format === "html" ? "html" : "rtf";
   const isi = format === "html" ? buatHtml(judul, kop, grid) : buatRtf(kop, grid);
   return invoke<string>("simpan_laporan", { path: ganti(ext), isi });

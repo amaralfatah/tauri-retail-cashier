@@ -13,7 +13,8 @@ import { PilihanPeran, terapkanPeran, type IsianPeran } from "../components/Pili
 import { SambungBatal, useIzinPusat } from "../components/PilihPusat";
 import { tandaiFotoLama } from "../lib/fotoLama";
 import { muatStatusPusat, useStatusPusat } from "../lib/statusPusat";
-import { lupakanPengaturanLama, pilihanDiganti, terapkanPengaturanLama } from "./localSettings";
+import { lupakanPengaturanLama } from "./localSettings";
+import { kalimatPengaturan, pakaiPengaturanLama, type NasibPengaturan } from "./pengaturanLama";
 
 /** Penanda: Toko Pro lama sudah dikonfirmasi sebagai komputer kasir dan sedang menunggu Pusat siap (rancangan 8.5). */
 const KUNCI_MENUNGGU = "tokopro.menungguPusat";
@@ -26,29 +27,6 @@ const angka = (n: number) => n.toLocaleString("id-ID");
 const MASA_TUNGGU_PUSAT_MS = 45_000;
 /** Cermin `MAKS_TERIMA_OTOMATIS` di Rust: komputer kasir yang diterima tanpa kode dalam satu masa terima. */
 const MAKS_OTOMATIS = 10;
-
-/** Nasib pengaturan Toko Pro lama: dipakai, sudah dipakai sebelumnya, atau tidak bisa dibaca. */
-type NasibPengaturan = { status: "dipakai" | "sebelumnya" | "gagal"; diganti: string[] };
-
-/** Baca pengaturan lama dan terapkan. Yang dilaporkan hanya yang benar-benar terjadi, termasuk pilihan yang diganti. */
-async function pakaiPengaturanLama(peran: "pusat" | "kasir"): Promise<{ kv: Record<string, string>; fotoFolder: string | null; nasib: NasibPengaturan }> {
-  let p: Awaited<ReturnType<typeof lama.pengaturan>> = { ada: false };
-  try { p = await lama.pengaturan(); } catch { /* dilaporkan sebagai tidak bisa dibaca */ }
-  if (!p.ada) return { kv: {}, fotoFolder: null, nasib: { status: "gagal", diganti: [] } };
-  const kv = p.nilai ?? {};
-  const diganti = pilihanDiganti(kv, peran).map((d) => `${d.nama} menjadi ${d.jadi} (dulu ${d.dulu || "kosong"})`);
-  const terapan = terapkanPengaturanLama(kv, peran);
-  return { kv, fotoFolder: p.fotoFolder ?? null, nasib: terapan ? { status: "dipakai", diganti } : { status: "sebelumnya", diganti: [] } };
-}
-
-/** Kalimat ringkasan yang jujur tentang pengaturan struk dan kasir dari Toko Pro lama. */
-function kalimatPengaturan(n: NasibPengaturan): string {
-  if (n.status === "gagal") return "Pengaturan struk dan kasir dari Toko Pro lama belum bisa dibaca, jadi komputer ini memakai pengaturan bawaan. Atur di menu Pengaturan.";
-  if (n.status === "sebelumnya") return "Pengaturan struk dan kasir dari Toko Pro lama sudah dipindahkan sebelumnya.";
-  return n.diganti.length > 0
-    ? "Pengaturan struk dan kasir dari Toko Pro lama sudah dipakai di sini. Sebagian pilihan lama tidak ada lagi di KasirJet, jadi diganti. Periksa di menu Pengaturan."
-    : "Pengaturan struk dan kasir dari Toko Pro lama sudah dipakai di sini.";
-}
 
 type Layar =
   | { jenis: "memuat" }

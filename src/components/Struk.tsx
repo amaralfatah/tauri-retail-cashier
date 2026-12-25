@@ -147,6 +147,7 @@ const barisNilai = (label: string, nilai: string, lebar: number) => barisKolom([
  */
 export function strukTeks(trans: { header: Row; detail: Row[] }, setting: Row | null, opsi: { cetakUlang?: boolean } = {}): string {
   const h = trans.header;
+  if (h.kode === "TB") return notaBeliTeks(trans, setting);
   const s = setting ?? {};
   const kecil = kertasStruk().kolom <= 32;
   const ulang = !!opsi.cetakUlang;
@@ -227,8 +228,9 @@ export function strukTeks(trans: { header: Row; detail: Row[] }, setting: Row | 
     L.push(...barisNilai(kecil ? `${kiriVb(`       ${ppn}`, 19)}: ` : `${kiriVb(`            ${ppn}`, 25)}:`, rp(h.ppnnilai), W));
   }
   baris("total", rp(h.totaltrans));
-  const uangMuka = Number(h.uangmuka) || 0;
-  const tunai = h.tunaibayar != null ? Number(h.tunaibayar) || 0 : (Number(h.jmlbayar) || 0) - uangMuka;
+  // Uang muka order di BAYARLAIN2 dan tunainya di JMLBAYAR, seperti nota Toko Pro lama.
+  const uangMuka = Number(h.bayarlain2) || 0;
+  const tunai = Number(h.jmlbayar) || 0;
   const nonTunai = Number(h.bayarlain1) || 0;
   const sisa = Number(h.sisa) || 0;
   if (uangMuka) baris("dp", rp(uangMuka));
@@ -257,6 +259,34 @@ export function strukTeks(trans: { header: Row; detail: Row[] }, setting: Row | 
   if (String(s.footer2 ?? "")) L.push(tengah(s.footer2));
   // Garis penutup lalu empat baris kosong untuk jarak sobek, seperti aslinya.
   L.push(garis, "", "", "", "", "");
+  return L.join("\n");
+}
+
+/** Isi nota pembelian sebagai teks monospasi, untuk cetak langsung dan dialog cetak. */
+export function notaBeliTeks(trans: { header: Row; detail: Row[] }, setting: Row | null): string {
+  const h = trans.header;
+  const s = setting ?? {};
+  const { tengah, dua, garis } = pembantuTeks(kertasStruk().kolom);
+  const L: string[] = [];
+  if (s.namausaha) L.push(tengah(s.namausaha));
+  if (s.alamat) L.push(tengah(`${s.alamat}${s.kota ? `, ${s.kota}` : ""}`));
+  L.push(tengah("PEMBELIAN"));
+  L.push(garis, dua(h.notrans, tglID(h.tgltrans)), dua("Supplier", h.namapemasok || "Tunai"), dua("Petugas", h.namakasir), garis);
+  for (const d of trans.detail) {
+    L.push(String(d.namabarang ?? ""));
+    L.push(dua(`${qty(d.jmljual)} ${d.satuanjual} x ${rp(d.hrgterjual)}`, rp(Number(d.jmljual) * Number(d.hrgterjual))));
+  }
+  L.push(garis);
+  if (Number(h.diskonnilai) || Number(h.biaya)) L.push(dua("Jumlah", rp(h.jmltrans)));
+  if (Number(h.diskonnilai)) L.push(dua("Diskon", rp(h.diskonnilai)));
+  if (Number(h.biaya)) L.push(dua("Biaya lain", rp(h.biaya)));
+  L.push(dua("TOTAL", rp(h.totaltrans)), dua("Dibayar", rp(h.jmlbayar)));
+  const sisa = Number(h.sisa) || 0;
+  if (sisa < 0) {
+    L.push(dua("Hutang", rp(-sisa)));
+    if (h.tgljthtempo) L.push(dua("Jatuh tempo", tglID(h.tgljthtempo)));
+  } else L.push(dua("Kembali", rp(sisa)));
+  if (h.catatan) L.push(String(h.catatan));
   return L.join("\n");
 }
 

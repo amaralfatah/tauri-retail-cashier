@@ -166,7 +166,7 @@ impl LapFilter {
     }
 }
 
-/// Syarat nota (?1..?8). `pemasok` = kolom yang dicocokkan dengan ?7.
+/// Syarat nota (?1..?8). `pemasok` = kolom yang dicocokkan dengan ?7. Kode dicocokkan tanpa membedakan huruf besar dan kecil, seperti Toko Pro.
 fn syarat_nota(kode: &str, pemasok: &str) -> String {
     syarat_nota_tgl(kode, pemasok, "t.tgltrans")
 }
@@ -181,8 +181,8 @@ fn syarat_nota_kode(kondisi_kode: &str, pemasok: &str, tgl: &str) -> String {
     format!(
         "{kondisi_kode} AND {tgl} BETWEEN ?1 AND ?2
          AND (?3 = '' OR t.notrans LIKE '%' || ?3 || '%')
-         AND (?4 = '' OR t.kodekaryawan = ?4) AND (?5 = '' OR t.kodesales = ?5)
-         AND (?6 = '' OR t.kodepelanggan = ?6) AND (?7 = '' OR {pemasok} = ?7)
+         AND (?4 = '' OR UPPER(t.kodekaryawan) = UPPER(?4)) AND (?5 = '' OR UPPER(t.kodesales) = UPPER(?5))
+         AND (?6 = '' OR UPPER(t.kodepelanggan) = UPPER(?6)) AND (?7 = '' OR UPPER({pemasok}) = UPPER(?7))
          AND (?8 = '' OR t.carabayar = ?8)"
     )
 }
@@ -191,7 +191,7 @@ fn syarat_nota_kode(kondisi_kode: &str, pemasok: &str, tgl: &str) -> String {
 const SYARAT_BARANG: &str = "(?9 = '' OR d.kodebarang LIKE '%' || ?9 || '%')
          AND (?10 = '' OR b.barcode LIKE '%' || ?10 || '%' OR b.barcode2 LIKE '%' || ?10 || '%')
          AND (?11 = '' OR d.namabarang LIKE '%' || ?11 || '%')
-         AND (?12 = '' OR b.kodekelompok = ?12) AND (?13 = '' OR b.kodekategori = ?13)";
+         AND (?12 = '' OR UPPER(b.kodekelompok) = UPPER(?12)) AND (?13 = '' OR UPPER(b.kodekategori) = UPPER(?13))";
 
 const NAMA_NOTA: &str = "COALESCE(p.namapelanggan, '') AS namapelanggan, COALESCE(s.namapemasok, '') AS namapemasok,
         COALESCE(k.namakaryawan, '') AS namakasir, COALESCE(sl.namakaryawan, '') AS namasales";
@@ -212,7 +212,7 @@ pub fn lap_query(conn: &rusqlite::Connection, jenis: &str, f: &LapFilter) -> Res
             let urut = if jenis == "jual_barang" { "d.kodebarang, t.tgltrans, t.notrans" } else { "t.tgltrans, t.notrans, d.nourut" };
             let sql = format!(
                 "SELECT t.notrans, t.tgltrans, t.catatan, t.totaltrans, t.diskonnilai, t.biaya, t.jmlbayar, t.sisa,
-                        t.carabayar, t.bayarlain1, t.ketbayarlain1, t.kartu, t.norefkartu, {NAMA_NOTA},
+                        t.carabayar, t.bayarlain1, t.ketbayarlain1, t.bayarlain2, t.kartu, t.norefkartu, {NAMA_NOTA},
                         d.nourut, d.kodebarang, d.namabarang, d.satuanjual, d.jmljual, d.hrgterjual,
                         d.jmljual * d.hrgterjual AS subtotal,
                         CASE WHEN d.jmljual > 0 THEN d.hrgbeli * d.jml / d.jmljual ELSE d.hrgbeli END AS hrgbelij,
@@ -229,7 +229,7 @@ pub fn lap_query(conn: &rusqlite::Connection, jenis: &str, f: &LapFilter) -> Res
         "jual_head" | "beli_head" => {
             let kode = if jenis == "jual_head" { "TJ" } else { "TB" };
             let sql = format!(
-                "SELECT t.notrans, t.tgltrans, t.totaltrans, t.diskonnilai, {NAMA_NOTA},
+                "SELECT t.notrans, t.tgltrans, t.totaltrans, t.diskonnilai, COALESCE(t.kodepemasok, '') AS kodepemasok, {NAMA_NOTA},
                         (SELECT COALESCE(SUM(d.jmljual * d.hrgterjual - d.hrgbeli * d.jml), 0) FROM transaksidetil d WHERE d.notrans = t.notrans)
                           - COALESCE(t.diskonnilai, 0) AS laba
                  FROM transaksi t {JOIN_NOTA}
@@ -240,13 +240,14 @@ pub fn lap_query(conn: &rusqlite::Connection, jenis: &str, f: &LapFilter) -> Res
         }
         "piutang" | "hutang" => {
             let sql = "SELECT h.nopiutang, h.noreftrans, h.jthtempo, h.jmlpiutang, h.jmlterbayar, h.kekurangan,
-                              COALESCE(p.namapelanggan, s.namapemasok, '') AS nama
+                              COALESCE(p.namapelanggan, s.namapemasok, '') AS nama,
+                              COALESCE(CASE WHEN ?3 = 'Piutang' THEN h.kodepelanggan ELSE h.kodepemasok END, '') AS kodekontak
                        FROM trkartupiutang h
                        LEFT JOIN mdpelanggan p ON p.kodepelanggan = h.kodepelanggan
                        LEFT JOIN mdpemasok s ON s.kodepemasok = h.kodepemasok
                        WHERE (h.jenis = ?3 OR h.kode IN (SELECT value FROM json_each(?6))) AND h.jthtempo BETWEEN ?1 AND ?2
-                         AND (?4 = '' OR h.kodepelanggan = ?4) AND (?5 = '' OR h.kodepemasok = ?5)
-                       ORDER BY nama, h.jthtempo";
+                         AND (?4 = '' OR UPPER(h.kodepelanggan) = UPPER(?4)) AND (?5 = '' OR UPPER(h.kodepemasok) = UPPER(?5))
+                       ORDER BY kodekontak, h.jthtempo";
             let (jns, kodes) = if jenis == "piutang" { ("Piutang", "[\"PS\"]") } else { ("Hutang", "[\"HS\",\"HP\"]") };
             rows(conn, sql, rusqlite::params![f.dari, f.sampai, jns, f.pelanggan, f.pemasok, kodes])
         }
@@ -267,9 +268,9 @@ pub fn lap_query(conn: &rusqlite::Connection, jenis: &str, f: &LapFilter) -> Res
         ),
         "jual_sales" => {
             let sql = format!(
-                "SELECT t.notrans, t.tgltrans, t.totaltrans, {NAMA_NOTA}
+                "SELECT t.notrans, t.tgltrans, t.totaltrans, COALESCE(t.kodesales, '') AS kodesales, {NAMA_NOTA}
                  FROM transaksi t {JOIN_NOTA}
-                 WHERE {} ORDER BY namasales, t.kodesales, t.tgltrans, t.notrans",
+                 WHERE {} ORDER BY COALESCE(t.kodesales, ''), t.tgltrans, t.notrans",
                 syarat_nota("TJ", "t.kodepemasok")
             );
             rows(conn, &sql, p(8))
@@ -292,7 +293,8 @@ pub fn lap_query(conn: &rusqlite::Connection, jenis: &str, f: &LapFilter) -> Res
                  FROM transaksi t JOIN transaksidetil d ON d.notrans = t.notrans
                  LEFT JOIN mdbarang b ON b.kodebarang = d.kodebarang {JOIN_NOTA}
                  WHERE {} AND {SYARAT_BARANG}{status} ORDER BY {tgl}, t.notrans, d.nourut",
-                syarat_nota_tgl(kode, "t.kodepemasok", tgl)
+                // Nota opname tidak punya supplier; yang disaring supplier barangnya (`mdbarang.kodepemasok` di Toko Pro).
+                syarat_nota_tgl(kode, if jenis == "opname" { "b.kodepemasok" } else { "t.kodepemasok" }, tgl)
             );
             rows(conn, &sql, p(13))
         }
@@ -308,7 +310,7 @@ pub fn lap_query(conn: &rusqlite::Connection, jenis: &str, f: &LapFilter) -> Res
                        LEFT JOIN mdkaryawan k ON k.kodekaryawan = dt.kodekaryawan
                        WHERE (h.jenis = ?3 OR h.kode IN (SELECT value FROM json_each(?6))) AND COALESCE(h.nopiutang,'') <> ''
                          AND h.jthtempo BETWEEN ?1 AND ?2
-                         AND (?4 = '' OR h.kodepelanggan = ?4) AND (?5 = '' OR h.kodepemasok = ?5)
+                         AND (?4 = '' OR UPPER(h.kodepelanggan) = UPPER(?4)) AND (?5 = '' OR UPPER(h.kodepemasok) = UPPER(?5))
                        ORDER BY h.nopiutang, dt.tglbayar";
             let (jns, kodes) = if jenis == "pelunasan_piutang" { ("Piutang", "[\"PS\"]") } else { ("Hutang", "[\"HS\",\"HP\"]") };
             rows(conn, sql, rusqlite::params![f.dari, f.sampai, jns, f.pelanggan, f.pemasok, kodes])
@@ -322,7 +324,7 @@ pub fn lap_query(conn: &rusqlite::Connection, jenis: &str, f: &LapFilter) -> Res
                  FROM transaksi t JOIN transaksidetil d ON d.notrans = t.notrans
                  LEFT JOIN mdbarang b ON b.kodebarang = d.kodebarang
                  WHERE {} AND {SYARAT_BARANG} AND COALESCE(d.kodebarang,'') <> ''
-                   AND (?14 = '' OR b.jenis = ?14) AND (?15 = '' OR b.kodesatuan = ?15)
+                   AND (?14 = '' OR b.jenis = ?14) AND (?15 = '' OR UPPER(b.kodesatuan) = UPPER(?15))
                    AND (?16 = '' OR (?16 = 'Aktif' AND COALESCE(b.aktif,1) = 1) OR (?16 = 'Tidak aktif' AND COALESCE(b.aktif,1) = 0))
                    AND (?17 = '' OR b.stokakhir >= CAST(?17 AS REAL)) AND (?18 = '' OR b.stokakhir <= CAST(?18 AS REAL))
                  GROUP BY d.kodebarang ORDER BY {nilai} DESC, d.kodebarang",
@@ -385,7 +387,7 @@ pub fn laporan_data(db: &Db, jenis: String, filter: LapFilter) -> Res<Vec<Value>
 
 /// Data Analytic Dashboard (FrmZDashboard). `tgl` = hari ini (yyyy-mm-dd). Rentang dan rumus mengikuti aplikasi lama:
 /// - Laba = jumlah (HRGJUAL - HRGBELI) x JML dari TRANSAKSIDETIL penjualan (TJ), tanpa diskon.
-/// - Kartu rata-rata: tanggal >= hari ini - 30 hari, dibagi 30. Kartu hari ini: tanggal = hari ini.
+/// - Kartu rata-rata: 30 hari penuh sebelum hari ini, dibagi 30. Hari ini belum selesai, jadi tidak ikut. Kartu hari ini: tanggal = hari ini.
 /// - Grafik 1: penjualan 15 hari terakhir tanpa hari ini, hanya hari yang ada datanya.
 /// - Grafik 2: penjualan per hari dalam minggu (Minggu = 0), 31 hari tanpa hari ini.
 /// - Grafik 3: laba harian, 31 hari tanpa hari ini, hanya hari yang ada datanya.
@@ -395,10 +397,10 @@ pub fn laporan_data(db: &Db, jenis: String, filter: LapFilter) -> Res<Vec<Value>
 pub fn dashboard_query(conn: &rusqlite::Connection, tgl: &str) -> Res<Value> {
     let laba = "((d.hrgjual - d.hrgbeli) * d.jml)";
     let satu = |sql: &str, p: &[&dyn rusqlite::ToSql]| -> Res<f64> { conn.query_row(sql, p, |r| r.get(0)).map_err(e) };
-    let rata_jual = satu("SELECT COALESCE(SUM(totaltrans),0)/30.0 FROM transaksi WHERE kode='TJ' AND tgltrans >= date(?1,'-30 days')", &[&tgl])?;
+    let rata_jual = satu("SELECT COALESCE(SUM(totaltrans),0)/30.0 FROM transaksi WHERE kode='TJ' AND tgltrans >= date(?1,'-30 days') AND tgltrans < ?1", &[&tgl])?;
     let hari_jual = satu("SELECT COALESCE(SUM(totaltrans),0) FROM transaksi WHERE kode='TJ' AND tgltrans = ?1", &[&tgl])?;
     let rata_laba = satu(
-        &format!("SELECT COALESCE(SUM({laba}),0)/30.0 FROM transaksi t JOIN transaksidetil d ON d.notrans=t.notrans WHERE t.kode='TJ' AND d.kode='TJ' AND t.tgltrans >= date(?1,'-30 days')"),
+        &format!("SELECT COALESCE(SUM({laba}),0)/30.0 FROM transaksi t JOIN transaksidetil d ON d.notrans=t.notrans WHERE t.kode='TJ' AND d.kode='TJ' AND t.tgltrans >= date(?1,'-30 days') AND t.tgltrans < ?1"),
         &[&tgl],
     )?;
     let hari_laba = satu(

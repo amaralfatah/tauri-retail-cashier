@@ -6,7 +6,7 @@ use crate::database::{backup_bergilir, backup_ke, folder_bawaan, hanya_manager, 
 use crate::db::{e, rows, to_json, Db, Res};
 use crate::kas::hitung_ulang_saldo;
 use crate::trans::rupiah;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, Transaction};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -290,11 +290,11 @@ fn hapus_retur(tx: &Connection, notrans: &str, kode: &str) -> Res<()> {
     Ok(())
 }
 
-/// Hapus satu pembayaran piutang/hutang (kunci "XID123"): kartu kembali terbuka.
-/// Kas pelunasan ditulis `pelunasan.rs` tanpa nomor referensi (seperti aplikasi lama), satu baris untuk seluruh pelunasan.
-/// Isi prosedur hapus aslinya tidak terbaca, jadi kas dicari lewat tanda yang benar-benar ditulis:
-/// kategori, tanggal, kontak, awal keterangan, dan jumlah. Kalau barisnya mencakup beberapa kartu, jumlahnya dikurangi.
-fn hapus_pelunasan(tx: &Connection, xid: i64) -> Res<()> {
+/// Hapus satu pembayaran piutang/hutang (kunci "XID123"): kartu kembali terbuka, dan kas mendapat baris koreksi bertanggal hari ini
+/// seperti Toko Pro lama (0x855964). Kas di tanggal pelunasannya tidak berubah, karena laporannya mungkin sudah dicetak.
+/// Koreksi hanya ditulis kalau uang pelunasannya memang ada di kas. Kas pelunasan tidak menyimpan nomor kartunya, jadi dicari lewat tanda
+/// yang ditulis `pelunasan.rs`: kategori, tanggal, kontak, awal keterangan, dan jumlah.
+fn hapus_pelunasan(tx: &Transaction, user: &User, xid: i64) -> Res<()> {
     let (no, tgl, jml, catatan, jenis): (String, String, f64, String, String) = tx
         .query_row(
             "SELECT d.nopiutang, COALESCE(d.tglbayar,''), COALESCE(d.jmlbayar,0), COALESCE(d.catatan,''), COALESCE(k.jenis,'')
@@ -317,32 +317,36 @@ fn hapus_pelunasan(tx: &Connection, xid: i64) -> Res<()> {
         .map_err(e)?;
     let awal = format!("{label} {kode_kontak}-");
     // Kas versi lama memakai nomor kartu sebagai referensi dan kategori "Pelunasan ...".
-    let kas: Option<(i64, f64)> = tx
+    let ada_di_kas: i64 = tx
         .query_row(
             &format!(
-                "SELECT idkas, COALESCE({kolom},0) FROM keuangan
+                "SELECT COUNT(*) FROM keuangan
                  WHERE tglkas = ?3 AND COALESCE({kolom},0) > ?4 - 0.005 AND (
                      (noreftrans = '' AND kategori = ?1 AND kodekontak = ?5 AND instr(keterangan, ?2) = 1)
-                  OR (noreftrans = ?6 AND kategori = ?7 AND ABS(COALESCE(masuk,0) + COALESCE(keluar,0) - ?4) < 0.005))
-                 ORDER BY idkas DESC LIMIT 1"
+                  OR (noreftrans = ?6 AND kategori = ?7 AND ABS(COALESCE(masuk,0) + COALESCE(keluar,0) - ?4) < 0.005))"
             ),
             params![kategori, awal, tgl, jml, kode_kontak, no, if hutang { "Pelunasan hutang" } else { "Pelunasan piutang" }],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| r.get(0),
         )
-        .ok();
-    if let Some((idkas, ada)) = kas {
-        if ada - jml < 0.005 {
-            tx.execute("DELETE FROM keuangan WHERE idkas = ?1", params![idkas]).map_err(e)?;
-        } else {
-            tx.execute(&format!("UPDATE keuangan SET {kolom} = ROUND({kolom} - ?1, 2) WHERE idkas = ?2"), params![jml, idkas]).map_err(e)?;
-        }
+        .map_err(e)?;
+    if ada_di_kas > 0 {
+        let nama_kontak = crate::trans::nama(
+            tx,
+            if hutang { "SELECT namapemasok FROM mdpemasok WHERE kodepemasok = ?1" } else { "SELECT namapelanggan FROM mdpelanggan WHERE kodepelanggan = ?1" },
+            &kode_kontak,
+        );
+        let hari_ini: String = tx.query_row("SELECT date('now','localtime')", [], |r| r.get(0)).map_err(e)?;
+        crate::trans::insert_kas(
+            tx, user, &hari_ini, if hutang { "Masuk" } else { "Keluar" }, kategori, "", (&kode_kontak, &nama_kontak), jml,
+            &format!("Koreksi {label} {kode_kontak}-{nama_kontak} ({no})"),
+        )?;
     }
     Ok(())
 }
 
 /// Hapus beberapa transaksi sekaligus. Semuanya batal kalau ada satu yang tidak boleh dihapus.
 /// Entri berkunci "XID<nomor>" adalah pembayaran piutang/hutang, selain itu nomor transaksi.
-pub fn hapus_transaksi(conn: &mut Connection, daftar: &[String], folder: &Path) -> Res<Value> {
+pub fn hapus_transaksi(conn: &mut Connection, user: &User, daftar: &[String], folder: &Path) -> Res<Value> {
     if daftar.is_empty() {
         return Err("Pilih dulu transaksi yang akan dihapus.".into());
     }
@@ -350,7 +354,7 @@ pub fn hapus_transaksi(conn: &mut Connection, daftar: &[String], folder: &Path) 
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(e)?;
     for no in daftar {
         match no.strip_prefix(AWAL_KUNCI_BAYAR).and_then(|n| n.parse::<i64>().ok()) {
-            Some(xid) => hapus_pelunasan(&tx, xid)?,
+            Some(xid) => hapus_pelunasan(&tx, user, xid)?,
             None => hapus_satu(&tx, no)?,
         }
     }
@@ -609,10 +613,11 @@ pub fn alat_daftar_transaksi(db: &Db, session: &Session, jenis: String, no: Stri
 
 #[perintah]
 pub fn alat_hapus_transaksi(k: &Konteks, db: &Db, session: &Session, daftar: Vec<String>, folder: Option<String>) -> Res<Value> {
-    hanya_manager(&session.user()?)?;
+    let user = session.user()?;
+    hanya_manager(&user)?;
     let mut conn = db.lock()?;
     let f = folder_aman(k, &conn, folder.as_deref())?;
-    hapus_transaksi(&mut conn, &daftar, &f)
+    hapus_transaksi(&mut conn, &user, &daftar, &f)
 }
 
 #[perintah]

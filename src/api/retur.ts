@@ -1,16 +1,18 @@
 import { invoke } from "@/lib/panggil";
 import type { Row, TransItem } from "../api";
 
-export interface ReturSumber { header: Row; detail: Row[]; piutang_terbuka?: number }
+export interface ReturSumber { header: Row; detail: Row[]; piutang_terbuka?: number; /** Bagian harga setelah diskon seluruh nota. */ faktor?: number }
+/** `dasar`: jumlahnya dalam satuan dasar, bukan satuan yang dijual. */
+export interface ReturBaris { nourut: number; jml: number; dasar?: boolean }
 export interface ReturHasil { notrans: string; total: number; dipotong: number; kas: number }
 
 export const returApi = {
   sumber: (notrans: string, kode: "TJ" | "TB") => invoke<ReturSumber>("get_retur_sumber", { notrans, kode }),
-  simpanJual: (input: { tgl: string; asal: string; catatan: string; items: { nourut: number; jml: number }[]; potong_piutang?: boolean; kodekasir?: string }) =>
+  simpanJual: (input: { tgl: string; asal: string; catatan: string; items: ReturBaris[]; potong_piutang?: boolean; kodekasir?: string }) =>
     invoke<ReturHasil>("save_retur_jual", { input }),
-  simpanBeli: (input: { tgl: string; asal: string; catatan: string; items: { nourut: number; jml: number }[]; kodekasir?: string }) =>
+  simpanBeli: (input: { tgl: string; asal: string; catatan: string; items: ReturBaris[]; kodekasir?: string }) =>
     invoke<ReturHasil>("save_retur_beli", { input }),
-  simpanBeliBarang: (input: { tgl: string; kodepemasok: string; catatan: string; items: TransItem[]; kodekasir?: string }) =>
+  simpanBeliBarang: (input: { tgl: string; /** Kosong = Tunai. */ kodepemasok: string; kodesales: string; catatan: string; items: TransItem[]; kodekasir?: string }) =>
     invoke<ReturHasil>("save_retur_beli_barang", { input }),
 };
 

@@ -545,3 +545,28 @@ fn direktur_menjadi_manager_kalau_toko_belum_punya_manager_aktif() {
     assert_eq!(level("('a','Direktur',1), ('b','Manager',0)"), ["Manager", "Manager"], "Manager yang tidak aktif tidak bisa masuk");
     assert_eq!(level("('a','Supervisor',1)"), ["Admin"]);
 }
+
+#[test]
+fn centang_mati_manager_dihapus_saat_centangnya_mulai_dipakai() {
+    let dir = Dir::new();
+    let p = dir.0.join("v8.db");
+    {
+        let c = Connection::open(&p).unwrap();
+        c.execute_batch(db::SCHEMA).unwrap();
+        c.execute_batch(
+            "INSERT INTO mduser (iduser, \"level\", aktif) VALUES ('Bos','Manager',1), ('Ani','Kasir',1), ('ADMIN','Manager',1), ('admin','Admin',1);
+             INSERT INTO mdusermenu (iduser, idmenu, akses) VALUES ('admin','m1',0), ('BOS','m1',0), ('Bos','m2',1), ('Ani','m1',0), ('Ani','m2',1);
+             PRAGMA user_version = 8;",
+        )
+        .unwrap();
+    }
+    let isi = |c: &Connection| -> Vec<String> {
+        c.prepare("SELECT iduser || '|' || idmenu || '|' || akses FROM mdusermenu ORDER BY iduser, idmenu").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    for _ in 0..2 {
+        let c = db::open(&p).unwrap();
+        assert_eq!(ver(&c), migrasi::versi_terbaru());
+        assert_eq!(isi(&c), ["Ani|m1|0", "Ani|m2|1", "Bos|m2|1", "admin|m1|0"], "akun Admin senama tidak ikut dilonggarkan");
+        c.execute_batch("PRAGMA user_version = 8").unwrap();
+    }
+}

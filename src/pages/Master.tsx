@@ -10,7 +10,7 @@ import { formCaption } from "../vb/VbForm";
 import { BELUM_ADA, GridCol, ToolItem, useMsgBox, useTopEscape, VbGrid, VbToolbar } from "../vb/VbGrid";
 import { BarangEdit, PartyEdit, SimpleEdit } from "./MasterEdit";
 import { FilterVal, FilterWindow, matchFilter } from "./MasterFilter";
-import { useDaftarFile } from "./daftarFile";
+import { OpsiDaftar, useDaftarFile } from "./daftarFile";
 import { ImportFoto } from "./fotoBarang";
 import { PoinMember } from "./Poin";
 import { RiwayatStok } from "./RiwayatStok";
@@ -33,6 +33,28 @@ const stokAkhir: Col = {
   },
 };
 const status: Col = { title: "Status", width: 75, render: statusText };
+
+/** Angka polos untuk file Excel (koma desimal), supaya terbaca sebagai angka dan bisa diimpor lagi. */
+const angkaFile = (v: unknown) => String(Number(v) || 0).replace(".", ",");
+const isi = (title: string, key: string): Col => ({ title, width: 80, render: (r) => String(r[key] ?? "") });
+const nilai = (title: string, key: string): Col => ({ title, width: 80, align: "right", render: (r) => angkaFile(r[key]) });
+
+/**
+ * Kolom Export Data Barang: judul dan urutannya sama dengan lembar "Barang" di template Toko Pro lama, jadi hasilnya bisa langsung dipakai di Import Excel.
+ * STOKAWAL berisi stok saat ini. `src-tauri/src/tests_sistem.rs` menguji susunan yang sama; ubah keduanya bersama.
+ */
+const KOLOM_EXPORT: Col[] = [
+  isi("KODE", "kodebarang"), isi("NAMA", "namabarang"), isi("BARCODE", "barcode"), isi("KELOMPOK", "kodekelompok"), isi("KATEGORI", "kodekategori"), isi("SUPPLIER", "kodepemasok"),
+  isi("SATUAN", "kodesatuan"), isi("RAK", "rak"), nilai("HRGBELI", "hrgbeli"), nilai("HRGJUAL", "hrgjual"), nilai("STOKAWAL", "stokakhir"), nilai("STOKMIN", "stokmin"), nilai("STOKMAX", "stokmax"),
+  ...[1, 2, 3, 4, 5].map((n) => nilai(`HRG LEVEL${n}`, `hrglevel${n}`)),
+];
+
+/** Kolom Cetak Data Barang, seperti laporan Daftar Barang di Toko Pro lama: tanpa harga beli, supaya aman dibawa ke rak. */
+const KOLOM_CETAK: Col[] = [
+  { ...no, width: 30 }, t("Kode", 95, "kodebarang"), t("Nama Barang", 230, "namabarang"), t("Satuan", 55, "kodesatuan"),
+  { ...stok("Stok Awal", "stokawal"), width: 62 }, { ...stok("Masuk", "stokmasuk"), width: 62 }, { ...stok("Keluar", "stokkeluar"), width: 62 },
+  { ...stok("Opname", "stokopname"), width: 62 }, { ...stok("Stok Akhir", "stokakhir"), width: 62 },
+];
 
 interface MdCfg { form: string; title: string; cols: Col[]; actions: string[]; cari: string[]; placeholder: string; labelCari: string }
 const CFG: Record<string, MdCfg> = {
@@ -227,7 +249,21 @@ function MdList({ table }: { table: MasterTable }) {
     if (!current) return msg.alert("Pilih dulu pelanggan yang akan dicek poinnya.");
     setPoinKode(current[key]);
   };
-  const file = useDaftarFile(formCaption(cfg.form), cols, rows, msg, cfg.title[0].toUpperCase() + cfg.title.slice(1));
+  const cetakBarang = useMemo<OpsiDaftar<Row>>(() => {
+    const katMap = new Map(kategori.map((k) => [String(k.kodekategori ?? ""), String(k.namakategori ?? "")]));
+    const nama = (kode: unknown, peta: Map<string, string>, kosong: string) => peta.get(String(kode ?? "")) || String(kode ?? "").trim() || kosong;
+    const urutan = (r: Row) => [r.kodekelompok, r.kodekategori].map((x) => String(x ?? ""));
+    return {
+      kolomExport: KOLOM_EXPORT,
+      cetak: {
+        kolom: KOLOM_CETAK,
+        kelompok: (r) => [`Kelompok: ${nama(r.kodekelompok, kelMap, "Tanpa kelompok")}`, `Kategori: ${nama(r.kodekategori, katMap, "Tanpa kategori")}`],
+        // Di dalam satu kategori urutannya tetap seperti di layar.
+        urut: (rs) => [...rs].sort((a, b) => { const [x, y] = [urutan(a), urutan(b)]; return x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]); }),
+      },
+    };
+  }, [kelMap, kategori]);
+  const file = useDaftarFile(formCaption(cfg.form), cols, rows, msg, cfg.title[0].toUpperCase() + cfg.title.slice(1), table === "mdbarang" ? cetakBarang : undefined);
   const belum = () => msg.alert(BELUM_ADA);
 
   const openNew = () => setEdit({

@@ -40,18 +40,17 @@ function useRingkasan(aktif: boolean) {
       ok(dashApi.data(hariIni)),
       ok(api.listTransaksi("TJ", hariIni, hariIni)),
       ok(orderApi.listPending(addDays(hariIni, -90), hariIni)),
-      ok(api.masterList("mdbarang", { limit: 5000, onlyActive: true })),
+      ok(api.barangRingkas()),
       ok(dashApi.notifikasi(hariIni)),
     ]).then(([d, struk, pending, barang, notif]) => {
       if (batal) return;
-      const brg: Row[] | null = Array.isArray(barang?.rows) ? barang.rows : null;
       setR({
         jual: d ? Number(d.hari_jual) || 0 : null,
         harian: d ? susunHarian(d, hariIni) : [],
         struk: Array.isArray(struk) ? struk.length : null,
         pending: Array.isArray(pending) ? pending.length : null,
-        barang: brg ? brg.length : null,
-        menipis: brg ? brg.filter((b) => Number(b.stokmin) > 0 && Number(b.stokakhir) <= Number(b.stokmin)).length : null,
+        barang: barang ? Number(barang.aktif) || 0 : null,
+        menipis: barang ? Number(barang.menipis) || 0 : null,
         piutang: notif ? Number(notif.piutang_jatuh_tempo) || 0 : null,
       });
     });

@@ -196,7 +196,7 @@ export function Alat() {
     const akibat = retur
       ? "Stok barang dikembalikan, jumlah retur di transaksi asalnya dikurangi, dan piutang atau hutang yang tadinya dipotong kembali terbuka. Uang retur di kas ikut dihapus."
       : lunas
-        ? "Tagihan yang tadinya lunas kembali terbuka sebesar pembayaran itu, dan uang pelunasan di kas ikut dihapus."
+        ? "Tagihan yang tadinya lunas kembali terbuka sebesar pembayaran itu, dan kas mendapat catatan koreksi hari ini sebesar uangnya. Catatan kas di tanggal pelunasannya tidak berubah."
         : "Kartu piutang, stok, dan data keuangan yang terkait ikut terhapus.";
     msg.confirm(`Anda akan menghapus ${lunas ? "data pelunasan" : "data transaksi"}. ${akibat} ${transPick.size} ${lunas ? "pembayaran" : "transaksi"} dipilih. Data yang dihapus tidak bisa dikembalikan, tetapi KasirJet membuat cadangan dulu.`, () => void jalan(async () => {
       const r = await alatApi.hapusTransaksi([...transPick], fld);
@@ -296,9 +296,9 @@ export function Alat() {
               <div className="flex flex-col gap-0.5 border-t border-border pt-3.5" data-vb="chkAutoBackup">
                 <Label className="flex min-h-6 w-fit cursor-pointer items-center gap-2 text-xs font-normal text-foreground">
                   <Checkbox checked={otomatis} onCheckedChange={(v) => ubahOtomatis(!!v)} />
-                  <span>Backup otomatis setiap kali KasirJet ditutup</span>
+                  <span>Backup otomatis setiap kali KasirJet ditutup atau penggunanya berganti</span>
                 </Label>
-                <p className="pl-6 text-xs text-muted-foreground">Disimpan di folder backup di atas. KasirJet menyimpan 10 backup otomatis terakhir.</p>
+                <p className="pl-6 text-xs text-muted-foreground">Disimpan di folder backup di atas. KasirJet menyimpan 10 backup otomatis terakhir, ditambah satu backup per hari untuk 30 hari terakhir.</p>
               </div>
             </div>
           )}

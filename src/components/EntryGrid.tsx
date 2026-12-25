@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { SearchIcon } from "lucide-react";
 import { cn } from "cn";
 import { lebarSempit } from "../lib/lebarKolom";
+import { penangkapScan } from "../lib/scanner";
 import { Button } from "./ui/button";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -122,6 +123,8 @@ export interface EntryGridProps {
   onKeyDownCapture?: React.KeyboardEventHandler<HTMLDivElement>;
   /** Delete di sel yang isinya belum diedit menghapus barisnya, seperti tabel transaksi Toko Pro lama. Tanpa ini, Delete mengosongkan sel seperti Excel. */
   onHapusBaris?: () => void;
+  /** Barcode yang discan saat kursor ada di kotak angka. Isi kotaknya sudah dikembalikan seperti sebelum scan; layar tinggal memasukkan barangnya. */
+  onScanDiSel?: (kode: string) => void;
   /** Aktifkan gaya sel `.tj-grid` untuk halaman yang memakai `<tr>`/`<td>` standar. */
   cellStyles?: boolean;
   className?: string;
@@ -172,6 +175,12 @@ export const sedangDiedit = (el: EventTarget | null) => el instanceof HTMLInputE
 const kotakSel = (el: EventTarget | null): el is HTMLInputElement =>
   el instanceof HTMLInputElement && !el.readOnly && !el.disabled && el.type !== "checkbox" && el.type !== "radio" && !!el.closest("td");
 
+/** Ganti isi kotak dari luar React: `onChange`-nya tetap terpanggil. */
+function isiKotak(el: HTMLInputElement, isi: string) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, isi);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 function safeSelect(input: HTMLInputElement) {
   if (input.type === "checkbox" || input.type === "radio") return;
   try {
@@ -195,6 +204,7 @@ export function EntryGrid({
   onKeyDown,
   onKeyDownCapture,
   onHapusBaris,
+  onScanDiSel,
   cellStyles = true,
   className,
 }: EntryGridProps) {
@@ -236,6 +246,11 @@ export function EntryGrid({
   const [activeCol, setActiveCol] = useState<number | null>(null);
   const activeTdRef = useRef<HTMLTableCellElement | null>(null);
   const initialValRef = useRef<{ el: HTMLInputElement; val: string } | null>(null);
+
+  const penangkap = useRef(penangkapScan());
+  // Barangnya dimasukkan setelah isi kotak selesai dikembalikan, jadi yang dipanggil fungsi dari render terbaru.
+  const scanDiSel = useRef(onScanDiSel);
+  scanDiSel.current = onScanDiSel;
 
   const markActiveTd = useCallback(
     (td: HTMLTableCellElement | null) => {
@@ -351,6 +366,7 @@ export function EntryGrid({
     if (kotakSel(target)) {
       // Sel baru aktif: mode pilih, seluruh isi terpilih (setelah klik atau fokus dari kode selesai).
       delete target.dataset.edit;
+      penangkap.current.fokus(target.value);
       setTimeout(() => { if (document.activeElement === target && !sedangDiedit(target)) safeSelect(target); }, 0);
     }
     const td = target?.closest?.("td");
@@ -381,6 +397,17 @@ export function EntryGrid({
 
   const handleKeyDownCapture: React.KeyboardEventHandler<HTMLDivElement> = (e) => {
     const target = e.target;
+    if (onScanDiSel && kotakSel(target) && target.inputMode === "decimal") {
+      const h = penangkap.current.tombol(e.nativeEvent, target.value, target.dataset.jumlah !== undefined);
+      if (h) {
+        e.preventDefault();
+        e.stopPropagation();
+        isiKotak(target, h.isi);
+        delete target.dataset.edit;
+        setTimeout(() => scanDiSel.current?.(h.kode), 0);
+        return;
+      }
+    }
     if (kotakSel(target) && !sedangDiedit(target)) {
       if (e.key === "Delete" && onHapusBaris && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
@@ -432,9 +459,7 @@ export function EntryGrid({
     if (target instanceof HTMLInputElement && e.key === "Escape") {
       const remembered = initialValRef.current;
       if (remembered && remembered.el === target && target.value !== remembered.val) {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-        setter?.call(target, remembered.val);
-        target.dispatchEvent(new Event("input", { bubbles: true }));
+        isiKotak(target, remembered.val);
         e.preventDefault();
         e.stopPropagation();
       }
@@ -442,6 +467,8 @@ export function EntryGrid({
     }
 
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // Di kotak pilihan, panah atas dan bawah mengganti pilihannya.
+    if (target instanceof HTMLSelectElement && (e.key === "ArrowUp" || e.key === "ArrowDown")) return;
 
     const curTd = (target?.closest?.("td") ?? activeTdRef.current) as HTMLTableCellElement | null;
     if (!curTd || !e.currentTarget.contains(curTd)) return;

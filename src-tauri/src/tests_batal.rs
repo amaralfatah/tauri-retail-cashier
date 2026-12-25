@@ -48,7 +48,7 @@ fn input(jml: f64, harga: f64, cara: &str, bayar: f64) -> TransInput {
     TransInput {
         tgl: "2026-11-22".into(), kodepelanggan: String::new(), kodepemasok: String::new(), kodesales: String::new(), catatan: String::new(),
         items: vec![item(jml, harga)], diskonpersen: 0.0, diskonnilai: 0.0, biaya: 0.0, carabayar: cara.into(), jmlbayar: bayar,
-        jenisnontunai: String::new(), kartu: String::new(), norefkartu: String::new(), jthtempo: String::new(), update_hrgbeli: false, lanjutkredit: false, bayarnontunai: 0.0, hargajual: vec![], kodekasir: String::new(),
+        jenisnontunai: String::new(), kartu: String::new(), norefkartu: String::new(), jthtempo: String::new(), update_hrgbeli: false, lanjutkredit: false, bayarnontunai: 0.0, hargajual: vec![], uangmuka: 0.0, kodekasir: String::new(),
     }
 }
 
@@ -64,11 +64,11 @@ fn angka(c: &Connection, sql: &str) -> f64 {
 }
 
 fn ri(asal: &str, jml: f64) -> ReturInput {
-    ReturInput { tgl: "2026-11-22".into(), asal: asal.into(), catatan: String::new(), items: vec![ReturLine { nourut: 1, jml }], potong_piutang: true, kodekasir: String::new() }
+    ReturInput { tgl: "2026-11-22".into(), asal: asal.into(), catatan: String::new(), items: vec![ReturLine { nourut: 1, jml, dasar: false }], potong_piutang: true, kodekasir: String::new() }
 }
 
 fn hapus(c: &mut Connection, d: &Dir, kunci: &str) -> Result<serde_json::Value, String> {
-    alat::hapus_transaksi(c, &[kunci.to_string()], &d.0.join("backup"))
+    alat::hapus_transaksi(c, &mgr(), &[kunci.to_string()], &d.0.join("backup"))
 }
 
 /// Saldo kas harus sama dengan hasil hitung ulang dari awal.
@@ -140,7 +140,7 @@ fn hapus_retur_beli_dan_retur_per_barang() {
     assert_eq!(angka(&c, &format!("SELECT jmlretur FROM transaksidetil WHERE notrans='{asal}'")), 0.0);
 
     // Retur per barang (tanpa transaksi asal).
-    let brg = ReturBrgInput { tgl: "2026-11-22".into(), kodepemasok: "S1".into(), catatan: String::new(), items: vec![item(3.0, 5000.0)], kodekasir: String::new() };
+    let brg = ReturBrgInput { tgl: "2026-11-22".into(), kodepemasok: "S1".into(), kodesales: String::new(), catatan: String::new(), items: vec![item(3.0, 5000.0)], kodekasir: String::new() };
     let h2 = retur_beli_barang(&mut c, &mgr(), &brg).unwrap();
     assert_eq!(angka(&c, "SELECT stokakhir FROM mdbarang"), 107.0);
     hapus(&mut c, &d, h2["notrans"].as_str().unwrap()).unwrap();
@@ -181,9 +181,14 @@ fn hapus_pelunasan_piutang_membuka_kartu_lagi() {
         c.query_row("SELECT kekurangan, jmlterbayar, status FROM trkartupiutang", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
     assert_eq!((kurang, bayar, status), (20000.0, 10000.0, 0.0));
     assert_eq!(angka(&c, "SELECT COUNT(*) FROM trkartupiutangdetil"), 1.0);
-    // Kas pelunasan itu (tanpa nomor referensi) ikut terhapus; kas pelunasan yang lain tetap.
-    assert_eq!(angka(&c, "SELECT COUNT(*) FROM keuangan"), kas_awal - 1.0);
-    assert_eq!(angka(&c, "SELECT COALESCE(SUM(masuk),0) FROM keuangan WHERE kategori='Penjualan barang dagang'"), 10000.0);
+    // Kas di tanggal pelunasannya tidak berubah. Koreksinya baris baru bertanggal hari ini, seperti Toko Pro lama.
+    assert_eq!(angka(&c, "SELECT COUNT(*) FROM keuangan"), kas_awal + 1.0);
+    assert_eq!(angka(&c, "SELECT SUM(masuk) FROM keuangan WHERE tglkas='2026-11-22'"), 30000.0);
+    let (keluar, ket): (f64, String) = c
+        .query_row("SELECT keluar, keterangan FROM keuangan WHERE jenis='Keluar' AND kategori='Penjualan barang dagang' AND tglkas=date('now','localtime') AND kodekontak='C1'", [], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap();
+    assert_eq!(keluar, 20000.0);
+    assert!(ket.starts_with("Koreksi Pelunasan Piutang C1-Bu Rina"), "{ket}");
     saldo_konsisten(&c);
 
     // Pelunasan yang sama bisa dibayar ulang, dan kunci yang sudah hilang ditolak.
@@ -209,12 +214,13 @@ fn hapus_pelunasan_hutang_membuka_kartu_lagi() {
     hapus(&mut c, &d, daftar[0]["kunci"].as_str().unwrap()).unwrap();
     assert_eq!(angka(&c, "SELECT kekurangan FROM trkartupiutang"), 50000.0);
     assert_eq!(angka(&c, "SELECT COUNT(*) FROM trkartupiutangdetil"), 0.0);
-    assert_eq!(angka(&c, "SELECT COUNT(*) FROM keuangan WHERE keterangan LIKE 'Pelunasan Hutang%'"), 0.0, "kas keluar pelunasan ikut terhapus");
+    assert_eq!(angka(&c, "SELECT keluar FROM keuangan WHERE keterangan LIKE 'Pelunasan Hutang%'"), 15000.0, "kas pelunasannya tetap");
+    assert_eq!(angka(&c, "SELECT masuk FROM keuangan WHERE keterangan LIKE 'Koreksi Pelunasan Hutang%'"), 15000.0, "uangnya kembali lewat baris koreksi");
     saldo_konsisten(&c);
 }
 
 #[test]
-fn hapus_pelunasan_yang_mencakup_dua_kartu_mengurangi_kasnya() {
+fn hapus_pelunasan_yang_mencakup_dua_kartu_dikoreksi_satu_per_satu() {
     let (mut c, d) = setup();
     kredit(&mut c, 1.0);
     kredit(&mut c, 2.0);
@@ -223,14 +229,15 @@ fn hapus_pelunasan_yang_mencakup_dua_kartu_mengurangi_kasnya() {
     assert_eq!(angka(&c, "SELECT COUNT(*) FROM keuangan"), 1.0);
     let daftar = alat::daftar_transaksi(&c, "Pelunasan Piutang Customer", "", "", "").unwrap();
     assert_eq!(daftar.len(), 2);
-    // Hapus pembayaran 3.000: kas tinggal 6.000. Lalu hapus yang 6.000: baris kas hilang.
+    // Satu baris kas 9.000 dikoreksi 3.000, lalu 6.000.
     let kecil = daftar.iter().find(|r| r["totaltrans"] == 3000.0).unwrap()["kunci"].as_str().unwrap().to_string();
     let besar = daftar.iter().find(|r| r["totaltrans"] == 6000.0).unwrap()["kunci"].as_str().unwrap().to_string();
     hapus(&mut c, &d, &kecil).unwrap();
-    assert_eq!(angka(&c, "SELECT masuk FROM keuangan"), 6000.0);
+    assert_eq!(angka(&c, "SELECT SUM(masuk) - SUM(keluar) FROM keuangan"), 6000.0);
     saldo_konsisten(&c);
     hapus(&mut c, &d, &besar).unwrap();
-    assert_eq!(angka(&c, "SELECT COUNT(*) FROM keuangan"), 0.0);
+    assert_eq!(angka(&c, "SELECT SUM(masuk) - SUM(keluar) FROM keuangan"), 0.0);
+    assert_eq!(angka(&c, "SELECT masuk FROM keuangan ORDER BY idkas LIMIT 1"), 9000.0);
     saldo_konsisten(&c);
 }
 
@@ -298,6 +305,37 @@ fn cadangan_otomatis_menyimpan_hanya_yang_terbaru() {
     let terbaru = database::backup_otomatis_ke(&c, &folder, 3).unwrap();
     assert!(terbaru.is_file());
     assert_eq!(n("otomatis-"), 3);
+}
+
+#[test]
+fn cadangan_otomatis_menyisakan_satu_per_hari() {
+    let (c, d) = setup();
+    let folder = d.0.join("backup");
+    std::fs::create_dir_all(&folder).unwrap();
+    // 40 hari lalu sampai kemarin, dua file per hari.
+    let kini = chrono::Local::now();
+    let tulis = |nama: String, menit: i64| {
+        let f = std::fs::File::create(folder.join(nama)).unwrap();
+        f.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(menit as u64 * 60)).unwrap();
+    };
+    for h in 1..=40i64 {
+        let tgl = (kini - chrono::Duration::days(h)).format("%Y%m%d");
+        tulis(format!("otomatis-{tgl}-080000.db"), h * 1440 + 600);
+        tulis(format!("otomatis-{tgl}-210000.db"), h * 1440);
+    }
+    tulis("sebelum-restore-20200101-080000.db".into(), 3_000_000);
+    tulis("tokopro-20200101-080000.db".into(), 3_000_000);
+    database::backup_otomatis_ke(&c, &folder, 3).unwrap();
+    let mut sisa: Vec<String> = std::fs::read_dir(&folder).unwrap().flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect();
+    sisa.sort();
+    let otomatis: Vec<_> = sisa.iter().filter(|n| n.starts_with("otomatis-")).collect();
+    // Hari ini dan 29 hari sebelumnya masing-masing satu, ditambah file pagi kemarin yang masih termasuk tiga terbaru.
+    assert_eq!(otomatis.len(), database::CADANGAN_HARIAN_MAKS + 1, "{otomatis:?}");
+    let kemarin = (kini - chrono::Duration::days(1)).format("%Y%m%d").to_string();
+    assert_eq!(otomatis.iter().filter(|n| n.contains(&kemarin)).count(), 2);
+    let lusa = (kini - chrono::Duration::days(2)).format("%Y%m%d").to_string();
+    assert_eq!(otomatis.iter().filter(|n| n.contains(&lusa)).map(|n| n.as_str()).collect::<Vec<_>>(), [format!("otomatis-{lusa}-210000.db")], "yang disimpan file terakhir hari itu");
+    assert!(sisa.iter().any(|n| n.starts_with("sebelum-restore")) && sisa.iter().any(|n| n.starts_with("tokopro-")), "cadangan lain tidak dihapus");
 }
 
 /* ---- Batalkan Nota dari layar Laporan ---- */

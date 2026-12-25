@@ -43,6 +43,46 @@ function KotakJumlah({ nilai, isi, ...props }: Omit<ComponentProps<typeof Input>
   );
 }
 
+/** Apakah isian sama dengan nilai di database. Kosong sama dengan 0. */
+const samaIsi = (isian: unknown, asal: unknown) => (typeof isian === "number" ? isian === n(asal) : s(isian) === s(asal));
+
+/**
+ * Bagian `data` yang diubah sejak `dasar` dibaca, beserta nilai asalnya. Hanya itu yang dikirim, jadi harga beli yang baru saja diganti lewat pembelian di
+ * komputer lain tidak kembali ke nilai lama. `kelompok` berisi kolom yang saling menentukan (mis. harga dan margin): berubah satu, semuanya dikirim.
+ */
+export function ubahan(data: Row, dasar: Row, kunci: string, kelompok: string[][] = []): { data: Row; asal: Row } {
+  const beda = new Set(Object.keys(data).filter((k) => k !== kunci && !samaIsi(data[k], dasar[k])));
+  for (const g of kelompok) if (g.some((k) => beda.has(k))) g.forEach((k) => beda.add(k));
+  const hasil = { data: { [kunci]: data[kunci] } as Row, asal: {} as Row };
+  for (const k of beda) { hasil.data[k] = data[k]; hasil.asal[k] = dasar[k] ?? null; }
+  return hasil;
+}
+
+/**
+ * Isi terbaru data yang sedang diubah. Daftar di belakang dialog bisa sudah lama dibuka, jadi datanya dibaca lagi dari database.
+ * Isian yang sudah sempat diketik tidak ditimpa. Kalau tidak bisa dibaca, yang dipakai tetap baris dari daftar; penyimpanan tetap memeriksanya.
+ */
+function useDasar(table: MasterTable, kode: string | null, row: Row, setV: React.Dispatch<React.SetStateAction<Row>>) {
+  const [dasar, setDasar] = useState<Row>(row);
+  const giliran = useRef(0);
+  const segarkan = useCallback(async (kunci: string, acuan: Row) => {
+    const g = ++giliran.current;
+    setDasar(acuan);
+    const r = await api.masterGet(table, kunci).catch(() => null);
+    if (!r || g !== giliran.current) return;
+    setDasar(r);
+    setV((x) => {
+      const y: Row = { ...r };
+      for (const k of Object.keys(x)) if (!samaIsi(x[k], acuan[k])) y[k] = x[k];
+      return y;
+    });
+  }, [table, setV]);
+  useEffect(() => { if (kode) void segarkan(kode, row); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Dialog beralih ke data baru: jawaban yang masih ditunggu tidak dipakai lagi. */
+  const lepas = useCallback(() => { giliran.current++; }, []);
+  return { dasar, segarkan, lepas };
+}
+
 /* =========================================================================
    FrmDataBarang (+ FrmDataBarangSatuan, FrmDataBarangHrgLevel, FrmDataBarangHrgTingkat)
    ========================================================================= */
@@ -51,6 +91,8 @@ const NUM_COLS = ["hrgbeli", "marginpersen", "marginnilai", "hrgjual", "stokawal
   ...[1, 2, 3, 4, 5].flatMap((i) => [`konversi${i}`, `hrgsatuan${i}`, `hrgmultisatuan${i}`, `hrglevel${i}`, `hrgtingkat${i}`, `minhrg${i}`])];
 const TEXT_COLS = ["kodebarang", "namabarang", "barcode", "jenis", "kodekelompok", "kodekategori", "kodepemasok", "kodesatuan", "rak",
   ...[1, 2, 3, 4, 5].map((i) => `satuan${i}`)];
+/** Harga beli, margin, dan harga jual saling menentukan, jadi selalu disimpan bersama. */
+const KOLOM_HARGA = ["hrgbeli", "marginpersen", "marginnilai", "hrgjual"];
 const newBarang = (): Row => ({ jenis: "Barang", aktif: 1, hrgbeli: 0, marginpersen: 0, marginnilai: 0, hrgjual: 0, stokawal: 0, stokmin: 0, stokmax: 0, stokakhir: 0 });
 
 /** Untuk barang berikutnya: seperti Toko Pro lama, kelompok, kategori, satuan, supplier, rak, dan jenisnya tetap, isian lain kosong. */
@@ -78,7 +120,18 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
   const [semua, setSemua] = useState<Row[] | null>(null);
   const muatSemua = () => loadAll("mdbarang", {}).then(setSemua).catch(() => undefined);
   useEffect(() => { void muatSemua(); }, []);
-  const set = (k: string, val: unknown) => setV((x) => ({ ...x, [k]: val }));
+  const { dasar, segarkan, lepas } = useDasar("mdbarang", props.isNew ? null : props.row.kodebarang, props.row, setV);
+  /** Kolom harga yang baru diketik. Kotak yang hanya dilewati tidak menghitung ulang harga, supaya harga jual yang dibulatkan pemiliknya tidak bergeser. */
+  const hargaDiketik = useRef("");
+  const set = (k: string, val: unknown) => {
+    if (KOLOM_HARGA.includes(k)) hargaDiketik.current = k;
+    setV((x) => ({ ...x, [k]: val }));
+  };
+  const selesaiKetik = (k: string, hitung: (x: Row) => Row) => () => {
+    if (hargaDiketik.current !== k) return;
+    hargaDiketik.current = "";
+    setV(hitung);
+  };
 
   // Kode barang baru mengikuti kelompok dan kategorinya, selama Anda belum mengetik kode sendiri.
   const [kodeManual, setKodeManual] = useState(false);
@@ -95,6 +148,7 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
   const simpanRef = useRef<HTMLButtonElement>(null);
   /** Kosongkan form untuk barang berikutnya, lalu kursor kembali ke kolom pertama. */
   const kosongkan = () => {
+    lepas();
     setOrig(null);
     setFotoKode(null);
     setKodeManual(false);
@@ -103,19 +157,22 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
   };
 
   // Hitungan harga dijalankan saat kolom kehilangan fokus (LostFocus di aslinya), bukan setiap ketikan.
-  const hitungBeli = () => setV((x) => {
-    const b = Math.round(n(x.hrgbeli)), nilai = Math.round(b * n(x.marginpersen) / 100);
-    return { ...x, hrgbeli: b, marginnilai: nilai, hrgjual: b + nilai };
+  const hitungBeli = selesaiKetik("hrgbeli", (x) => {
+    // Barang hasil impor lama bisa bermargin 0 padahal harga jualnya lebih tinggi. Marginnya dibaca dari harga tersimpan, supaya harga jual tidak turun ke harga beli.
+    const [beliDulu, jualDulu] = [n(dasar.hrgbeli), n(dasar.hrgjual)];
+    const persen = !n(x.marginpersen) && !n(x.marginnilai) && orig && beliDulu > 0 && jualDulu > 0 ? Math.round((jualDulu / beliDulu - 1) * 10000) / 100 : n(x.marginpersen);
+    const b = Math.round(n(x.hrgbeli)), nilai = Math.round(b * persen / 100);
+    return { ...x, hrgbeli: b, marginpersen: persen, marginnilai: nilai, hrgjual: b + nilai };
   });
-  const hitungPersen = () => setV((x) => {
+  const hitungPersen = selesaiKetik("marginpersen", (x) => {
     const b = n(x.hrgbeli), p = n(x.marginpersen), nilai = Math.round(b * p / 100);
     return { ...x, marginpersen: p, marginnilai: nilai, hrgjual: Math.round(b + nilai) };
   });
-  const hitungNilai = () => setV((x) => {
+  const hitungNilai = selesaiKetik("marginnilai", (x) => {
     const b = n(x.hrgbeli), nilai = Math.round(n(x.marginnilai));
     return { ...x, marginnilai: nilai, hrgjual: Math.round(b + nilai), marginpersen: b > 0 ? Math.round((nilai / b) * 10000) / 100 : 0 };
   });
-  const hitungJual = () => setV((x) => {
+  const hitungJual = selesaiKetik("hrgjual", (x) => {
     const b = n(x.hrgbeli), j = Math.round(n(x.hrgjual)), nilai = j - b;
     return { ...x, hrgjual: j, marginnilai: nilai, marginpersen: b > 0 ? Math.round((nilai / b) * 10000) / 100 : 0 };
   });
@@ -145,14 +202,18 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
     if (orig) delete data.stokawal;
     menyimpan.current = true;
     try {
-      await api.masterSave("mdbarang", data, orig);
+      const kirim = orig ? ubahan(data, dasar, "kodebarang", [KOLOM_HARGA]) : null;
+      const pesan = await api.masterSave("mdbarang", kirim?.data ?? data, orig, kirim?.asal);
       props.onChanged(data.kodebarang);
       if (orig) {
         setOrig(data.kodebarang);
         setFotoKode(data.kodebarang);
+        const kini = { ...dasar, ...kirim?.data };
         setV((x) => ({ ...x, ...data }));
+        void segarkan(data.kodebarang, kini);
         void muatSemua();
-        msg.kabar("Data sudah tersimpan.", "Informasi");
+        if (pesan) msg.alert(pesan, "Informasi");
+        else msg.kabar("Data sudah tersimpan.", "Informasi");
       } else {
         // Daftar dimuat ulang di belakang layar, jadi barang berikutnya bisa langsung diisi walaupun barangnya ribuan.
         // Sampai itu selesai, barang ini dianggap yang terakhir (`bid`), supaya kode berikutnya tidak sama dengan kodenya.
@@ -441,8 +502,8 @@ export function BarangEdit(props: { row: Row; isNew: boolean; onClose: () => voi
           }} />
       )}
       {sub && (
-        <BarangSub kind={sub} v={v} orig={orig} satuan={sat.rows} onClose={() => setSub(null)}
-          onApply={(patch) => { setV((x) => ({ ...x, ...patch })); if (orig) props.onChanged(orig); }} />
+        <BarangSub kind={sub} v={v} dasar={dasar} orig={orig} satuan={sat.rows} onClose={() => setSub(null)}
+          onApply={(patch) => { setV((x) => ({ ...x, ...patch })); if (orig) { void segarkan(orig, { ...dasar, ...patch }); props.onChanged(orig); } }} />
       )}
       {nested && (
         <SimpleMaster table={nested === "mdpemasok" ? "mdkelompok" : nested} onClose={() => { setNested(null); kel.reload(); kat.reload(); sat.reload(); pem.reload(); }}
@@ -464,7 +525,7 @@ const SUB_COLS: Record<Sub, string[]> = {
 };
 
 /** Harga multi satuan, harga level, dan harga tingkat. Dipakai dari tombol Harga Khusus di Data Barang. */
-function BarangSub(props: { kind: Sub; v: Row; orig: string | null; satuan: Row[]; onClose: () => void; onApply: (patch: Row) => void }) {
+function BarangSub(props: { kind: Sub; v: Row; dasar: Row; orig: string | null; satuan: Row[]; onClose: () => void; onApply: (patch: Row) => void }) {
   const { kind, v } = props;
   const pick = (): Row => {
     const o: Row = {};
@@ -505,7 +566,8 @@ function BarangSub(props: { kind: Sub; v: Row; orig: string | null; satuan: Row[
       }
     }
     if (props.orig) {
-      try { await api.masterSave("mdbarang", { ...patch, kodebarang: props.orig }, props.orig); } catch (e) { return msg.alert(errText(e)); }
+      const kirim = ubahan({ ...patch, kodebarang: props.orig }, props.dasar, "kodebarang", [SUB_COLS[kind]]);
+      try { await api.masterSave("mdbarang", kirim.data, props.orig, kirim.asal); } catch (e) { return msg.alert(errText(e)); }
     }
     props.onApply(patch);
     msg.alert(props.orig ? "Data sudah tersimpan." : "Data sudah dicatat. Klik Simpan di Data Barang supaya ikut tersimpan.");
@@ -656,7 +718,10 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
   const blank = (): Row => (props.table === "mdpelanggan" ? { aktif: 1, level: "Level 1" } : { aktif: 1 });
   const [v, setV] = useState<Row>(() => (props.isNew ? { ...blank(), ...props.row } : { aktif: 1, ...props.row }));
   const [orig, setOrig] = useState<string | null>(props.isNew ? null : props.row[cfg.key]);
+  const { dasar, lepas } = useDasar(props.table, props.isNew ? null : props.row[cfg.key], props.row, setV);
   const msg = useMsgBox();
+  /** Kosongkan form untuk data berikutnya. */
+  const kosongkan = () => { lepas(); setOrig(null); setV(blank()); };
   const set = (k: string, val: unknown) => setV((x) => ({ ...x, [k]: val }));
 
   const simpan = async () => {
@@ -669,10 +734,10 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
     for (const col of [...Object.values(cfg.texts), ...Object.values(cfg.free)]) data[col] = NUMERIC.has(col) ? n(v[col]) : s(v[col]);
     if (props.table === "mdpelanggan") { data.level = s(v.level); data.masaaktif = s(v.masaaktif) || null; }
     try {
-      await api.masterSave(props.table, data, asli);
+      const kirim = orig ? ubahan({ ...data, [cfg.key]: kode }, { aktif: 1, ...dasar }, cfg.key) : null;
+      await api.masterSave(props.table, kirim?.data ?? data, orig ?? asli, kirim?.asal);
       props.onChanged(kode);
-      setOrig(null);
-      setV(blank());
+      kosongkan();
       msg.kabar("Data sudah tersimpan.", "Informasi");
     } catch (e) {
       msg.alert(errText(e));
@@ -684,8 +749,7 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
     msg.confirm(`Hapus ${cfg.title} ${s(v[cfg.name]).trim() || kode}? Data yang sudah dihapus tidak bisa dikembalikan.`, async () => {
       try {
         await api.masterDelete(props.table, kode);
-        setOrig(null);
-        setV(blank());
+        kosongkan();
         props.onChanged(null);
         msg.kabar("Data sudah dihapus.", "Informasi");
       } catch (e) {
@@ -710,7 +774,7 @@ export function PartyEdit(props: { table: MasterTable; row: Row; isNew: boolean;
             <Button type="button" variant="destructive" className="h-8 text-xs" data-vb="cHapus" disabled={!s(v[cfg.key]).trim()} onClick={hapus}>
               Hapus
             </Button>
-            <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cBaru" onClick={() => { setOrig(null); setV(blank()); }}>
+            <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cBaru" onClick={kosongkan}>
               Baru
             </Button>
           </div>
@@ -883,6 +947,7 @@ export function SimpleEdit(props: {
   const { key, name } = KEYS[table];
   const [v, setV] = useState<Row>({ ...props.row });
   const [orig, setOrig] = useState<string | null>(props.isNew ? null : s(props.row[key]) || null);
+  const { dasar, lepas } = useDasar(table, props.isNew ? null : s(props.row[key]) || null, props.row, setV);
   const [addKel, setAddKel] = useState(false);
   const kel = useList(table === "mdkategori" ? "mdkelompok" : null);
   const msg = useMsgBox();
@@ -899,8 +964,10 @@ export function SimpleEdit(props: {
     const data: Row = { [key]: kode, [name]: s(v[name]).trim() };
     if (table === "mdkategori") data.kodekelompok = s(v.kodekelompok);
     try {
-      await api.masterSave(table, data, asli);
+      const kirim = orig ? ubahan(data, dasar, key) : null;
+      await api.masterSave(table, kirim?.data ?? data, asli, kirim?.asal);
       props.onChanged(kode);
+      lepas();
       setOrig(null);
       setV(table === "mdkategori" && v.kodekelompok ? { kodekelompok: v.kodekelompok } : {});
       msg.kabar("Data sudah tersimpan.", "Informasi");
@@ -916,6 +983,7 @@ export function SimpleEdit(props: {
     msg.confirm(`Hapus ${NAMA_SIMPLE[table]} ${nm}? Data yang sudah dihapus tidak bisa dikembalikan.`, async () => {
       try {
         await api.masterDelete(table, kode);
+        lepas();
         setOrig(null);
         setV({});
         props.onChanged(null);
@@ -944,7 +1012,7 @@ export function SimpleEdit(props: {
             <Button type="button" variant="destructive" className="h-8 text-xs" data-vb="cHapus" disabled={!orig} onClick={hapus}>
               Hapus
             </Button>
-            <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cBaru" onClick={() => { setOrig(null); setV({}); }}>
+            <Button type="button" variant="outline" className="h-8 text-xs" data-vb="cBaru" onClick={() => { lepas(); setOrig(null); setV({}); }}>
               Baru
             </Button>
           </div>

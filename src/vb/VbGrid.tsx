@@ -10,7 +10,7 @@ import { formSize, useTinggiJudul, useVbForm, VbWindow, Bind } from "./VbForm";
 import { DIALOG_ISI, DIALOG_KAKI, DIALOG_KOTAK, JudulDialog } from "../components/KerangkaDialog";
 
 /** Ekstrak teks polos dari isi sel (termasuk elemen React sederhana seperti badge stok menipis). */
-function isiTeks(n: ReactNode): string | undefined {
+export function isiTeks(n: ReactNode): string | undefined {
   if (typeof n === "string" || typeof n === "number") return String(n);
   if (Array.isArray(n)) {
     const joined = n.map((x) => isiTeks(x) ?? "").join("").trim();

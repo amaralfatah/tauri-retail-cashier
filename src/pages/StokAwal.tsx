@@ -71,14 +71,16 @@ export function StokAwal() {
   };
 
   const fokusScan = () => setTimeout(() => scanRef.current?.focus(), 0);
-  const cepat = useBarangCepat({ onJadi: (b) => { add(b); fokusScan(); }, onTutup: fokusScan });
+  /** Setelah barang masuk, kursor menunggu angkanya, seperti Toko Pro lama. Enter di sana kembali ke kolom kode. */
+  const fokusAngka = () => setTimeout(() => gridRef.current?.querySelector<HTMLInputElement>("tr.cur input[data-jumlah]")?.focus(), 30);
+  const cepat = useBarangCepat({ onJadi: (b) => { add(b); fokusAngka(); }, onTutup: fokusScan });
 
   /** Kode atau barcode yang diisi di kolom kode: hanya barang aktif yang diterima. */
   const tambahKode = async (kode: string) => {
     kode = kode.trim();
     if (!kode) return;
     const b = await api.barangFind(kode).catch(() => null);
-    if (b) add(b);
+    if (b) { add(b); fokusAngka(); }
     else msg.alert(pesanKodeTidakAda(kode), "Informasi", cepat.boleh ? { label: TEKS_DAFTARKAN, onClick: () => cepat.buka(kode, "kode") } : undefined);
   };
 
@@ -181,7 +183,7 @@ export function StokAwal() {
           <td className="nm">{it.b.namabarang}</td>
           <td>{it.b.kodesatuan}</td>
           <td className="r">{cur ? (
-            <NumInput label="Stok awal" className="r" value={it.awal} onChange={(v) => setItems((xs) => xs.map((x) => (x === it ? { ...x, awal: v } : x)))} />
+            <NumInput jumlah label="Stok awal" className="r" value={it.awal} onChange={(v) => setItems((xs) => xs.map((x) => (x === it ? { ...x, awal: v } : x)))} />
           ) : qty(it.awal)}</td>
           <td className="r">{qty(it.b.stokmasuk)}</td>
           <td className="r">{qty(it.b.stokkeluar)}</td>
@@ -195,6 +197,7 @@ export function StokAwal() {
         cols={COLS}
         gridRef={gridRef}
         onKeyDown={onKeyDown}
+        onScanDiSel={(kode) => void tambahKode(kode)}
         onKeyDownCapture={(e) => {
           if (e.key === "Enter" && e.target instanceof HTMLInputElement && e.target.dataset.awal) { e.preventDefault(); scanRef.current?.focus(); }
         }}
@@ -292,7 +295,7 @@ export function StokAwal() {
       )}
       {cari && (
         <CariBarang initial={scan} showBeli onDaftar={cepat.boleh ? (k) => { setCari(false); setScan(""); cepat.buka(k, /^\d+$/.test(k) ? "kode" : "nama"); } : undefined} onClose={() => { setCari(false); scanRef.current?.focus(); }}
-          onPick={(b) => { setCari(false); setScan(""); void tambahKode(b.kodebarang).then(() => setTimeout(() => scanRef.current?.focus(), 0)); }} />
+          onPick={(b) => { setCari(false); setScan(""); void tambahKode(b.kodebarang); }} />
       )}
       {filter && <FilterBarang onClose={() => setFilter(false)} onAdd={(rows) => {
         const baru = rows.filter((b) => !items.some((i) => i.b.kodebarang === b.kodebarang));

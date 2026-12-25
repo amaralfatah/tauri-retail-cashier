@@ -1,24 +1,27 @@
 /* Label barcode dan price tag. Di layar dipakai untuk pratinjau; saat dicetak hanya .lbl-print yang tampil. */
 .lbl-sheet { display: grid; gap: 0; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; }
-.lbl-sheet.barcode { grid-template-columns: repeat(3, 33.6mm); width: 101mm; }
-.lbl-sheet.pricetag { grid-template-columns: repeat(2, 95mm); width: 190mm; gap: 2mm 0; }
+/* Ukurannya sama dengan CetakBarcode.rpx dan CetakPriceTag.rpx di Toko Pro lama, supaya stiker dan kertas toko tetap pas. Jarak antar baris stiker 15,9 mm. */
+.lbl-sheet.barcode { grid-template-columns: repeat(3, 33.6mm); width: 100.8mm; }
+.lbl-sheet.pricetag { grid-template-columns: repeat(3, 64.6mm); grid-auto-rows: 46.6mm; place-items: center; width: 193.8mm; }
 
 .lbl { box-sizing: border-box; overflow: hidden; page-break-inside: avoid; break-inside: avoid; }
-.lbl-sheet.barcode .lbl { width: 33.6mm; height: 18mm; padding: 0.6mm 1.2mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
-.lbl .nm { width: 100%; font-size: 6.5pt; line-height: 1.1; max-height: 2.3em; overflow: hidden; }
-.lbl .bc { width: 100%; height: 7mm; display: block; }
+.lbl-sheet.barcode .lbl { width: 33.6mm; height: 15.9mm; padding: 0.6mm 1.2mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
+.lbl .nm { width: 100%; font-size: 6pt; line-height: 1.1; max-height: 2.2em; overflow: hidden; }
+.lbl .bc { width: 100%; flex: 1 1 0; min-height: 5mm; display: block; margin: 0.3mm 0; }
 .lbl .kd { font-size: 5.5pt; line-height: 1; letter-spacing: .3pt; }
 .lbl .hg { font-size: 8pt; font-weight: 700; line-height: 1; }
 
-.lbl-sheet.pricetag .lbl { width: 95mm; height: 48mm; padding: 2.5mm 4mm; border: 0.4mm solid #000; display: flex; flex-direction: column; justify-content: space-between; }
-.lbl-sheet.pricetag .nm { font-size: 13pt; font-weight: 700; max-height: 2.4em; }
-.lbl-sheet.pricetag .kd { font-size: 8pt; letter-spacing: 0; }
-.lbl-sheet.pricetag .hg { font-size: 26pt; text-align: right; }
-.lbl-sheet.pricetag .coret { font-size: 11pt; text-align: right; text-decoration: line-through; line-height: 1; }
-.lbl-sheet.pricetag .promo { white-space: pre-line; border-top: 0.3mm solid #000; padding-top: 0.8mm; font-size: 8pt; text-align: right; min-height: 1.2em; }
+.lbl-sheet.pricetag .lbl { width: 60.3mm; height: 44.5mm; padding: 2mm 2.5mm; border: 0.4mm solid #000; display: flex; flex-direction: column; justify-content: space-between; }
+.lbl-sheet.pricetag .nm { font-size: 11pt; font-weight: 700; max-height: 2.4em; }
+.lbl-sheet.pricetag .kd { font-size: 7.5pt; letter-spacing: 0; }
+.lbl-sheet.pricetag .hg { font-size: 20pt; text-align: right; }
+.lbl-sheet.pricetag .coret { font-size: 10pt; text-align: right; text-decoration: line-through; line-height: 1; }
+.lbl-sheet.pricetag .promo { white-space: pre-line; border-top: 0.3mm solid #000; padding-top: 0.8mm; font-size: 7.5pt; text-align: right; min-height: 1.2em; }
 
 .lbl-preview { max-height: 60vh; overflow: auto; padding: 8px; background: var(--muted); }
 .lbl-preview .lbl-sheet { margin: 0 auto; box-shadow: 0 0 0 1px var(--border); }
+/* Dikecilkan di layar saja, supaya ketiga kolomnya terlihat tanpa digeser. */
+.lbl-preview .lbl-sheet.pricetag { zoom: 0.8; }
 
 .lbl-print { display: none; }
 @media print {

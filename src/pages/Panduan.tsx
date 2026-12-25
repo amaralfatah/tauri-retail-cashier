@@ -89,7 +89,7 @@ const BAGIAN: Bagian[] = [
         "Kalau uang yang diterima kurang dari total, pilih dulu pelanggannya di layar transaksi. Kekurangannya dicatat sebagai piutang, dan Anda mengatur tanggal jatuh temponya di jendela yang sama. Kalau pelanggan belum membayar sama sekali, klik Simpan (Alt+S).",
         "Alt+P menyalakan atau mematikan Lihat struk dulu.",
       ] },
-      { p: "Klik Simpan atau tekan Enter. Setelah penjualan tersimpan, KasirJet bertanya apakah struknya dicetak. Tekan Enter atau Y untuk mencetak, dan T kalau tidak perlu. Jawab dulu sebelum Anda scan barang untuk pelanggan berikutnya. Kalau Lihat struk dulu dicentang, struknya tampil dulu di layar. Anda juga bisa membuat struk langsung tercetak: matikan Tanya dulu sebelum mencetak struk di Pengaturan Program, tab Komputer Ini. Esc menutup jendela Pembayaran tanpa menyimpan." },
+      { p: "Klik Simpan atau tekan Enter. Setelah penjualan tersimpan, KasirJet bertanya apakah struknya dicetak. Tekan Enter atau Y untuk mencetak, dan T kalau tidak perlu. Jawab dulu sebelum Anda scan barang untuk pelanggan berikutnya. Kalau Lihat struk dulu dicentang, struknya tampil sebelum penjualan disimpan. Klik Simpan dan Cetak, atau Simpan Saja kalau struknya tidak perlu dicetak. Klik Kembali kalau pembayarannya masih perlu diperbaiki. Anda juga bisa membuat struk langsung tercetak: matikan Tanya dulu sebelum mencetak struk di Pengaturan Program, tab Komputer Ini. Esc menutup jendela Pembayaran tanpa menyimpan." },
       { p: "Klik Cetak Ulang kalau struk transaksi terakhir perlu dicetak lagi. Tombol Surat Jalan dan SPK Gudang mencetak dokumen untuk gudang." },
       { p: "Kalau pengaturan Izinkan stok minus saat penjualan mati, Anda tidak bisa menjual lebih dari stok. Jumlah yang terlalu banyak dikembalikan ke stok yang ada, dan barang yang stoknya habis tidak muncul saat dicari." },
     ],
@@ -106,7 +106,7 @@ const BAGIAN: Bagian[] = [
   {
     id: "beli", judul: "Pembelian",
     isi: [
-      { p: "Buka Pembelian, lalu Transaksi Pembelian. Cara mengisinya sama seperti penjualan: scan atau ketik kode barang, isi jumlah, lalu cek harga belinya." },
+      { p: "Buka Pembelian, lalu Transaksi Pembelian. Cara mengisinya sama seperti penjualan: scan atau ketik kode barang, isi jumlahnya, lalu tekan Enter untuk barang berikutnya. Untuk mengubah harga beli atau harga jual, tekan Tab atau panah kanan dari kolom Jml. Anda juga boleh langsung scan barang berikutnya saat kursor masih di kolom Jml." },
       { p: "Pilih supplier lewat ikon kaca pembesar di samping kolom Supplier (Alt+3)." },
       { ul: [
         "F1: Batal.",
@@ -125,10 +125,10 @@ const BAGIAN: Bagian[] = [
   {
     id: "retur", judul: "Retur",
     isi: [
-      { p: "Retur Penjualan dipakai kalau pembeli mengembalikan barang. Buka Penjualan, lalu Retur Penjualan. Tekan F3 (Cari Transaksi) dan pilih nota penjualannya. Isi jumlah barang yang dikembalikan, lalu tekan F4 untuk menyimpan." },
+      { p: "Retur Penjualan dipakai kalau pembeli mengembalikan barang. Buka Penjualan, lalu Retur Penjualan. Tekan F3 (Cari Transaksi) dan pilih nota penjualannya. Isi jumlah barang yang dikembalikan, lalu tekan F4 untuk menyimpan. Kalau barangnya dijual per kemasan dan yang kembali hanya sebagian, ganti dulu isi kolom Satuan, misalnya dari DUS ke BTL." },
       { p: "Retur Pembelian per Transaksi dipakai kalau Anda mengembalikan barang ke supplier dan nota pembeliannya masih ada. Caranya sama seperti retur penjualan." },
-      { p: "Retur Pembelian per Barang dipakai kalau nota pembeliannya tidak ada. Pilih supplier dulu, tekan F10 untuk mencari barang, isi jumlahnya, lalu tekan F4." },
-      { p: "Jumlah retur tidak boleh lebih besar dari jumlah di nota. Retur dicatat atas nama Anda. F1 membatalkan isian." },
+      { p: "Retur Pembelian per Barang dipakai kalau nota pembeliannya tidak ada. Scan barangnya atau tekan F10 untuk mencari, isi jumlahnya, lalu tekan F4. Supplier boleh dikosongkan; returnya tercatat sebagai Tunai." },
+      { p: "Jumlah retur penjualan tidak boleh lebih besar dari jumlah di nota. Retur dicatat atas nama Kasir yang tertulis di atas tabel. F1 membatalkan isian." },
     ],
   },
   {
@@ -143,8 +143,8 @@ const BAGIAN: Bagian[] = [
   {
     id: "stok", judul: "Stok awal, stok opname, dan cetak label",
     isi: [
-      { p: "Stok Awal dipakai sekali saat toko mulai memakai program. Buka Barang, lalu Stok Awal. Tekan F10 untuk mencari barang, isi jumlahnya, lalu tekan F4." },
-      { p: "Stok Opname dipakai untuk mencocokkan stok di program dengan hitungan di rak. Buka Barang, lalu Stok Opname. Tekan F10, pilih barang, lalu isi stok yang Anda hitung. Klik Filter untuk memilih barang berdasarkan kelompok atau kategori. Tekan F4 untuk menyimpan, dan stok barang di program berubah sesuai hitungan Anda. Tekan F1 untuk membatalkan." },
+      { p: "Stok Awal dipakai sekali saat toko mulai memakai program. Buka Barang, lalu Stok Awal. Scan barangnya atau tekan F10 untuk mencari, isi jumlahnya, lalu tekan F4." },
+      { p: "Stok Opname dipakai untuk mencocokkan stok di program dengan hitungan di rak. Buka Barang, lalu Stok Opname. Scan barangnya atau tekan F10 untuk mencari, isi stok yang Anda hitung, lalu tekan Enter untuk barang berikutnya. Klik Filter untuk memilih barang berdasarkan kelompok atau kategori. Tekan F4 untuk menyimpan, dan stok barang di program berubah sesuai hitungan Anda. Tekan F1 untuk membatalkan." },
       { p: "Cetak Barcode dan Cetak Price Tag dipakai untuk mencetak label barang. Tambahkan barang, isi jumlah label yang dicetak, lalu klik Cetak." },
       { p: "Katalog Barang dipakai untuk melihat data, harga, dan stok barang. Ketik di kolom Cari, lalu pilih barangnya." },
     ],
@@ -154,6 +154,7 @@ const BAGIAN: Bagian[] = [
     isi: [
       { p: "Data Barang, Data Kelompok, Data Kategori, dan Data Satuan ada di menu Barang. Data Pelanggan ada di menu Penjualan, Data Supplier di menu Pembelian, lalu Data Karyawan dan Data Jenis Non Tunai di menu Pengaturan." },
       { p: "Di setiap daftar, bilah tombolnya sama: Baru, Ubah, Hapus, Filter, Muat Ulang, Ekspor, Cetak, dan Tutup. Di Data Barang ada tambahan Impor Foto." },
+      { p: "Untuk mengubah banyak barang sekaligus, klik Ekspor di Data Barang, ubah isinya di Excel, lalu buka Alat Bantu Program di menu Pengaturan. Di tab Import Data, pilih Update Data Barang. Harga beli, margin, harga jual, stok minimum, dan stok maksimum bisa diubah dengan cara ini. Sel yang kosong tidak mengubah data Anda. Untuk mengubah stok, pakai Update Stok Barang. Kalau belum punya filenya, klik Simpan Contoh File di jendela impor. File Template Data.xls dari Toko Pro lama juga bisa dipakai." },
       { ul: [
         "Baru membuka isian kosong. Isi, lalu klik Simpan.",
         "Ubah membuka data yang Anda pilih di daftar.",
@@ -197,7 +198,7 @@ const BAGIAN: Bagian[] = [
       { p: "Buka Keuangan untuk melihat Transaksi Kas. Di sini Anda mencatat uang masuk dan uang keluar di luar penjualan dan pembelian, misalnya biaya listrik." },
       { ul: [
         "Klik Baru, lalu isi tanggal, jenis (Masuk atau Keluar), kategori, jumlah, dan keterangan. Klik Simpan.",
-        "Pilih data kas lalu klik Hapus. Program bertanya dulu sebelum menghapus. Muat Ulang menampilkan lagi kas hari ini. Filter, Ekspor, dan Cetak bekerja seperti di Data Barang.",
+        "Pilih data kas lalu klik Hapus. Program bertanya dulu sebelum menghapus. Muat Ulang mengambil data terbaru tanpa mengubah filter Anda. Filter, Ekspor, dan Cetak bekerja seperti di Data Barang.",
       ] },
       { p: "Kalau Catat penjualan, pembelian, retur, dan pelunasan ke Transaksi Kas menyala di Pengaturan Program, tab Pembelian dan Kas, transaksi itu juga masuk ke kas. Laporan Laba Rugi Kas membaca data ini." },
     ],
@@ -228,8 +229,9 @@ const BAGIAN: Bagian[] = [
         "Di bagian Hak Akses, centang menu yang boleh dibuka pengguna itu. Centang Buka semua item menu untuk membuka semua cabangnya. Klik tanda panah di depan nama menu untuk membuka atau menutup satu cabang.",
         "Klik Simpan.",
       ] },
-      { p: "Level ada tiga: Manager, Admin, dan Kasir. Akun Supervisor dan Direktur dari Toko Pro lama menjadi Admin. Kalau toko Anda belum punya Manager yang aktif, akun Direktur menjadi Manager, supaya tetap ada yang bisa memakai Restore Data dan Alat Bantu Program. Hanya Manager yang bisa memberi, mengubah, atau menghapus akun Manager. Hak akses Manager tidak bisa dibatasi." },
-      { p: "Pengguna baru mendapat centang menu sesuai levelnya. Anda bisa mengubahnya sebelum menyimpan." },
+      { p: "Level ada tiga: Manager, Admin, dan Kasir. Akun Supervisor dan Direktur dari Toko Pro lama menjadi Admin. Kalau toko Anda belum punya Manager yang aktif, akun Direktur menjadi Manager, supaya tetap ada yang bisa memakai Restore Data dan Alat Bantu Program. Hanya Manager yang bisa memberi, mengubah, atau menghapus akun Manager. Menu Manager juga mengikuti centangnya, kecuali menu Pengaturan yang selalu bisa dibuka Manager." },
+      { p: "Pengguna baru mendapat centang menu sesuai levelnya. Anda bisa mengubahnya sebelum menyimpan. Untuk akun Kasir, menu yang memang tidak bisa dibuka kasir tampil abu-abu dan tidak bisa dicentang." },
+      { p: "Setelah pindah dari Toko Pro lama, pengguna masuk dengan nama dan kata sandi yang sama seperti dulu. Kalau ada kata sandi yang tidak terbaca, KasirJet menyebut nama penggunanya di akhir pemindahan." },
     ],
   },
   {
@@ -257,10 +259,10 @@ const BAGIAN: Bagian[] = [
         "Pilih tab Backup Data.",
         "Cek folder tujuannya, lalu klik Backup.",
       ] },
-      { p: "KasirJet juga membuat salinan sendiri setiap kali Anda menutupnya, dan menyimpan 10 salinan terakhir. Untuk mematikannya, buka tab Backup Data yang sama, lalu hapus centang Backup otomatis setiap kali KasirJet ditutup." },
+      { p: "KasirJet juga membuat salinan sendiri setiap kali Anda menutupnya atau berganti pengguna. Yang disimpan 10 salinan terakhir, ditambah satu salinan per hari untuk 30 hari terakhir. Untuk mematikannya, buka tab Backup Data yang sama, lalu hapus centang Backup otomatis setiap kali KasirJet ditutup atau penggunanya berganti." },
       { p: "Tetap lakukan backup walau data toko ada di drive D, karena drive itu juga bisa rusak. Simpan backup di drive yang berbeda dari data toko. Kalau folder backup tidak bisa dibuka, KasirJet menyimpan backup otomatis di folder bawaannya dan memberi tahu Admin atau Manager yang masuk berikutnya." },
       { p: "Restore mengembalikan data dari salinan. Buka Alat Bantu Program, pilih tab Restore Data, pilih file backup, lalu klik Restore. Data Anda saat ini diganti dengan isi file itu, jadi program membuat salinan dari data sekarang lebih dulu." },
-      { p: "Tab Hapus Data, SQL Editor, dan Hapus Transaksi di Alat Bantu Program tertulis merah dan ada di ujung kanan, karena ketiganya mengubah atau menghapus data secara langsung. Tab Perbaiki Stok dan Harga dan tab Import Data juga mengubah data. Pakai hanya kalau Anda paham akibatnya, dan lakukan backup dulu. Impor dari Excel ada di Impor Data Excel dan juga sebaiknya didahului backup." },
+      { p: "Tab Hapus Data, SQL Editor, dan Hapus Transaksi di Alat Bantu Program tertulis merah dan ada di ujung kanan, karena ketiganya mengubah atau menghapus data secara langsung. Tab Perbaiki Stok dan Harga dan tab Import Data juga mengubah data. Pakai hanya kalau Anda paham akibatnya, dan lakukan backup dulu. Import Data Excel di tab Import Data juga sebaiknya didahului backup." },
     ],
   },
   {

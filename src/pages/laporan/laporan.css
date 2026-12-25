@@ -1,5 +1,7 @@
 /* Kertas laporan cetak A4 (halaman laporan tetap putih dengan teks hitam supaya hasil cetak akurat) */
 /* Tiap halaman: ukuran isi = ukuran kertas dikurangi margin (diisi lewat --lap-w, --lap-h, --lap-m). */
+/* Penggeseran gulungan diatur TabelLayar sendiri (WebKit tidak punya scroll anchoring). */
+.lap-scroll { overflow-anchor: none; }
 .lap-kertas { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .lap-page { position: relative; background: #fff; color: #000; box-sizing: content-box; width: var(--lap-w); height: var(--lap-h); padding: var(--lap-m);
   box-shadow: 1px 1px 4px rgba(0,0,0,.5); font: 11px/1.35 Arial, Helvetica, sans-serif; overflow: hidden; flex: none; }
@@ -11,7 +13,7 @@
 .lap-nama { font-size: 18px; font-weight: 700; }
 .lap-alamat { white-space: pre-line; }
 .lap-judul { clear: both; font-size: 14px; font-weight: 700; margin-top: 10px; }
-.lap-periode { margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #000; }
+.lap-periode { white-space: pre-line; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #000; }
 .lap-t { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 6px; }
 .lap-t td { padding: 1px 4px; vertical-align: top; overflow-wrap: anywhere; }
 .lap-t .r { text-align: right; } .lap-t .c { text-align: center; }
@@ -23,6 +25,8 @@
 .lap-t tr.tot td { font-weight: 700; border-top: 2px solid #000; padding-top: 4px; }
 .lap-t tr.spasi td { height: 8px; padding: 0; }
 .lap-kosong { padding: 24px 0; text-align: center; }
+/* Jendela sempit: jarak dalam sel dirapatkan supaya judul kolom dan tanggal tidak terpotong. */
+@media (max-width: 900px) { .vb-modern .lap-layar-wrap .lap-layar td { padding-left: 4px; padding-right: 4px; } }
 @media print {
   body[data-print="laporan"] .lap-wrap { background: #fff; height: auto; display: block; }
   body[data-print="laporan"] .lap-scroll { overflow: visible; padding: 0; }

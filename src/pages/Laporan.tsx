@@ -14,11 +14,12 @@ import { ToolItem, useMsgBox, useTopEscape, VbToolbar } from "../vb/VbGrid";
 import { cetakLaporan } from "../components/Struk";
 import { rp, today, tglID } from "../format";
 import { FilterWindow, matchFilter } from "./MasterFilter";
-import { loadAll, useList } from "./masterLib";
+import { KEYS, loadAll, useList } from "./masterLib";
 import { ingatRincian, jenisDari, KASIR_BOLEH, LAPORAN, SUSUNAN, TAB_LAMA, lewatBatas, selisihBatas } from "./laporan/defs";
 import { FormatEkspor, MENU_EKSPOR, OpsiText, OpsiTextDialog, simpanEkspor } from "./laporan/Ekspor";
 import { LapFilterDialog, LapFilterVal } from "./laporan/Filter";
-import { build, Buka, gridLaporan, Kertas, kopTeks, ringkasan, StokCtx, TabelLayar } from "./laporan/Preview";
+import { filterAktif, labelKasir, teksFilter, urutStok } from "./laporan/saring";
+import { build, Buka, Kertas, kopTeks, ringkasan, StokCtx, TabelLayar } from "./laporan/Preview";
 import "./laporan/laporan.css";
 
 /** Nilai `initial` adalah namamenu asli (mis. mnLapPenjualanHarian); tab lama dipetakan ke menu yang setara. */
@@ -26,7 +27,9 @@ export type Tab = string;
 
 const adaStok = (kind: string) => kind.startsWith("stok");
 /** Dialog filter yang punya kolom Kasir. */
-const FORM_KASIR = new Set(["FrmFilterPenjualan", "FrmFilterPembelian", "FrmFilterPenjualanPiutang", "FrmFilterPembelianHutang", "FrmFilterLabaRugi"]);
+const FORM_KASIR = new Set(["FrmFilterPenjualan", "FrmFilterPembelian", "FrmFilterLabaRugi", "FrmFilterTransaksiBarang"]);
+/** Jeda setelah tanggal diketik, supaya laporan tidak dimuat ulang di setiap angka. */
+const JEDA_TANGGAL = 400;
 /** Jenis filter: laporan stok memakai filter Data Barang, yang lain memakai dialog filter laporannya. */
 const jenisFilter = (menu: string) => (adaStok(LAPORAN[menu].kind) ? "stok" : LAPORAN[menu].form);
 
@@ -58,6 +61,9 @@ export function Laporan(props: { initial?: Tab }) {
   const [pratinjau, setPratinjau] = useState(false);
   const [cetakNanti, setCetakNanti] = useState(false);
   const [kertasSiap, setKertasSiap] = useState(false);
+  /** Seluruh halaman kertas digambar, bukan hanya yang di dekat layar. Tetap menyala sampai Pratinjau ditutup, karena dialog cetak mencetak apa yang tampil saat itu. */
+  const [semuaHalaman, setSemuaHalaman] = useState(false);
+  const tunda = useRef(0);
   const sedangCetak = useRef(false);
   const [dlgFilter, setDlgFilter] = useState(false);
   const [dlgText, setDlgText] = useState<string | null>(null);
@@ -71,7 +77,24 @@ export function Laporan(props: { initial?: Tab }) {
   const rincian = jenis?.rincian.filter((r) => boleh(r.menu)) ?? [];
   const label = jenis?.rincian.find((r) => r.menu === pos.menu)?.label ?? "";
   const pakaiKasir = !!def && FORM_KASIR.has(def.form);
-  const karyawan = useList(pakaiKasir ? "mdkaryawan" : null).rows;
+  const karyawan = useList(pakaiKasir || pos.filter.sales ? "mdkaryawan" : null).rows;
+  // Nama untuk filter yang sedang dipakai; daftarnya hanya dimuat kalau perlu.
+  const pelanggan = useList(pos.filter.pelanggan ? "mdpelanggan" : null).rows;
+  const pemasok = useList(pos.filter.pemasok ? "mdpemasok" : null).rows;
+  const kelompok = useList(pos.filter.kelompok ? "mdkelompok" : null).rows;
+  const kategori = useList(pos.filter.kategori ? "mdkategori" : null).rows;
+  const satuan = useList(pos.filter.satuan ? "mdsatuan" : null).rows;
+  const aktif = useMemo(() => {
+    const daftar: Record<string, [Row[], keyof typeof KEYS]> = {
+      pelanggan: [pelanggan, "mdpelanggan"], pemasok: [pemasok, "mdpemasok"], kasir: [karyawan, "mdkaryawan"], sales: [karyawan, "mdkaryawan"],
+      kelompok: [kelompok, "mdkelompok"], kategori: [kategori, "mdkategori"], satuan: [satuan, "mdsatuan"],
+    };
+    return def ? filterAktif(def.kind, pos.filter, (k, kode) => {
+      if (!daftar[k]) return "";
+      const [ls, t] = daftar[k];
+      return String(ls.find((r) => String(r[KEYS[t].key]).toUpperCase() === kode.toUpperCase())?.[KEYS[t].name] ?? "");
+    }) : [];
+  }, [def, pos.filter, karyawan, pelanggan, pemasok, kelompok, kategori, satuan]);
 
   // Nama layar di status bar mengikuti laporan yang sedang tampil.
   useEffect(() => {
@@ -97,17 +120,21 @@ export function Laporan(props: { initial?: Tab }) {
     const id = ++permintaan.current;
     setRows(null);
     setErr("");
-    (async () => {
+    setKertasSiap(false);
+    setSemuaHalaman(false);
+    const jeda = tunda.current;
+    tunda.current = 0;
+    const t = window.setTimeout(() => void (async () => {
+      if (id !== permintaan.current) return;
       let r: Row[];
       if (stok) {
         const semua = await loadAll("mdbarang", {});
         if (id === permintaan.current) setBarang(semua);
         r = semua.filter((x) => matchFilter("mdbarang", f, x)).filter((x) => lewatBatas(def.kind, x));
-        // Stok maksimum dan minimum: urutan asli (selisih stok terhadap batas); lainnya per kelompok, kategori, nama.
-        const urut = (a: Row, b: Row) => String(a.namabarang).localeCompare(String(b.namabarang));
+        // Stok maksimum dan minimum: urutan asli (selisih stok terhadap batas); lainnya per kelompok, kategori, kode seperti Toko Pro.
         if (def.kind === "stok_max") r.sort((a, b) => selisihBatas(def.kind, b) - selisihBatas(def.kind, a));
         else if (def.kind === "stok_min") r.sort((a, b) => selisihBatas(def.kind, a) - selisihBatas(def.kind, b));
-        else r.sort((a, b) => String(a.kodekelompok ?? "").localeCompare(String(b.kodekelompok ?? "")) || String(a.kodekategori ?? "").localeCompare(String(b.kodekategori ?? "")) || urut(a, b));
+        else r.sort(urutStok);
       } else {
         const x = await api.laporanData(def.jenis!, f);
         r = Array.isArray(x) ? x : [];
@@ -117,22 +144,19 @@ export function Laporan(props: { initial?: Tab }) {
       if (id !== permintaan.current) return;
       setErr(errText(e));
       setRows([]);
-    });
+    }), jeda);
+    return () => window.clearTimeout(t);
   }, [pos, versi]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const built = useMemo(() => (def && rows ? build(def.kind, rows, ctx) : null), [def, rows, ctx]);
   const ring = useMemo(() => (def && rows ? ringkasan(def.kind, rows) : null), [def, rows]);
 
-  /** Pindah laporan atau rincian. Filter yang sama jenisnya ikut terbawa; no. transaksi hasil penelusuran dilepas. */
+  /** Pindah laporan atau rincian. Hanya tanggalnya yang ikut, supaya laporan berikutnya tidak diam-diam berisi sebagian data. */
   const pindah = (menu: string) => {
     if (!def || menu === pos.menu) return;
-    const baru = LAPORAN[menu];
-    const f: LapFilterVal = { dari: pos.filter.dari, sampai: pos.filter.sampai };
-    if (jenisFilter(menu) === jenisFilter(pos.menu)) Object.assign(f, pos.filter, { notrans: "" });
-    else if (pos.filter.kasir && FORM_KASIR.has(def.form) && FORM_KASIR.has(baru.form)) f.kasir = pos.filter.kasir;
     setRiwayat([]);
     setPratinjau(false);
-    setPos({ menu, filter: f });
+    setPos({ menu, filter: { dari: pos.filter.dari, sampai: pos.filter.sampai } });
     // Pilihan Anda diingat, supaya menu header membuka laporan ini di rincian yang sama (hasil telusur tidak diingat).
     const j = jenisDari(menu);
     if (j) ingatRincian(j.id, menu);
@@ -158,6 +182,7 @@ export function Laporan(props: { initial?: Tab }) {
     setPratinjau(false);
     setPos(p);
   };
+  const setTanggal = (k: "dari" | "sampai", v: string) => { tunda.current = JEDA_TANGGAL; setFilter(k, v); };
   const setFilter = (k: string, v: string) => setPos((p) => ({ ...p, filter: { ...p.filter, [k]: v } }));
   const muatUlang = () => setVersi((v) => v + 1);
 
@@ -165,10 +190,11 @@ export function Laporan(props: { initial?: Tab }) {
   // Jangan kembali ke tabel sesudahnya: api.cetak() selesai sebelum dialog cetak ditutup (macOS dan Windows),
   // dan dialog mencetak apa yang tampil saat itu, jadi yang tercetak malah tabel layar.
   // Dialog baru dibuka setelah kertasnya siap (halaman dibagi, logo termuat).
-  const gantiPratinjau = (v: boolean) => { setKertasSiap(false); setPratinjau(v); };
+  const gantiPratinjau = (v: boolean) => { setKertasSiap(false); setSemuaHalaman(false); setPratinjau(v); };
   const cetak = () => {
     if (!built || sedangCetak.current) return;
     if (!pratinjau) gantiPratinjau(true);
+    setSemuaHalaman(true);
     setCetakNanti(true);
   };
   useEffect(() => {
@@ -181,12 +207,6 @@ export function Laporan(props: { initial?: Tab }) {
         setCetakNanti(false);
       });
   }, [cetakNanti, kertasSiap]);
-  // Logo yang gagal dibaca tidak pernah memberi tanda siap; jangan menunggu selamanya.
-  useEffect(() => {
-    if (!cetakNanti) return;
-    const t = window.setTimeout(() => setKertasSiap(true), 3000);
-    return () => window.clearTimeout(t);
-  }, [cetakNanti]);
 
   useTopEscape(() => go("home"));
   useEffect(() => {
@@ -201,26 +221,28 @@ export function Laporan(props: { initial?: Tab }) {
 
   const labelTgl = def && ["piutang", "hutang", "pelunasan_piutang", "pelunasan_hutang"].includes(def.kind) ? "Jatuh Tempo" : "Tanggal";
   const periode = stok || tanpaFilter ? `Per tanggal : ${tglID(today())}` : `${labelTgl === "Jatuh Tempo" ? "Tgl. Jatuh Tempo" : "Tanggal"} : ${tglID(pos.filter.dari)} s.d ${tglID(pos.filter.sampai)}`;
+  /** Periode dan filter untuk kertas dan file ekspor, supaya pembacanya tahu laporan ini berisi sebagian data. */
+  const periodeKertas = [periode, teksFilter(aktif)].filter(Boolean).join("\n");
 
   /** Ekspor ke Text, Excel, RTF, PDF, atau HTML. */
   const ekspor = async (format: FormatEkspor) => {
     if (!built || !rows || !def) return;
     try {
       if (format === "pdf") {
-        // Belum ada pembuat PDF di aplikasi; dialog cetak sistem punya pilihan simpan sebagai PDF.
-        msg.alert("Di dialog cetak, pilih \"Simpan sebagai PDF\" untuk menyimpan laporan ini sebagai file PDF.");
+        // Belum ada pembuat PDF di aplikasi; jendela cetak Windows dan macOS bisa menyimpan sebagai PDF.
+        msg.alert("Di jendela cetak, pilih \"Microsoft Print to PDF\" atau \"Simpan sebagai PDF\" sebagai printernya.");
         cetak();
         return;
       }
       if (format === "text") { setDlgText(await berkasApi.eksporNama(def.title, "txt")); return; }
-      const f = await simpanEkspor(format, def.title, kopTeks(setting, def.title, periode), gridLaporan(built));
+      const f = await simpanEkspor(format, def.title, kopTeks(setting, def.title, periodeKertas), built);
       msg.alert(`File tersimpan di ${f}.`);
     } catch (e) { msg.alert(errText(e)); }
   };
   const simpanText = async (path: string, o: OpsiText) => {
     if (!built || !def) return;
     try {
-      const f = await simpanEkspor("text", def.title, kopTeks(setting, def.title, periode), gridLaporan(built), path, o);
+      const f = await simpanEkspor("text", def.title, kopTeks(setting, def.title, periodeKertas), built, path, o);
       setDlgText(null);
       msg.alert(`File tersimpan di ${f}.`);
     } catch (e) { msg.alert(errText(e)); }
@@ -294,31 +316,32 @@ export function Laporan(props: { initial?: Tab }) {
         {!stok && !tanpaFilter && (
           <div className="flex items-center gap-1.5">
             <Label htmlFor="lap-dari" className="text-xs font-semibold text-foreground">{labelTgl}</Label>
-            <InputTanggal id="lap-dari" className="h-8 w-36 text-xs tabular-nums" value={pos.filter.dari ?? ""} onChange={(e) => setFilter("dari", e.target.value)} />
+            <InputTanggal id="lap-dari" className="h-8 w-36 text-xs tabular-nums" value={pos.filter.dari ?? ""} onChange={(e) => setTanggal("dari", e.target.value)} />
             <span className="text-foreground">s/d</span>
-            <InputTanggal aria-label="Sampai tanggal" className="h-8 w-36 text-xs tabular-nums" value={pos.filter.sampai ?? ""} onChange={(e) => setFilter("sampai", e.target.value)} />
+            <InputTanggal aria-label="Sampai tanggal" className="h-8 w-36 text-xs tabular-nums" value={pos.filter.sampai ?? ""} onChange={(e) => setTanggal("sampai", e.target.value)} />
           </div>
         )}
         {pakaiKasir && (
           <div className="flex items-center gap-1.5">
-            <Label htmlFor="lap-kasir" className="text-xs font-semibold text-foreground">Kasir</Label>
+            <Label htmlFor="lap-kasir" className="text-xs font-semibold text-foreground">{labelKasir(def.kind)}</Label>
             <NativeSelect id="lap-kasir" value={pos.filter.kasir ?? ""} onChange={(e) => setFilter("kasir", e.target.value)} className="w-40">
-              <NativeSelectOption value="">Semua Kasir</NativeSelectOption>
+              <NativeSelectOption value="">Semua {labelKasir(def.kind)}</NativeSelectOption>
               {karyawan.map((r) => <NativeSelectOption key={String(r.kodekaryawan)} value={String(r.kodekaryawan)}>{String(r.namakaryawan ?? r.kodekaryawan)}</NativeSelectOption>)}
             </NativeSelect>
           </div>
         )}
-        {pos.filter.notrans && (
-          <span className="flex items-center gap-1.5 text-foreground">
-            <span className="font-semibold">No. Transaksi</span>
-            <span className="flex h-8 items-center gap-1 rounded-md border border-isian bg-card pr-1 pl-2 font-medium tabular-nums">
-              {pos.filter.notrans}
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Tampilkan semua nota" title="Tampilkan semua nota" onClick={() => setFilter("notrans", "")}>
+        {/* Kasir sudah terlihat di kotak pilihannya. */}
+        {aktif.filter((a) => !(a.k === "kasir" && pakaiKasir)).map((a) => (
+          <span key={a.k} data-filter={a.k} className="flex min-w-0 items-center gap-1.5 text-foreground">
+            <span className="font-semibold">{a.label}</span>
+            <span className="flex h-8 min-w-0 items-center gap-1 rounded-md border border-isian bg-card pr-1 pl-2 font-medium tabular-nums">
+              <span className="max-w-56 truncate" title={a.nilai}>{a.nilai}</span>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Hapus filter ${a.label}`} title={`Hapus filter ${a.label}`} onClick={() => setFilter(a.k, "")}>
                 <XIcon className="size-4" />
               </Button>
             </span>
           </span>
-        )}
+        ))}
       </div>
 
       {ring && (
@@ -346,7 +369,7 @@ export function Laporan(props: { initial?: Tab }) {
           {err && <Alert>{err}</Alert>}
           {rows === null && !err && <div className="lap-layar-kosong">Memuat laporan…</div>}
           {ada && (pratinjau
-            ? <Kertas kind={def.kind} title={def.title} periode={periode} setting={setting} built={built} kosong={rows.length === 0} onUbahFilter={!def.form ? undefined : () => setDlgFilter(true)} onSiap={() => setKertasSiap(true)} />
+            ? <Kertas kind={def.kind} title={def.title} periode={periodeKertas} setting={setting} built={built} kosong={rows.length === 0} semua={semuaHalaman} onUbahFilter={!def.form ? undefined : () => setDlgFilter(true)} onSiap={() => setKertasSiap(true)} />
             : (
               <div className="lap-layar-wrap">
                 <TabelLayar key={`${pos.menu}|${JSON.stringify(pos.filter)}|${versi}`} built={built} kosong={rows.length === 0} bolehBuka={(b) => boleh(b.menu)} onBuka={buka} />
@@ -366,7 +389,7 @@ export function Laporan(props: { initial?: Tab }) {
         <FilterWindow table="mdbarang" judul={def.title} rows={barang} value={pos.filter} onApply={(f) => { setDlgFilter(false); setPos((p) => ({ ...p, filter: f })); }} onClose={() => setDlgFilter(false)} />
       )}
       {dlgFilter && !stok && !!def.form && (
-        <LapFilterDialog form={def.form} judul={def.title} value={pos.filter} onApply={(f) => { setDlgFilter(false); setPos((p) => ({ ...p, filter: f })); }} onClose={() => setDlgFilter(false)} />
+        <LapFilterDialog kind={def.kind} form={def.form} judul={def.title} value={pos.filter} onApply={(f) => { setDlgFilter(false); setPos((p) => ({ ...p, filter: f })); }} onClose={() => setDlgFilter(false)} />
       )}
     </div>
   );

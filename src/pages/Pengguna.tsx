@@ -12,16 +12,16 @@ import { PetunjukManager } from "../components/PetunjukManager";
 import { useBelumDisimpan } from "../lib/belumDisimpan";
 import { berkasApi } from "../api/berkas";
 import { formCaption } from "../vb/VbForm";
-import { allowedFor, MENU, MENU_AKSES, MenuNode } from "../vb/shell";
+import { allowedFor, centangTetap, MENU, MENU_AKSES, MenuNode } from "../vb/shell";
 import { GridCol, ToolItem, useMsgBox, useTopEscape, VbGrid, VbToolbar } from "../vb/VbGrid";
 import { useDaftarFile } from "./daftarFile";
 
 /** Level yang bisa dipilih, sama dengan `LEVELS` di auth.rs. */
 const LEVELS = ["Kasir", "Admin", "Manager"];
 const KETERANGAN_LEVEL: Record<string, string> = {
-  Kasir: "Untuk berjualan dan melihat laporan penjualan dan stok.",
+  Kasir: "Untuk berjualan dan melihat laporan penjualan dan stok. Menu lain tidak bisa dibuka kasir, jadi tidak bisa Anda centang.",
   Admin: "Untuk orang kepercayaan Anda. Bisa membuka menu yang Anda centang di bawah.",
-  Manager: "Untuk pemilik toko. Bisa membuka semua menu dan menambah komputer kasir.",
+  Manager: "Untuk pemilik toko. Bisa membuka menu yang Anda centang di bawah dan menambah komputer kasir. Menu Pengaturan selalu bisa dibuka Manager.",
 };
 const ACTIONS = ["Baru", "Hapus", "Filter", "Refresh", "Export", "Cetak", "Tutup"];
 
@@ -42,10 +42,25 @@ const SEMUA_DAUN = MENU.flatMap(daun);
 /** Menu yang dicentang untuk pengguna baru: semua, atau hanya yang boleh dibuka kasir. */
 const bawaan = (level: string) => new Set(SEMUA_DAUN.filter((n) => allowedFor(level === "Kasir", n)).map((n) => n.id));
 
-function Cabang(props: { node: MenuNode; akses: Set<string>; buka: Set<string>; disabled: boolean; ubah: (ids: string[], on: boolean) => void; lipat: (id: string) => void }) {
-  const { node, akses, buka, disabled } = props;
+/** Samakan centang dengan yang benar-benar berlaku untuk level itu. */
+const rapikanAkses = (level: string, akses: Iterable<string>) => {
+  const s = new Set(akses);
+  for (const d of SEMUA_DAUN) {
+    const tetap = centangTetap(level, d);
+    if (tetap === true) s.add(d.id);
+    else if (tetap === false) s.delete(d.id);
+  }
+  return s;
+};
+
+function Cabang(props: { node: MenuNode; akses: Set<string>; buka: Set<string>; level: string; ubah: (ids: string[], on: boolean) => void; lipat: (id: string) => void }) {
+  const { node, akses, buka } = props;
   const anak = node.children;
-  const ids = daun(node).map((n) => n.id);
+  // Centang induk mengikuti menu di bawahnya yang masih bisa diubah.
+  const semua = daun(node);
+  const bebas = semua.filter((d) => centangTetap(props.level, d) === undefined);
+  const disabled = bebas.length === 0;
+  const ids = (disabled ? semua : bebas).map((d) => d.id);
   const n = ids.filter((i) => akses.has(i)).length;
   const penuh = n === ids.length;
   const sebagian = n > 0 && !penuh;
@@ -64,7 +79,7 @@ function Cabang(props: { node: MenuNode; akses: Set<string>; buka: Set<string>; 
             {buka.has(node.id) ? <ChevronDownIcon className="size-3.5" /> : <ChevronRightIcon className="size-3.5" />}
           </button>
         ) : <span className="hk-panah w-6" />}
-        <label data-slot="tree-label" className="flex min-h-6 cursor-pointer items-center gap-1.5 text-xs text-foreground">
+        <label data-slot="tree-label" className="flex min-h-6 cursor-pointer items-center gap-1.5 text-xs text-foreground has-disabled:cursor-default has-disabled:text-muted-foreground">
           <input
             data-slot="tree-check"
             type="checkbox"
@@ -137,9 +152,9 @@ export function Pengguna() {
       aksi, "Perubahan belum disimpan", undefined, "Ya, lanjutkan",
     );
   };
-  const muatAkses = (id: string) => {
+  const muatAkses = (id: string, level: string) => {
     berkasApi.userAkses(id)
-      .then((l) => pasangAkses(new Set((Array.isArray(l) ? l : []).filter((m) => Number(m.akses) > 0 && SEMUA_DAUN.some((d) => d.id === m.idmenu)).map((m) => m.idmenu))))
+      .then((l) => pasangAkses(rapikanAkses(level, (Array.isArray(l) ? l : []).filter((m) => Number(m.akses) > 0 && SEMUA_DAUN.some((d) => d.id === m.idmenu)).map((m) => m.idmenu))))
       .catch((e) => msg.alert(errText(e)));
   };
   const ubahAkses = (ids: string[], on: boolean) => setAkses((o) => { const n = new Set(o); ids.forEach((i) => (on ? n.add(i) : n.delete(i))); return n; });
@@ -158,7 +173,7 @@ export function Pengguna() {
     if (!r) return;
     setBaru(false);
     pasangIsian({ iduser: r.iduser, level: r.level ?? "", kodekaryawan: r.kodekaryawan ?? "", namakaryawan: r.namakaryawan ?? "", password: "" });
-    muatAkses(r.iduser);
+    muatAkses(r.iduser, r.level ?? "");
   };
   const tambah = () => { setSel(null); setBaru(true); pasangIsian(KOSONG); pasangAkses(bawaan("")); };
 
@@ -166,7 +181,7 @@ export function Pengguna() {
     try {
       await api.saveUser({ iduser: f.iduser, level: f.level, kodekaryawan: f.kodekaryawan, password: f.password }, baru);
       const id = f.iduser.trim();
-      if (f.level !== "Manager") await berkasApi.saveUserAkses(id, [...akses]);
+      await berkasApi.saveUserAkses(id, [...akses]);
       const r = await api.listUsers();
       setRows(r);
       const hit = r.find((x) => x.iduser === id);
@@ -212,12 +227,12 @@ export function Pengguna() {
       </div>
       {user.level !== "Manager" && <div className="px-tepi pt-3 empty:hidden"><PetunjukManager /></div>}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 px-tepi py-3 lg:grid-cols-[minmax(360px,1fr)_420px]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 px-tepi py-3 max-lg:grid-rows-[180px_auto] max-lg:overflow-auto lg:grid-cols-[minmax(360px,1fr)_420px]">
         <div className="min-h-0 flex-1" data-vb="lsData">
           <VbGrid cols={COLS} rows={tampil} rowKey={(r) => r.iduser} selected={sel} onSelect={pilih} />
         </div>
 
-        <div className="flex min-h-0 flex-col gap-3 rounded-md border border-border bg-card p-3.5 text-xs" data-vb="picRight">
+        <div className="flex min-h-0 flex-col gap-3 rounded-md border border-border bg-card p-3.5 text-xs max-lg:min-h-fit" data-vb="picRight">
           <div className="flex items-center justify-between border-b border-border pb-2">
             <span className="text-xs font-semibold text-foreground">{baru ? "Pengguna Baru" : `Pengguna: ${f.iduser}`}</span>
             <Button
@@ -242,7 +257,8 @@ export function Pengguna() {
                 onChange={(e) => {
                   const x = e.target.value;
                   setF((o) => ({ ...o, level: x }));
-                  if (baru) setAkses(bawaan(x));
+                  // Hak akses mengikuti levelnya. Kembali ke level semula berarti kembali ke centang yang tersimpan.
+                  setAkses(!baru && x === awalF.level ? awalAkses : bawaan(x));
                 }}
                 className="w-full"
               >
@@ -312,10 +328,10 @@ export function Pengguna() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1" data-vb="xMenu">
+          <div className="min-h-0 flex-1 max-lg:h-64 max-lg:flex-none" data-vb="xMenu">
             <div className="hk-pohon tp-scroll size-full rounded-md border border-border bg-background p-2 font-sans text-xs text-foreground">
               <ul className="m-0 list-none p-0">
-                {MENU_AKSES.map((m) => <Cabang key={m.id} node={m} akses={akses} buka={buka} disabled={f.level === "Manager"} ubah={ubahAkses} lipat={lipat} />)}
+                {MENU_AKSES.map((m) => <Cabang key={m.id} node={m} akses={akses} buka={buka} level={f.level} ubah={ubahAkses} lipat={lipat} />)}
               </ul>
             </div>
           </div>

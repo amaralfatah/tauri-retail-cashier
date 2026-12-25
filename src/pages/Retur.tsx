@@ -13,6 +13,7 @@ import { returApi, ReturSumber } from "../api/retur";
 import { useApp } from "../appContext";
 import { barangRingkas, drafSudahTersimpan, KartuDraf, pesanSudahTersimpan, useDraf } from "../components/DrafIsian";
 import { tglDraf } from "@/lib/draf";
+import { hitungRetur, isiKemasan } from "@/lib/hitungRetur";
 import { CariBarang } from "../components/CariBarang";
 import { EntryGrid, type EntryGridCol, GridKodeInput, useEntryMinRows } from "../components/EntryGrid";
 import { CariTransaksi } from "../components/CariTransaksi";
@@ -37,6 +38,8 @@ interface IsiDraf {
   tgl: string; hari: string; notrans: string; catatan: string; kasir: { kode: string; nama: string };
   asal: string; jmlRetur: Record<number, number>; baris: { kode: string; jml: number }[];
   barisan: Baris[]; pemasok: Row | null;
+  /** Baris yang diretur per satuan dasar. */
+  dasar?: Record<number, boolean>; sales?: Row;
 }
 
 export function Retur({ mode }: { mode: ReturMode }) {
@@ -52,6 +55,8 @@ export function Retur({ mode }: { mode: ReturMode }) {
   const [catatan, setCatatan] = useState("");
   const [sumber, setSumber] = useState<ReturSumber | null>(null);
   const [jmlRetur, setJmlRetur] = useState<Record<number, number>>({});
+  /** Baris kemasan yang jumlah returnya diisi dalam satuan dasar, mis. PCS dari BND10. */
+  const [dasar, setDasar] = useState<Record<number, boolean>>({});
   const [barisan, setBarisan] = useState<Baris[]>([]);
   const [pemasok, setPemasok] = useState<Row | null>(null);
   const [cariTrans, setCariTrans] = useState(false);
@@ -70,7 +75,7 @@ export function Retur({ mode }: { mode: ReturMode }) {
   useEffect(() => { api.previewNotrans(KODE[mode], tgl).then(setNotrans).catch(() => setNotrans("")); }, [tgl, mode, kosong]);
 
   const reset = () => {
-    setSumber(null); setJmlRetur({}); setBarisan([]); setPemasok(null); setCatatan(""); setSelected(null);
+    setSumber(null); setJmlRetur({}); setDasar({}); setBarisan([]); setPemasok(null); setCatatan(""); setSelected(null);
     setTgl(today()); setKasir({ kode: user.kodekaryawan, nama: user.namakaryawan }); setManual({});
   };
 
@@ -79,6 +84,7 @@ export function Retur({ mode }: { mode: ReturMode }) {
       const s = await returApi.sumber(no, mode === "jual" ? "TJ" : "TB");
       setSumber(s);
       setJmlRetur({});
+      setDasar({});
       setCariTrans(false);
       if (!s.detail.some((d) => Number(d.sisa) > 0)) msg.alert("Semua barang di transaksi ini sudah diretur.");
     } catch (e) {
@@ -86,25 +92,27 @@ export function Retur({ mode }: { mode: ReturMode }) {
     }
   };
 
+  /** Setelah barang masuk, kursor menunggu jumlahnya, seperti Toko Pro lama. Enter di sana kembali ke kolom kode. */
+  const fokusJml = () => setTimeout(() => gridRef.current?.querySelector<HTMLInputElement>("tr.cur input[data-jumlah]")?.focus(), 30);
   const tambah = (b: Row) => {
     if (barisan.some((x) => x.b.kodebarang === b.kodebarang)) { msg.alert(`${b.namabarang} sudah ada di daftar.`); return; }
     setBarisan((xs) => [...xs, { b, jml: 1, harga: Number(b.hrgbeli) || 0 }]);
     setSelected(b.kodebarang);
+    fokusJml();
   };
-  const onScan = async () => {
-    const kode = scan.trim();
-    if (!kode) return;
+  const onScan = () => { const kode = scan.trim(); setScan(""); if (kode) void masukkanKode(kode); };
+  const masukkanKode = async (kode: string) => {
     // Retur per barang boleh memilih barang nonaktif, jadi pesannya tidak menyebut barang tidak aktif.
     const hasil = await api.masterList("mdbarang", { search: kode, limit: 20 }).catch(() => ({ rows: [] as Row[] }));
     const up = kode.toUpperCase();
     const b = hasil.rows.find((x) => [x.kodebarang, x.barcode, x.barcode2].some((v) => String(v ?? "").toUpperCase() === up));
     if (b) tambah(b); else msg.alert(pesanKodeTidakAda(kode, { nonaktif: false }));
-    setScan("");
   };
 
+  const hitung = (d: Row) => hitungRetur(d, jmlRetur[Number(d.nourut)] || 0, !!dasar[Number(d.nourut)], Number(sumber?.faktor ?? 1));
   const total = brg
     ? barisan.reduce((s, x) => s + x.jml * x.harga, 0)
-    : (sumber?.detail ?? []).reduce((s, d) => s + (jmlRetur[Number(d.nourut)] || 0) * Number(d.hrgterjual), 0);
+    : (sumber?.detail ?? []).reduce((s, d) => s + hitung(d).uang, 0);
   const jenisItem = brg ? barisan.length : Object.values(jmlRetur).filter((v) => v > 0).length;
 
   const selesai = useCallback((h: { notrans: string; dipotong: number; kas: number }) => {
@@ -124,14 +132,14 @@ export function Retur({ mode }: { mode: ReturMode }) {
       let h;
       if (brg) {
         h = await returApi.simpanBeliBarang({
-          tgl, kodepemasok: pemasok!.kodepemasok, catatan, kodekasir: kasir.kode,
+          tgl, kodepemasok: String(pemasok?.kodepemasok ?? ""), kodesales: String(manual.sales?.kodekaryawan ?? ""), catatan, kodekasir: kasir.kode,
           items: barisan.map((x) => ({
             kodebarang: x.b.kodebarang, namabarang: x.nama?.trim() || x.b.namabarang, kodesatuan: x.b.kodesatuan, satuanjual: x.b.kodesatuan,
             konversi: 1, jmljual: x.jml, harga: x.harga,
           })),
         });
       } else {
-        const items = Object.entries(jmlRetur).filter(([, v]) => v > 0).map(([k, v]) => ({ nourut: Number(k), jml: v }));
+        const items = Object.entries(jmlRetur).filter(([, v]) => v > 0).map(([k, v]) => ({ nourut: Number(k), jml: v, dasar: !!dasar[Number(k)] }));
         const input = { tgl, asal: String(sumber!.header.notrans), catatan, items, kodekasir: kasir.kode };
         h = mode === "jual" ? await returApi.simpanJual({ ...input, potong_piutang: potong }) : await returApi.simpanBeli(input);
       }
@@ -141,11 +149,10 @@ export function Retur({ mode }: { mode: ReturMode }) {
     } finally {
       kirimBusy.current = false;
     }
-  }, [brg, mode, pemasok, barisan, sumber, jmlRetur, tgl, catatan, kasir, msg, selesai]);
+  }, [brg, mode, pemasok, manual, barisan, sumber, jmlRetur, dasar, tgl, catatan, kasir, msg, selesai]);
 
   const simpan = useCallback(async () => {
     if (brg) {
-      if (!pemasok) return msg.alert("Pilih Supplier dulu.");
       if (barisan.length === 0) return msg.alert("Belum ada barang yang diretur. Tambahkan barang dulu.");
       return void kirim(false);
     }
@@ -157,30 +164,31 @@ export function Retur({ mode }: { mode: ReturMode }) {
       return;
     }
     void kirim(false);
-  }, [brg, mode, pemasok, barisan, sumber, jmlRetur, msg, kirim]);
+  }, [brg, mode, barisan, sumber, jmlRetur, msg, kirim]);
 
-  const terisi = Object.entries(jmlRetur).filter(([, v]) => v > 0);
   const draf = useDraf<IsiDraf>({
-    layar: `retur-${mode}`, iduser: user.iduser, jumlah: jenisItem, pantau: [barisan, jmlRetur, sumber, pemasok, tgl, catatan, kasir],
+    layar: `retur-${mode}`, iduser: user.iduser, jumlah: jenisItem, pantau: [barisan, jmlRetur, dasar, sumber, pemasok, manual, tgl, catatan, kasir],
     isi: () => ({
       tgl, hari: today(), notrans, catatan, kasir, asal: String(sumber?.header.notrans ?? ""), jmlRetur,
       baris: brg
         ? barisan.map((x) => ({ kode: x.b.kodebarang, jml: x.jml }))
-        : terisi.map(([k, v]) => ({ kode: String(sumber?.detail.find((d) => Number(d.nourut) === Number(k))?.kodebarang ?? ""), jml: v })),
+        : (sumber?.detail ?? []).filter((d) => jmlRetur[Number(d.nourut)] > 0).map((d) => ({ kode: String(d.kodebarang), jml: hitung(d).jmljual })),
+      dasar,
+      sales: brg && manual.sales ? { kodekaryawan: manual.sales.kodekaryawan, namakaryawan: manual.sales.namakaryawan } : undefined,
       barisan: barisan.map((x) => ({ ...x, b: barangRingkas(x.b) })),
       pemasok: pemasok ? { kodepemasok: pemasok.kodepemasok, namapemasok: pemasok.namapemasok } : null,
     }),
     pulihkan: async (d) => {
       if (await drafSudahTersimpan(d.notrans, d.baris)) { msg.alert(pesanSudahTersimpan(d.notrans)); return true; }
       if (brg) {
-        setBarisan(d.barisan); setPemasok(d.pemasok); setSelected(d.barisan[d.barisan.length - 1]?.b.kodebarang ?? null);
+        setBarisan(d.barisan); setPemasok(d.pemasok); setManual({ sales: d.sales }); setSelected(d.barisan[d.barisan.length - 1]?.b.kodebarang ?? null);
         setTimeout(() => scanRef.current?.focus(), 0);
       } else {
         try {
           const s = await returApi.sumber(d.asal, mode === "jual" ? "TJ" : "TB");
-          setSumber(s); setJmlRetur(d.jmlRetur);
+          setSumber(s); setJmlRetur(d.jmlRetur); setDasar(d.dasar ?? {});
           // Sebagian barang bisa saja sudah diretur lewat nota lain sejak draf ini dibuat.
-          const lebih = s.detail.filter((x) => (d.jmlRetur[Number(x.nourut)] ?? 0) > Number(x.sisa) + 0.005);
+          const lebih = s.detail.filter((x) => (d.jmlRetur[Number(x.nourut)] ?? 0) > Number(x.sisa) * (d.dasar?.[Number(x.nourut)] ? isiKemasan(x) : 1) + 0.005);
           if (lebih.length) msg.alert(`Jumlah retur ini sekarang melebihi sisa yang bisa diretur: ${lebih.map((x) => x.namabarang).join(", ")}. Periksa lagi jumlahnya sebelum menyimpan.`);
         } catch (e) { msg.alert(errText(e)); return false; }
       }
@@ -264,7 +272,7 @@ export function Retur({ mode }: { mode: ReturMode }) {
               />
             </td>
             <td>{x.b.kodesatuan}</td>
-            <td className="r"><NumInput label="Jumlah retur" className="r" value={x.jml} onChange={(v) => setBarisan((xs) => xs.map((y) => (y === x ? { ...y, jml: v } : y)))} /></td>
+            <td className="r"><NumInput jumlah label="Jumlah retur" className="r" value={x.jml} onChange={(v) => setBarisan((xs) => xs.map((y) => (y === x ? { ...y, jml: v } : y)))} /></td>
             <td className="r"><NumInput label="Harga" className="r" value={x.harga} onChange={(v) => setBarisan((xs) => xs.map((y) => (y === x ? { ...y, harga: v } : y)))} /></td>
             <td className="r">{rp(x.jml * x.harga)}</td>
           </tr>,
@@ -273,20 +281,34 @@ export function Retur({ mode }: { mode: ReturMode }) {
         const d = detail[i];
         if (!d) { rows.push(<tr key={`e${i}`}><td className="no">{i + 1}</td>{Array.from({ length: mode === "beli" ? 7 : 8 }, (_, k) => <td key={k} />)}</tr>); continue; }
         const no = Number(d.nourut);
-        const sisa = Number(d.sisa);
+        // Kemasan bisa diretur sebagian: kolom jumlah dan harganya mengikuti satuan yang dipilih.
+        const kemasan = isiKemasan(d);
+        const isi = dasar[no] ? kemasan : 1;
+        const sisa = Number(d.sisa) * isi;
+        const h = hitung(d);
         rows.push(
           <tr key={no} className={mode === "jual" && sisa <= 0 ? "warn" : ""}>
             <td className="no">{i + 1}</td>
             <td>{d.kodebarang}</td>
             <td className="nm">{d.namabarang}</td>
-            <td>{d.satuanjual}</td>
-            <td className="r">{qty(d.jmljual)}</td>
-            {mode === "jual" && <td className="r">{qty(d.jmlretur)}</td>}
+            <td className={kemasan > 1 && (mode === "beli" || sisa > 0) ? "kd" : undefined}>{kemasan > 1 && (mode === "beli" || sisa > 0) ? (
+              <select data-slot="grid-input" aria-label="Satuan retur" title={`1 ${d.satuanjual} = ${qty(kemasan)} ${d.kodesatuan}. Pilih ${d.kodesatuan} untuk meretur sebagian.`} value={dasar[no] ? "dasar" : "jual"}
+                onChange={(e) => {
+                  const keDasar = e.target.value === "dasar";
+                  setDasar((m) => ({ ...m, [no]: keDasar }));
+                  setJmlRetur((m) => ({ ...m, [no]: 0 }));
+                }}>
+                <option value="jual">{d.satuanjual}</option>
+                <option value="dasar">{d.kodesatuan}</option>
+              </select>
+            ) : d.satuanjual}</td>
+            <td className="r">{qty(Number(d.jmljual) * isi)}</td>
+            {mode === "jual" && <td className="r">{qty(Number(d.jmlretur) * isi)}</td>}
             <td className="r">{mode === "beli" || sisa > 0 ? (
               <NumInput label="Jumlah retur" className="r" value={jmlRetur[no] ?? 0} onChange={(v) => setJmlRetur((m) => ({ ...m, [no]: v }))} />
             ) : "-"}</td>
-            <td className="r">{rp(d.hrgterjual)}</td>
-            <td className="r">{rp((jmlRetur[no] || 0) * Number(d.hrgterjual))}</td>
+            <td className="r">{rp(h.harga)}</td>
+            <td className="r">{rp(h.uang)}</td>
           </tr>,
         );
       }
@@ -308,6 +330,10 @@ export function Retur({ mode }: { mode: ReturMode }) {
         cols={gridCols}
         colKey={mode}
         gridRef={gridRef}
+        onScanDiSel={brg ? (kode) => void masukkanKode(kode) : undefined}
+        onKeyDownCapture={(e) => {
+          if (brg && e.key === "Enter" && e.target instanceof HTMLInputElement && e.target.inputMode === "decimal") { e.preventDefault(); scanRef.current?.focus(); }
+        }}
         onKeyDown={(e) => {
           if (e.key === "Delete" && brg && e.target === e.currentTarget) {
             setBarisan((xs) => xs.filter((x) => x.b.kodebarang !== selected));
@@ -325,7 +351,7 @@ export function Retur({ mode }: { mode: ReturMode }) {
   const kontakVal = mode === "jual"
     ? (h?.namakontak ?? manual.kontak?.namapelanggan ?? "")
     : brg
-      ? (pemasok?.namapemasok ?? "")
+      ? (pemasok?.namapemasok ?? "Tunai")
       : (h?.namakontak ?? manual.kontak?.namapemasok ?? "");
   const salesVal = h?.namasales ?? manual.sales?.namakaryawan ?? "";
 
@@ -477,7 +503,7 @@ export function Retur({ mode }: { mode: ReturMode }) {
       {bukti && <BuktiRetur data={bukti} setting={setting} onSelesai={() => setBukti(null)} />}
       {cariBarang && (
         <CariBarang initial={scan} showBeli onClose={() => { setCariBarang(false); scanRef.current?.focus(); }}
-          onPick={(b) => { tambah(b); setCariBarang(false); setTimeout(() => scanRef.current?.focus(), 0); }} />
+          onPick={(b) => { tambah(b); setCariBarang(false); }} />
       )}
       {cariPemasok && <PilihPemasok onClose={() => setCariPemasok(false)} onPick={(p) => { if (brg) setPemasok(p); else setManual((m) => ({ ...m, kontak: p })); setCariPemasok(false); }} />}
     </div>

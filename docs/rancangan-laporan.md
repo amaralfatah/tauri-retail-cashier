@@ -37,9 +37,9 @@ Polanya mengikuti Transaksi Kas (`src/pages/Keuangan.tsx`) dan Data Barang (`src
 | Bagian | Isi |
 |---|---|
 | Toolbar (`VbToolbar`) | Kembali (hanya setelah menelusuri), Cetak (biru), Pratinjau Cetak / Tampilan Tabel, Filter, Muat Ulang, Ekspor (menu format), Tutup |
-| Baris filter | Laporan, Rincian, Tanggal / Jatuh Tempo (dari s/d), Kasir, dan No. Transaksi dengan tombol × setelah menelusuri sampai nota |
+| Baris filter | Laporan, Rincian, Tanggal / Jatuh Tempo (dari s/d), Kasir, dan setiap filter lain yang sedang dipakai dengan tombol × |
 | Panel angka (`bg-display`) | Ringkasan per laporan, mis. Jumlah Nota, Rata-rata per Nota, Total Penjualan |
-| Isi | `TabelLayar`: baris dan kolom sama dengan kertas cetak, digambar sebagai tabel aplikasi. Pratinjau Cetak menampilkan `Kertas` yang lama |
+| Isi | `TabelLayar`: baris dan kolom sama dengan kertas cetak, digambar sebagai tabel aplikasi. Hanya baris di dekat layar yang digambar. Pratinjau Cetak menampilkan `Kertas` yang lama |
 | Bilah total | Ringkasan yang sama dalam satu baris, dan Periode di kanan |
 
 Laporan dimuat ulang setiap laporan, rincian, tanggal, atau filter berubah. Tidak ada tombol Tampilkan.
@@ -55,8 +55,32 @@ supaya pengguna lama langsung mengenalinya. Sempat dicoba nama yang menggambarka
 "Total per hari"), tetapi pemilik toko mengira pilihan Harian dan Bulanan hilang (28-11-2026). Catatan isi:
 "Harian" berisi daftar nota per hari, "Bulanan" berisi total tiap hari dalam sebulan, "Detil" berisi nota lengkap dengan barangnya.
 
-Saat pindah rincian, filter yang jenisnya sama ikut terbawa. Saat pindah ke laporan dengan dialog filter berbeda,
-hanya tanggal (dan Kasir kalau keduanya punya) yang terbawa.
+Saat pindah laporan atau rincian, hanya tanggalnya yang terbawa. Filter lain dilepas, supaya laporan berikutnya
+tidak diam-diam berisi sebagian data.
+
+### Filter
+
+- Setiap filter yang terisi tampil di baris filter dan bisa dilepas dengan tombol ×. Filter itu juga ditulis di bawah periode
+  pada kertas dan file ekspor (`src/pages/laporan/saring.ts`).
+- Penjualan per Barang bisa disaring menurut Pelanggan, Kasir, dan Sales. Stok Opname bisa disaring menurut Petugas dan supplier barangnya.
+- Piutang, Hutang, dan pelunasannya tidak punya filter No. Transaksi dan Kasir, karena keduanya tidak menyaring apa pun di sana.
+- Kode yang diketik cocok walaupun huruf besar dan kecilnya berbeda.
+
+### Kolom dan urutan
+
+Urutan kolom sama dengan kertas Toko Pro lama. Laporan stok urut kelompok, kategori, lalu kode barang.
+Piutang, Hutang, per Supplier, dan per Sales dikelompokkan menurut kode. Yang tampil namanya; kodenya ikut ditulis kalau ada dua nama yang sama.
+
+### Laporan yang panjang
+
+- `TabelLayar` membagi tabel menjadi potongan 100 baris dan hanya menggambar yang di dekat layar.
+- `Kertas` mengukur tinggi baris bertahap, dan hanya mengisi halaman di dekat layar. Saat mencetak, seluruh halaman diisi dulu.
+- Komputer kasir menunggu jawaban laporan sampai 60 detik (`waktu_tunggu` di `src-tauri/src/jaringan/klien.rs`); perintah baca lain tetap 10 detik.
+
+### Ekspor
+
+Excel berisi angka dan tanggal asli (`excelLaporan`, perintah `simpan_xlsx_laporan`), jadi bisa dijumlahkan dan disaring. Kode barang tetap teks.
+PDF disimpan lewat jendela cetak, karena aplikasi belum punya pembuat PDF sendiri.
 
 ### Menelusuri angka
 

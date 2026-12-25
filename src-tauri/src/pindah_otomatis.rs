@@ -100,6 +100,23 @@ fn berkas_data_lama(inst: &Instalasi) -> Option<PathBuf> {
     calon.into_iter().find(|p| p.is_file())
 }
 
+/// Apakah `file` data toko dari instalasi lama di komputer ini: file datanya sendiri, atau file lain di folder instalasi atau folder backup-nya.
+/// File dari tempat lain bisa milik toko lain yang kebetulan memakai kode barang yang sama, jadi foto dan pengaturan instalasi ini tidak boleh dipakai.
+pub fn milik_instalasi(inst: &Instalasi, file: &Path) -> bool {
+    let pasti = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let file = pasti(file);
+    let datar = pengaturan_datar(&inst.ini);
+    berkas_data_lama(inst).is_some_and(|d| pasti(&d) == file)
+        || file.starts_with(pasti(&inst.folder))
+        || nilai(&datar, "lokasibackup").is_some_and(|b| file.parent() == Some(pasti(&jalur_lama(&inst.folder, b)).as_path()))
+}
+
+/// Folder foto instalasi lama, bila ada.
+pub fn folder_foto_lama(inst: &Instalasi) -> Option<PathBuf> {
+    let datar = pengaturan_datar(&inst.ini);
+    Some(jalur_lama(&inst.folder, nilai(&datar, "lokasifoto").unwrap_or("\\_foto\\"))).filter(|f| f.is_dir())
+}
+
 /// Peran komputer ini menurut `Settings.ini` lama (rancangan 8.1).
 pub fn tentukan_peran(inst: &Instalasi, nama_sendiri: &str, ip_sendiri: &[String]) -> Peran {
     let datar = pengaturan_datar(&inst.ini);
@@ -207,13 +224,18 @@ pub fn daftar_foto(folder: &Path) -> Vec<(String, PathBuf)> {
 /// Salin foto dari `folder_foto` ke `tujuan` bila namanya sama (tanpa beda huruf besar-kecil) dengan kode barang di `kode_ada`
 /// (kode huruf kecil -> kode asli). Foto yang sudah ada di `tujuan` untuk kode yang sama diganti. File asli tidak dihapus.
 pub fn salin_foto(folder_foto: &Path, tujuan: &Path, kode_ada: &HashMap<String, String>) -> HasilFoto {
+    salin_foto_opsi(folder_foto, tujuan, kode_ada, false)
+}
+
+/// Seperti `salin_foto`. Dengan `hanya_baru`, barang yang sudah punya foto di KasirJet dibiarkan.
+pub fn salin_foto_opsi(folder_foto: &Path, tujuan: &Path, kode_ada: &HashMap<String, String>, hanya_baru: bool) -> HasilFoto {
     let mut h = HasilFoto::default();
     for (nama, path) in daftar_foto(folder_foto) {
         let Some(kode) = kode_ada.get(&nama.to_lowercase()) else {
             h.tidak_cocok += 1;
             continue;
         };
-        match crate::berkas::foto_salin(tujuan, kode, &path.display().to_string()) {
+        match crate::berkas::foto_salin_opsi(tujuan, kode, &path.display().to_string(), hanya_baru) {
             Ok(_) => h.tersalin += 1,
             Err(_) => h.gagal += 1,
         }
@@ -334,7 +356,7 @@ pub fn foto_perlu_kirim(k: &Konteks, db: &Db, session: &Session, daftar: Vec<Str
 }
 
 /// Kode barang huruf kecil -> kode asli.
-fn kode_barang(db: &Db) -> Res<HashMap<String, String>> {
+pub(crate) fn kode_barang(db: &Db) -> Res<HashMap<String, String>> {
     let conn = db.lock()?;
     let mut st = conn.prepare("SELECT kodebarang FROM mdbarang WHERE kodebarang IS NOT NULL AND kodebarang <> ''").map_err(e)?;
     let v = st.query_map([], |r| r.get::<_, String>(0)).map_err(e)?.flatten().map(|k| (k.to_lowercase(), k)).collect();

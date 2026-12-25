@@ -119,3 +119,66 @@ fn barcode_lama_tidak_terbaca_setelah_diganti() {
     impor(&mut c, "updatebarang", "kodebarang,barcode\nB1,444\n");
     assert!(ketemu(&c, "444") && !ketemu(&c, "333"));
 }
+
+#[test]
+fn simpan_ditolak_kalau_data_sudah_diubah_dari_tempat_lain() {
+    let (mut c, d) = setup();
+    let t = master::table("mdbarang").unwrap();
+    simpan_master(&mut c, t, &data("A1", "Sabun"), None).unwrap();
+    let isi = |v: serde_json::Value| v.as_object().unwrap().clone();
+    // Layar dibuka, lalu pembelian di komputer lain mengganti harga beli.
+    let asal = isi(serde_json::json!({ "hrgbeli": c.query_row("SELECT hrgbeli FROM mdbarang", [], |r| r.get::<_, f64>(0)).unwrap(), "hrgjual": 0 }));
+    let asal_rak = isi(serde_json::json!({ "rak": "" }));
+    c.execute("UPDATE mdbarang SET hrgbeli = hrgbeli + 500", []).unwrap();
+    let ubah = isi(serde_json::json!({ "kodebarang": "A1", "hrgjual": 9000 }));
+    let err = master::simpan_master_asal(&mut c, t, &ubah, Some("A1"), Some(&asal)).unwrap_err();
+    assert!(err.contains("diubah dari tempat lain"), "{err}");
+    // Isian yang tidak tersentuh perubahan itu tetap bisa disimpan, dan harga belinya tidak kembali ke nilai lama.
+    let beli: f64 = c.query_row("SELECT hrgbeli FROM mdbarang", [], |r| r.get(0)).unwrap();
+    master::simpan_master_asal(&mut c, t, &isi(serde_json::json!({ "kodebarang": "A1", "rak": "R9" })), Some("A1"), Some(&asal_rak)).unwrap();
+    let (rak, kini): (String, f64) = c.query_row("SELECT rak, hrgbeli FROM mdbarang", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!((rak.as_str(), kini), ("R9", beli));
+    // Menyimpan tanpa mengubah apa pun tetap berhasil, dan data yang sudah dihapus ketahuan.
+    let kel = master::table("mdkelompok").unwrap();
+    c.execute("INSERT INTO mdkelompok (kodekelompok, namakelompok) VALUES ('77','Uji')", []).unwrap();
+    master::simpan_master_asal(&mut c, kel, &isi(serde_json::json!({ "kodekelompok": "77" })), Some("77"), None).unwrap();
+    c.execute("DELETE FROM mdkelompok WHERE kodekelompok='77'", []).unwrap();
+    assert!(master::simpan_master_asal(&mut c, kel, &isi(serde_json::json!({ "kodekelompok": "77" })), Some("77"), None).unwrap_err().contains("sudah tidak ada"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn cari_barang_juga_mencocokkan_barcode() {
+    let (c, d) = setup();
+    c.execute_batch(
+        "INSERT INTO mdbarang (kodebarang,namabarang,barcode,jenis,aktif,stokmin,stokakhir) VALUES
+         ('A1','Teh 250 ML','8991112','Barang',1,5,3), ('A2','Kopi','8992503','Barang',1,5,6), ('A3','Gula',NULL,'Barang',0,5,1), ('A4','Beras','777','Barang',1,0,0);",
+    )
+    .unwrap();
+    let kode = |cari: &str| master::cari_barang_opsi(&c, cari, 50, false).unwrap().iter().map(|r| r["kodebarang"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!(kode("8991112"), ["A1"]);
+    assert_eq!(kode("250"), ["A1", "A2"], "yang cocok namanya tetap paling atas");
+    assert_eq!(kode(""), ["A1", "A2", "A3", "A4"]);
+    assert_eq!(master::hitung_ringkas(&c).unwrap(), serde_json::json!({ "aktif": 3, "menipis": 1 }), "barang nonaktif dan yang tanpa batas minimum tidak dihitung");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn foto_ikut_pindah_ke_kode_baru() {
+    use crate::berkas::{foto_ganti_kode, foto_salin};
+    let (_c, d) = setup();
+    let (dir, asal) = (d.join("foto"), d.join("gambar.png"));
+    std::fs::write(&asal, "foto A").unwrap();
+    foto_salin(&dir, "A1", asal.to_str().unwrap()).unwrap();
+    let sisa = d.join("sisa.jpg");
+    std::fs::write(&sisa, "foto barang yang sudah dihapus").unwrap();
+    foto_salin(&dir, "B/2", sisa.to_str().unwrap()).unwrap();
+    assert!(foto_ganti_kode(&dir, "A1", "B/2").unwrap());
+    assert_eq!(std::fs::read_to_string(dir.join("B_2.png")).unwrap(), "foto A");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "foto lama di kode baru diganti, dan tidak ada sisa file");
+    assert!(!foto_ganti_kode(&dir, "tanpa-foto", "C3").unwrap());
+    assert!(!foto_ganti_kode(&dir, "B/2", "B_2").unwrap(), "nama filenya sama");
+    assert!(foto_ganti_kode(&dir, "B_2", "b_2").unwrap());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>(), ["b_2.png"]);
+    let _ = std::fs::remove_dir_all(d);
+}

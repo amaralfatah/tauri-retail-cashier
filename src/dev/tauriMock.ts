@@ -455,6 +455,14 @@ mockIPC((cmdAsli, argsAsli) => {
       }
       return { rows, total: rows.length };
     }
+    case "master_get": {
+      const tbl = String(a.tableName);
+      return tables[tbl]?.find((r) => String(r[keyField[tbl] ?? "kodebarang"]) === String(a.key)) ?? null;
+    }
+    case "barang_ringkas": {
+      const aktif = barang.filter((b) => Number(b.aktif ?? 1) !== 0);
+      return { aktif: aktif.length, menipis: aktif.filter((b) => Number(b.stokmin) > 0 && Number(b.stokakhir) <= Number(b.stokmin)).length };
+    }
     case "master_save": {
       const tbl = String(a.tableName ?? a.table_name ?? "mdbarang");
       const k = keyField[tbl] ?? "kodebarang";
@@ -528,12 +536,13 @@ mockIPC((cmdAsli, argsAsli) => {
         bonus: [],
       };
     }
-    case "save_penjualan": case "save_penjualan_order": case "save_pembelian": case "save_pembelian_order": {
+    case "pratinjau_penjualan": case "save_penjualan": case "save_penjualan_order": case "save_pembelian": case "save_pembelian_order": {
       const inp = a.input ?? {};
       const jual = cmd.includes("penjualan");
       const tgl = String(inp.tgl ?? "2026-11-23");
       const kode = jual ? "TJ" : "TB";
-      const notrans = `${kode}${tgl.slice(2, 4)}${tgl.slice(5, 7)}-${String(nomor++).padStart(5, "0")}`;
+      const lihat = cmd === "pratinjau_penjualan";
+      const notrans = `${kode}${tgl.slice(2, 4)}${tgl.slice(5, 7)}-${String(lihat ? nomor : nomor++).padStart(5, "0")}`;
       const items: Row[] = Array.isArray(inp.items) ? inp.items : [];
       const jmltrans = items.reduce((s, i) => s + Number(i.jmljual) * Number(i.harga) - Number(i.disknilai ?? 0), 0);
       const diskonnilai = Number(inp.diskonnilai ?? 0);
@@ -552,14 +561,15 @@ mockIPC((cmdAsli, argsAsli) => {
         kontak: jual ? (pel?.namapelanggan ?? "Tunai") : (pem?.namapemasok ?? "Tunai"),
         namakasir: user.namakaryawan, sales: "", namasales: "",
         jmltrans, diskonnilai, biaya, ppn: 0, ppnnilai: 0, totaltrans,
-        jmlbayar, bayarlain1, ketbayarlain1: inp.jenisnontunai ?? "", kartu: inp.kartu ?? "", norefkartu: inp.norefkartu ?? "",
+        jmlbayar: jmlbayar - Number(inp.uangmuka ?? 0), bayarlain2: Number(inp.uangmuka ?? 0), bayarlain1, ketbayarlain1: inp.jenisnontunai ?? "", kartu: inp.kartu ?? "", norefkartu: inp.norefkartu ?? "",
         sisa, carabayar: inp.carabayar ?? "Tunai", catatan: inp.catatan ?? "",
       };
       const detail = items.map((i, n) => ({
         ...i, nourut: n + 1, hrgterjual: Number(i.harga) || 0,
         subtotal: Number(i.jmljual) * Number(i.harga) - Number(i.disknilai ?? 0),
-        jmlretur: 0, sisa: Number(i.jmljual) || 0,
+        jmlretur: 0, sisa: Number(i.jmljual) || 0, isi: i.satuanjual === i.kodesatuan ? 1 : Number(i.konversi) || 1,
       }));
+      if (lihat) return { header, detail, kembali: Math.max(0, sisa) };
       transaksi.set(notrans, { header, detail });
       return { notrans, total: totaltrans, kembali: Math.max(0, sisa), poin: 0 };
     }
@@ -568,6 +578,8 @@ mockIPC((cmdAsli, argsAsli) => {
       for (const { header } of transaksi.values()) {
         if (!a.kode || header.kode === a.kode) out.push(header);
       }
+      // Nota contoh supaya layar retur bisa dicoba tanpa menjual dulu; isinya di get_retur_sumber.
+      if (a.kode === "TJ") out.push({ notrans: "TJ2611-90001", kode: "TJ", tgltrans: "2026-11-23", kontak: "Tunai", namakontak: "Tunai", namakasir: user.namakaryawan, totaltrans: 786000, sisa: 0, carabayar: "Tunai" });
       return out;
     }
     case "get_transaksi":
@@ -620,11 +632,12 @@ mockIPC((cmdAsli, argsAsli) => {
     /* ---- Retur & Pelunasan ---- */
     case "get_retur_sumber": {
       const t = transaksi.get(String(a.notrans));
-      if (t) return { header: t.header, detail: t.detail, piutang_terbuka: 0 };
+      if (t) return { header: t.header, detail: t.detail, piutang_terbuka: 0, faktor: 1 - Number(t.header.diskonnilai) / (Number(t.header.jmltrans) || 1) };
       return {
         header: { notrans: a.notrans, tgltrans: "2026-11-23", namakontak: "Tunai", namasales: "" },
-        detail: [{ nourut: 1, kodebarang: "B001", namabarang: "Beras Pandan Wangi 5 kg", satuanjual: "SAK", jmljual: 2, jmlretur: 0, sisa: 2, hrgterjual: 78000, disknilai: 0 }],
-        piutang_terbuka: 0,
+        detail: [{ nourut: 1, kodebarang: "B001", namabarang: "Beras Pandan Wangi 5 kg", satuanjual: "SAK", kodesatuan: "SAK", isi: 1, jmljual: 2, jmlretur: 0, sisa: 2, hrgterjual: 78000, disknilai: 0 },
+          { nourut: 2, kodebarang: "B002", namabarang: "Minyak Goreng Sawit 2 L", satuanjual: "DUS", kodesatuan: "BTL", isi: 6, jmljual: 3, jmlretur: 1, sisa: 2, hrgterjual: 210000, disknilai: 0 }],
+        piutang_terbuka: 0, faktor: 1,
       };
     }
     case "save_retur_jual": case "save_retur_beli": case "save_retur_beli_barang": {
@@ -770,7 +783,9 @@ mockIPC((cmdAsli, argsAsli) => {
         { kunci: "pemasok", nama: "Data Supplier" },
       ];
     case "impor_baca":
-      return { kolom: ["kodebarang", "namabarang", "hrgbeli", "hrgjual"], baris: [["B007", "Kecap Manis 520ml", "18000", "21000"]], jumlah: 1, wajib_hilang: [], tidak_dikenal: [] };
+      return { kolom: ["kodebarang", "namabarang", "hrgbeli", "hrgjual"], judul: ["KODE", "NAMA", "HRGBELI", "HRGJUAL"], baris: [["B007", "Kecap Manis 520ml", "18000", "21000"]], jumlah: 1, wajib_hilang: [], tidak_dikenal: [], diabaikan: a.jenis === "updatebarang" ? ["STOKAWAL"] : [] };
+    case "impor_contoh":
+      return "/Users/tokopro/Documents/Contoh Data Barang.xlsx";
     case "impor_proses":
       return { jumlah: 1, cadangan: "/Users/tokopro/Backup/sebelum-impor.db", notrans: "OP2611-00001" };
 
@@ -810,6 +825,9 @@ mockIPC((cmdAsli, argsAsli) => {
       return { rows: [], terlaris: [] };
     case "ekspor_nama":
       return `/Users/tokopro/Documents/${a.nama ?? "ekspor"}-2026-11-23.${a.ext ?? "csv"}`;
+    case "simpan_xlsx_laporan":
+      console.info("[tauriMock] simpan_xlsx_laporan", a);
+      return String(a.path ?? "");
     case "simpan_file": case "simpan_xlsx": case "simpan_laporan": case "foto_simpan":
       return String(a.path ?? "/Users/tokopro/Documents/file");
     case "baca_gambar": case "foto_baca":
@@ -841,6 +859,7 @@ mockIPC((cmdAsli, argsAsli) => {
           hasil: tabel.map(([t, nama, jumlah]) => ({ tabel: t, nama, jumlah })),
           cadangan: "/Users/tokopro/Backup/sebelum-pindah-2026-11-23.db",
           peringatan: ["Dua barang punya kode yang sama. Yang kedua diberi akhiran -2."],
+          instalasi: !/fdk$/i.test(String(a.file)), foto: { tersalin: 312, tidakCocok: 4, gagal: 0 }, sandiSementara: ["rina"],
         };
       })();
     }
@@ -850,15 +869,16 @@ mockIPC((cmdAsli, argsAsli) => {
   }
 }, { shouldMockEvents: true });
 
-/* ---- Data contoh layar Laporan (penjualan, pembelian, laba rugi November 2026) ---- */
+/* ---- Data contoh layar Laporan (penjualan, pembelian, laba rugi November 2026). `?simulasiLaporan=60` mengulang notanya 60 kali untuk mencoba laporan yang panjang. ---- */
 const NOTA_CONTOH: Row[] = (() => {
   const hasil: Row[] = [];
-  const pelanggan = ["Tunai", "Bu Siti", "Pak Budi", "Tunai"];
+  const pelanggan = [["", "Tunai"], ["P001", "Bu Siti"], ["P002", "Warung Pak Budi"], ["", "Tunai"]];
+  const ulang = Number(param.get("simulasiLaporan")) || 1;
   const barang = [["B001", "Beras Pandan Wangi 5 kg", "SAK", 78000, 70000], ["B002", "Minyak Goreng Sawit 2 L", "BTL", 36500, 33000], ["B003", "Gula Pasir Putih 1 kg", "PCS", 17500, 15500]] as const;
   for (let d = 1; d <= 28; d++) {
     const tgl = `2026-11-${String(d).padStart(2, "0")}`;
-    for (let k = 0; k < 2 + (d % 3); k++) {
-      const notrans = `TJ2611-${String(d * 10 + k).padStart(5, "0")}`;
+    for (let k = 0; k < (2 + (d % 3)) * ulang; k++) {
+      const notrans = `TJ2611-${String(d * 10 * ulang + k).padStart(5, "0")}`;
       const isi = barang.slice(0, 1 + ((d + k) % 3)).map(([kode, nama, sat, jual, beli], i) => {
         const jml = 1 + ((d + i) % 3);
         return { kodebarang: kode, namabarang: nama, satuanjual: sat, jmljual: jml, hrgterjual: jual, hrgbelij: beli, subtotal: jual * jml, keuntungansubtotal: (jual - beli) * jml };
@@ -867,7 +887,7 @@ const NOTA_CONTOH: Row[] = (() => {
       const kasir = k % 2 ? ["K002", "Rina Kasir"] : ["K001", "Administrator"];
       for (const x of isi) {
         hasil.push({
-          notrans, tgltrans: tgl, kodekasir: kasir[0], namakasir: kasir[1], namapelanggan: pelanggan[(d + k) % 4], namasales: k % 2 ? "Andi" : "",
+          notrans, tgltrans: tgl, kodekasir: kasir[0], namakasir: kasir[1], kodepelanggan: pelanggan[(d + k) % 4][0], namapelanggan: pelanggan[(d + k) % 4][1], kodesales: k % 2 ? "K002" : "", namasales: k % 2 ? "Rina Kasir" : "",
           totaltrans: total, jmlbayar: total, diskonnilai: 0, biaya: 0, sisa: 0, catatan: "", laba: isi.reduce((s, y) => s + y.keuntungansubtotal, 0), ...x,
         });
       }
@@ -880,13 +900,16 @@ const notaBatal: Row[] = [];
 
 function contohLaporan(jenis: string, f: Record<string, string>): Row[] {
   const cocok = NOTA_CONTOH.filter((r) => (!f.dari || String(r.tgltrans) >= f.dari) && (!f.sampai || String(r.tgltrans) <= f.sampai)
-    && (!f.kasir || r.kodekasir === f.kasir) && (!f.notrans || String(r.notrans).includes(f.notrans)));
+    && (!f.kasir || r.kodekasir === f.kasir) && (!f.pelanggan || r.kodepelanggan === f.pelanggan) && (!f.sales || r.kodesales === f.sales)
+    && (!f.kode || r.kodebarang === f.kode) && (!f.notrans || String(r.notrans).includes(f.notrans)));
   const perNota = [...new Map(cocok.map((r) => [r.notrans, r])).values()];
   switch (jenis) {
     case "jual_detil": case "lr_detil": case "jual_barang": return cocok;
     case "jual_head": case "jual_sales": case "lr_head": return perNota;
     case "beli_head": case "beli_detil":
-      return (jenis === "beli_head" ? perNota : cocok).map((r) => ({ ...r, notrans: String(r.notrans).replace("TJ", "TB"), namapemasok: "CV Sumber Rejeki" }));
+      return (jenis === "beli_head" ? perNota : cocok).map((r) => ({ ...r, notrans: String(r.notrans).replace("TJ", "TB"), kodepemasok: "S001", namapemasok: "CV Sumber Rejeki" }));
+    case "piutang": return piutangKartu.map((r) => ({ ...r, kodekontak: r.kodepelanggan })).sort((a, b) => (a.kodekontak < b.kodekontak ? -1 : 1));
+    case "opname": return barang.slice(0, 3).map((b, i) => ({ notrans: "OP2611-00001", tgltrans: "2026-11-20", tgllap: "2026-11-20", namakasir: "Administrator", namakaryawan: "Administrator", kodebarang: b.kodebarang, namabarang: b.namabarang, kodesatuan: b.kodesatuan, stokasal: 10, selisih: i - 1 }));
     case "nota_batal": return notaBatal.filter((r) => (!f.dari || r.tgl >= f.dari) && (!f.sampai || r.tgl <= f.sampai));
     default: return [];
   }

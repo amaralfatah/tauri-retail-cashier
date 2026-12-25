@@ -9,6 +9,7 @@ import { CariLama, HasilLama, KandidatLama, KemajuanLama, lamaApi } from "../api
 import { cn } from "@/lib/utils";
 import { rp } from "../format";
 import { ModalFrame, useMsgBox } from "../vb/VbGrid";
+import { kalimatPengaturan, pakaiPengaturanLama, type NasibPengaturan } from "./pengaturanLama";
 
 const ukuranTeks = (n: number) => (n >= 1048576 ? `${(n / 1048576).toLocaleString("id-ID", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024)).toLocaleString("id-ID")} KB`);
 const jenisTeks = (j: "fdb" | "fdk") => (j === "fdb" ? "Data Toko Pro lama" : "File backup Toko Pro lama");
@@ -19,6 +20,15 @@ const KUNCI_TUTUP = "tokopro.pindahLamaDitutup";
 export const pindahLamaDitutup = () => { try { return localStorage.getItem(KUNCI_TUTUP) === "1"; } catch { return false; } };
 export const tutupPindahLama = () => { try { localStorage.setItem(KUNCI_TUTUP, "1"); } catch { /* abaikan */ } };
 
+/** Yang terjadi dengan foto barang, sesuai hasilnya. */
+function kalimatFoto(f: HasilLama["foto"]): string[] {
+  return [
+    f.tersalin > 0 ? `${rp(f.tersalin)} foto barang ikut pindah.` : "Tidak ada foto barang yang ikut pindah.",
+    f.tidakCocok > 0 ? `${rp(f.tidakCocok)} foto tidak ikut, karena namanya tidak sama dengan kode barang mana pun.` : "",
+    f.gagal > 0 ? `${rp(f.gagal)} foto tidak bisa disalin karena rusak atau lebih dari 10 MB.` : "",
+  ].filter(Boolean);
+}
+
 export function PindahLama({ onClose }: { onClose: () => void }) {
   const msg = useMsgBox();
   const [info, setInfo] = useState<CariLama | null>(null);
@@ -28,6 +38,7 @@ export function PindahLama({ onClose }: { onClose: () => void }) {
   const [jalan, setJalan] = useState(false);
   const [kemajuan, setKemajuan] = useState<KemajuanLama | null>(null);
   const [hasil, setHasil] = useState<HasilLama | null>(null);
+  const [nasib, setNasib] = useState<NasibPengaturan | null>(null);
   const sedang = useRef(false);
 
   useEffect(() => {
@@ -63,7 +74,9 @@ export function PindahLama({ onClose }: { onClose: () => void }) {
     setJalan(true);
     setKemajuan(null);
     try {
-      setHasil(await lamaApi.pindahkan(pilih));
+      const h = await lamaApi.pindahkan(pilih);
+      if (h.instalasi) setNasib((await pakaiPengaturanLama("pusat")).nasib);
+      setHasil(h);
     } catch (e) {
       msg.alert(errText(e));
     } finally {
@@ -90,6 +103,10 @@ export function PindahLama({ onClose }: { onClose: () => void }) {
           footer={<Button type="button" variant="default" size="default" autoFocus className="h-8 px-4 text-xs font-semibold" onClick={masukLagi}>Masuk Lagi</Button>}>
           <div className="flex flex-col gap-3 text-sm">
             <p className="font-semibold">Data Toko Pro lama sudah pindah ke sini.</p>
+            <p>Anda masuk dengan nama dan kata sandi yang sama seperti di Toko Pro lama.</p>
+            {hasil.sandiSementara.length > 0 && (
+              <p>Kata sandi lama milik {hasil.sandiSementara.join(", ")} tidak terbaca. Pengguna itu masuk dengan kata sandi <b>admin</b>, lalu membuat kata sandi baru.</p>
+            )}
             <div className="rounded-md border border-border">
               <Table>
                 <TableHeader className="bg-muted">
@@ -115,7 +132,14 @@ export function PindahLama({ onClose }: { onClose: () => void }) {
               </div>
             )}
             <p className="text-xs text-muted-foreground">Data Anda yang sebelumnya disimpan di <span className="break-all">{hasil.cadangan}</span>.</p>
-            <p>Kata sandi lama tidak bisa ikut pindah. Semua pengguna masuk dengan kata sandi <b>admin</b>, lalu membuat kata sandi baru.</p>
+            {hasil.instalasi ? (
+              <>
+                <p>{kalimatFoto(hasil.foto).join(" ")}</p>
+                {nasib && <p>{kalimatPengaturan(nasib)}{nasib.diganti.length > 0 ? ` Yang diganti: ${nasib.diganti.join("; ")}.` : ""}</p>}
+              </>
+            ) : (
+              <p>Foto barang serta pengaturan struk dan printer tidak ikut, karena file ini bukan data Toko Pro lama di komputer ini. Atur printer dan struk di menu Pengaturan.</p>
+            )}
           </div>
         </ModalFrame>
         {msg.node}
@@ -156,7 +180,7 @@ export function PindahLama({ onClose }: { onClose: () => void }) {
           </>
         }>
         <div className="flex flex-col gap-3 text-sm">
-          <p>Barang, pelanggan, supplier, transaksi, stok, kas, dan pengguna dari Toko Pro lama akan pindah ke sini. Data di Toko Pro lama tidak diubah.</p>
+          <p>Barang, pelanggan, supplier, transaksi, stok, kas, dan pengguna dari Toko Pro lama akan pindah ke sini. Kalau datanya milik Toko Pro lama di komputer ini, foto barang serta pengaturan struk dan printernya ikut. Data di Toko Pro lama tidak diubah.</p>
 
           {bukanFirebird && (
             <div className="rounded-md bg-muted p-3 text-xs">

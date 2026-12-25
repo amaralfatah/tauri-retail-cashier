@@ -180,6 +180,7 @@ export const TARGETS: Record<string, Target> = {
   mnLapPenjualanRetur: { page: "laporan", tab: "lain" },
   mnLapPembelianRetur: { page: "laporan", tab: "lain" },
   mnLapPenjualanPelunasan: { page: "laporan", tab: "lain" },
+  mnLapNotaBatal: { page: "laporan", tab: "lain" },
   mnLapPembelianPelunasan: { page: "laporan", tab: "lain" },
   mnLapInvTerlaris: { page: "laporan", tab: "lain" },
   mnLapInvOmset: { page: "laporan", tab: "lain" },
@@ -218,6 +219,16 @@ export function allowedFor(kasir: boolean, node: MenuNode, ditolak?: ReadonlySet
   if (!kasir) return true;
   if (!t || !KASIR_PAGES.includes(t.page)) return false;
   return t.page !== "laporan" || KASIR_LAPORAN.includes(t.tab as string);
+}
+
+/** Menu yang selalu bisa dibuka Manager, apa pun centangnya, supaya toko tidak terkunci dari pengaturannya sendiri. Sama dengan `MENU_TETAP` di auth.rs. */
+export const MENU_TETAP = new Set(["mnPengaturan", "mnPengaturanProgram", "mnPengaturanPengguna", "mnPengaturanDatabase", "mnPengaturanAlat"]);
+
+/** Centang yang ditentukan levelnya, jadi tidak bisa diubah: `false` untuk layar yang tidak dimiliki kasir, `true` untuk menu tetap Manager. */
+export function centangTetap(level: string, node: MenuNode): boolean | undefined {
+  if (level === "Kasir" && !allowedFor(true, node)) return false;
+  if (level === "Manager" && MENU_TETAP.has(node.nama)) return true;
+  return undefined;
 }
 
 /**
