@@ -376,6 +376,7 @@ pub fn list_pending(db: &Db, dari: String, sampai: String, search: Option<String
 }
 
 /// FrmCariPendingJual: kode TP, tanggal transaksi dalam rentang; teks cari dicocokkan ke nomor, kode pelanggan, kode sales, nama pelanggan, dan nama sales.
+/// Tundaan tanpa barang yang tertinggal dari Toko Pro lama dilewati, karena kalau diambil layarnya kosong.
 pub fn daftar_pending(conn: &Connection, dari: &str, sampai: &str, search: &str) -> Res<Vec<Value>> {
     let s = format!("%{}%", search.trim().to_uppercase());
     rows(
@@ -389,6 +390,7 @@ pub fn daftar_pending(conn: &Connection, dari: &str, sampai: &str, search: &str)
          LEFT JOIN mdkaryawan sl ON sl.kodekaryawan = t.kodesales
          LEFT JOIN mdkaryawan k ON k.kodekaryawan = t.kodekaryawan
          WHERE t.kode = 'TP' AND t.tgltrans BETWEEN ?1 AND ?2 AND t.notrans <> ''
+           AND EXISTS (SELECT 1 FROM transaksidetil d WHERE d.notrans = t.notrans)
            AND (UPPER(t.notrans) LIKE ?3 OR UPPER(COALESCE(t.kodepelanggan,'')) LIKE ?3 OR UPPER(COALESCE(t.kodesales,'')) LIKE ?3
                 OR UPPER(COALESCE(p.namapelanggan,'')) LIKE ?3 OR UPPER(COALESCE(sl.namakaryawan,'')) LIKE ?3)
          ORDER BY t.notrans",
@@ -613,6 +615,10 @@ mod tests {
         assert_eq!(daftar_pending(&c, "2026-11-22", "2026-11-22", "rina").unwrap().len(), 2, "cari nama pelanggan tanpa membedakan huruf besar");
         assert_eq!(daftar_pending(&c, "2026-11-22", "2026-11-22", "C1").unwrap().len(), 2, "cari kode pelanggan");
         assert_eq!(daftar_pending(&c, "2026-11-23", "2026-11-30", "").unwrap().len(), 0);
+
+        c.execute("INSERT INTO transaksi (notrans,kode,jenis,tgltrans) VALUES ('TP2611-009','TP','Pending','2026-11-22')", []).unwrap();
+        assert_eq!(daftar_pending(&c, "2026-11-22", "2026-11-22", "").unwrap().len(), 2, "tundaan tanpa barang dari Toko Pro lama dilewati");
+        c.execute("DELETE FROM transaksi WHERE notrans = 'TP2611-009'", []).unwrap();
 
         let g = ambil_pending(&c, "TP2611-00001").unwrap();
         assert_eq!(g["header"]["kodepelanggan"], "C1");

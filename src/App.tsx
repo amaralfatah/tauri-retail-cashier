@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { AppCtx, KontakAwal, useApp } from "./appContext";
+import { AppCtx, DaftarAwal, KontakAwal, useApp } from "./appContext";
 import { KasirAktifCtx } from "./lib/kasirAktif";
 import { useTheme } from "./lib/theme";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -69,9 +69,9 @@ const SPLASH_MS = 2600;
 const sebelumKeluar: Array<() => Promise<unknown>> = [cadanganSaatKeluar];
 
 
-interface Child { page: Page; caption: string; tab?: MasterTable | Tab; kontak?: KontakAwal; seq: number }
+interface Child { page: Page; caption: string; tab?: MasterTable | Tab; kontak?: KontakAwal; daftar?: DaftarAwal; seq: number }
 /** Dialog modal (form VB BorderStyle 1) yang terbuka di atas halaman aktif. Yang terakhir ada di paling atas. */
-interface Dlg { page: Page; caption: string; kontak?: KontakAwal; seq: number }
+interface Dlg { page: Page; caption: string; kontak?: KontakAwal; daftar?: DaftarAwal; seq: number }
 
 /** Layar kasir yang dibiarkan hidup (disembunyikan) saat Anda membuka layar lain, supaya keranjang tidak hilang. */
 type Kasir = "jual" | "beli";
@@ -84,7 +84,7 @@ const adaKasir = (p: Page): p is Kasir => p === "jual" || p === "beli";
 function KasirHidup(props: { aktif: boolean; onLepas: () => void; onIsi: (n: number) => void; children: React.ReactNode }) {
   const app = useApp();
   const ref = useRef<HTMLDivElement>(null);
-  const go = useCallback((p: Page, kontak?: KontakAwal) => { if (p === "home") props.onLepas(); app.go(p, kontak); }, [app, props]);
+  const go = useCallback((p: Page, kontak?: KontakAwal, daftar?: DaftarAwal) => { if (p === "home") props.onLepas(); app.go(p, kontak, daftar); }, [app, props]);
   const laporIsi = props.onIsi;
   // Kembali ke kasir: fokus ke kotak scan (kotak terpisah, atau baris kosong di tabel) lagi, karena fokus lama hilang saat layar disembunyikan.
   const pernahAktif = useRef(props.aktif);
@@ -106,9 +106,9 @@ function KasirHidup(props: { aktif: boolean; onLepas: () => void; onIsi: (n: num
 }
 
 /** Isi dialog: komponen yang sama dengan halamannya, dibingkai pada ukuran asli form VB. */
-function DialogBody({ page, kontak }: { page: Page; kontak?: KontakAwal }) {
+function DialogBody({ page, kontak, daftar }: { page: Page; kontak?: KontakAwal; daftar?: DaftarAwal }) {
   switch (page) {
-    case "piutang": return <Pelunasan jenis="Piutang" awalKontak={kontak} />;
+    case "piutang": return <Pelunasan jenis="Piutang" jatuhTempo={daftar === "jatuhtempo"} awalKontak={kontak} />;
     case "hutang": return <Pelunasan jenis="Hutang" awalKontak={kontak} />;
     case "barcode": return <CetakLabel mode="barcode" />;
     case "pricetag": return <CetakLabel mode="pricetag" />;
@@ -276,7 +276,7 @@ export default function App() {
     return () => { batal = true; lepas?.(); };
   }, []);
 
-  const open = useCallback((page: Page, caption?: string, tab?: MasterTable | Tab, kontak?: KontakAwal) => {
+  const open = useCallback((page: Page, caption?: string, tab?: MasterTable | Tab, kontak?: KontakAwal, daftar?: DaftarAwal) => {
     const cur = childRef.current.page;
     // Layar kasir ikut dipertahankan saat Anda pindah ke layar lain; yang keranjangnya kosong dilepas.
     setHidup((h) => {
@@ -288,12 +288,12 @@ export default function App() {
       return n;
     });
     seq.current += 1;
-    setChild({ page, caption: caption ?? DEFAULT_CAPTION[page], tab, kontak, seq: seq.current });
+    setChild({ page, caption: caption ?? DEFAULT_CAPTION[page], tab, kontak, daftar, seq: seq.current });
   }, []);
 
-  const openDialog = useCallback((page: Page, caption?: string, kontak?: KontakAwal) => {
+  const openDialog = useCallback((page: Page, caption?: string, kontak?: KontakAwal, daftar?: DaftarAwal) => {
     seq.current += 1;
-    const dlg = { page, caption: caption ?? DEFAULT_CAPTION[page], kontak, seq: seq.current };
+    const dlg = { page, caption: caption ?? DEFAULT_CAPTION[page], kontak, daftar, seq: seq.current };
     setDialogs((d) => [...d, dlg]);
   }, []);
   /** Kerjakan `aksi`, tetapi tanya dulu kalau ada perubahan di `layar` yang belum disimpan dan akan hilang karenanya. */
@@ -308,11 +308,11 @@ export default function App() {
   const pindah = (...a: Parameters<typeof open>) => tanyaDulu(() => { setDialogs([]); open(...a); }, layarBelumDisimpan().filter((p) => p !== a[0]));
   const closeDialog = (d: Dlg) => tanyaDulu(() => setDialogs((l) => l.filter((x) => x.seq !== d.seq)), layarBelumDisimpan().filter((p) => p === d.page));
   // Dipakai halaman dan dialog: "home" menutup dialog teratas, dialog lain menumpuk, halaman biasa menggantikan halaman aktif.
-  const go = (p: Page, kontak?: KontakAwal) => {
+  const go = (p: Page, kontak?: KontakAwal, daftar?: DaftarAwal) => {
     const d = dialogsRef.current;
     if (p === "home" && d.length) return closeDialog(d[d.length - 1]);
-    if (isDialog(p)) return openDialog(p, undefined, kontak);
-    pindah(p, undefined, undefined, kontak);
+    if (isDialog(p)) return openDialog(p, undefined, kontak, daftar);
+    pindah(p, undefined, undefined, kontak, daftar);
   };
 
   // Backup otomatis yang gagal saat KasirJet ditutup diberitahukan ke Admin atau Manager yang masuk berikutnya.
@@ -542,7 +542,7 @@ export default function App() {
               {page === "panduan" && <Panduan />}
               {(["jual", "beli"] as const).filter(ada).map((k) => (
                 <KasirHidup key={k} aktif={page === k} onLepas={() => lepasKasir(k)} onIsi={(n) => { isiKasir.current[k] = n; }}>
-                  <TransaksiForm mode={k} />
+                  <TransaksiForm mode={k} bukaTundaan={k === "jual" && page === k && child.daftar === "tundaan" ? child.seq : 0} />
                 </KasirHidup>
               ))}
               {page === "orderjual" && <TransaksiForm key="orderjual" mode="jual" order />}
@@ -555,7 +555,7 @@ export default function App() {
               {page === "promodiskon" && <Promo key="diskon" jenis="diskon" />}
               {page === "promobonus" && <Promo key="bonus" jenis="bonus" />}
               {page === "promopdp" && <Promo key="pdp" jenis="pdp" />}
-              {page === "master" && <Master key={child.seq} initial={child.tab as MasterTable | undefined} />}
+              {page === "master" && <Master key={child.seq} initial={child.tab as MasterTable | undefined} menipis={child.daftar === "menipis"} />}
               {page === "satuan" && <Master key="satuan" initial="mdsatuan" />}
               {page === "kelompok" && <Master key="kelompok" initial="mdkelompok" />}
               {page === "kategori" && <Master key="kategori" initial="mdkategori" />}
@@ -569,7 +569,7 @@ export default function App() {
               {page === "returjual" && <Retur key="rj" mode="jual" />}
               {page === "returbeli" && <Retur key="rb" mode="beli" />}
               {page === "returbelibrg" && <Retur key="rbb" mode="brg" />}
-              {page === "piutang" && <Pelunasan key={`piutang-${child.seq}`} jenis="Piutang" jatuhTempo={child.tab === ("jatuhtempo" as Tab)} awalKontak={child.kontak} />}
+              {page === "piutang" && <Pelunasan key={`piutang-${child.seq}`} jenis="Piutang" jatuhTempo={child.daftar === "jatuhtempo"} awalKontak={child.kontak} />}
               {page === "hutang" && <Pelunasan key={`hutang-${child.seq}`} jenis="Hutang" awalKontak={child.kontak} />}
             </div>
           </section>
@@ -621,7 +621,7 @@ export default function App() {
         const { width, height } = sz ?? formSize(DIALOG_FORM[d.page] ?? "");
         return (
           <ModalFrame key={d.seq} title={d.caption} width={width + (sz ? 0 : 2)} height={height + (sz ? 0 : tinggiJudul)} onClose={() => closeDialog(d)}>
-            <DialogBody page={d.page} kontak={d.kontak} />
+            <DialogBody page={d.page} kontak={d.kontak} daftar={d.daftar} />
           </ModalFrame>
         );
       })}
@@ -633,7 +633,7 @@ export default function App() {
           <div className="p-5"><KomputerPusat /></div>
         </ModalFrame>
       )}
-      <Notifikasi aktif tempat={page} sudahTerlihat={(page === "home" && user.level !== "Kasir") || page === "piutang"} onBuka={() => pindah("piutang", undefined, "jatuhtempo" as Tab)} />
+      <Notifikasi aktif tempat={page} sudahTerlihat={(page === "home" && user.level !== "Kasir") || page === "piutang"} onBuka={() => pindah("piutang", undefined, undefined, undefined, "jatuhtempo")} />
       {info && (
         <Modal title="Informasi" onClose={() => setInfo("")} footer={<Button autoFocus onClick={() => setInfo("")}>Tutup</Button>}>
           <p>{info}</p>

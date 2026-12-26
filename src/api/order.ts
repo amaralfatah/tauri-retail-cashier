@@ -15,6 +15,9 @@ export interface OrderInput {
   kodekasir?: string;
 }
 
+/** Home menghitung transaksi yang ditunda selama sekian hari terakhir, dan daftar yang dibuka dari Home memakai rentang yang sama. */
+export const HARI_TUNDAAN = 90;
+
 export interface PendingInput {
   nopending?: string;
   tgl: string;
@@ -38,6 +41,7 @@ export const orderApi = {
     invoke<{ notrans: string; total: number }>("save_pembelian_order", { input, noorder }),
 
   savePending: (input: PendingInput) => invoke<{ nopending: string; total: number }>("save_pending", { input }),
+  /** Tanpa tundaan kosong (tidak berisi barang) yang tertinggal dari Toko Pro lama. */
   listPending: (dari: string, sampai: string, search = "") => invoke<Row[]>("list_pending", { dari, sampai, search }),
   getPending: (nopending: string) => invoke<OrderData>("get_pending", { nopending }),
   deletePending: (nopending: string, izin?: string | null) => invoke<void>("delete_pending", { nopending, izin: izin ?? null }),

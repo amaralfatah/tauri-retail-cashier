@@ -7,11 +7,14 @@ export interface KontakAwal {
   nama: string;
 }
 
+/** Daftar yang langsung dibuka bersama layarnya: piutang jatuh tempo di Pelunasan Piutang, transaksi ditunda di kasir, atau stok menipis di Data Barang. */
+export type DaftarAwal = "jatuhtempo" | "tundaan" | "menipis";
+
 export interface AppCtxValue {
   user: User;
   setting: Row;
   reloadSetting: () => Promise<void>;
-  go: (p: Page, kontak?: KontakAwal) => void;
+  go: (p: Page, kontak?: KontakAwal, daftar?: DaftarAwal) => void;
   /** Menu (namamenu) yang dimatikan di Hak Akses pengguna yang sedang masuk. */
   ditolak?: ReadonlySet<string>;
   /** Ganti nama layar di status bar, mis. saat Laporan berpindah rincian. */

@@ -4,10 +4,10 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { api, Row } from "../api";
 import { dashApi } from "../api/dashboard";
-import { orderApi } from "../api/order";
+import { HARI_TUNDAAN, orderApi } from "../api/order";
 import { addDays, rp, today } from "../format";
 import { puncakSumbu, ringkasSumbu } from "../lib/sumbu";
-import { useApp } from "../appContext";
+import { type DaftarAwal, useApp } from "../appContext";
 import { getLocal } from "./localSettings";
 import { DEFAULT_CAPTION } from "../vb/shell";
 import { IkonMenu, type NamaIkon } from "../components/IkonMenu";
@@ -39,7 +39,7 @@ function useRingkasan(aktif: boolean) {
     void Promise.all([
       ok(dashApi.data(hariIni)),
       ok(api.listTransaksi("TJ", hariIni, hariIni)),
-      ok(orderApi.listPending(addDays(hariIni, -90), hariIni)),
+      ok(orderApi.listPending(addDays(hariIni, -HARI_TUNDAAN), hariIni)),
       ok(api.barangRingkas()),
       ok(dashApi.notifikasi(hariIni)),
     ]).then(([d, struk, pending, barang, notif]) => {
@@ -167,13 +167,13 @@ export function Home() {
         { nama: "Ringkasan Toko", ikon: "ringkasan", buka: () => setBukaDash(true) },
       ];
 
-  type Status = { judul: string; nilai: number | null; page: Halaman; perlu?: boolean };
+  type Status = { judul: string; nilai: number | null; page: Halaman; daftar?: DaftarAwal; perlu?: boolean };
   const status: Status[] = [
     ...(isKasir ? [] : [
-      { judul: "Stok menipis", nilai: ringkas.menipis, page: "master", perlu: true },
-      { judul: "Piutang jatuh tempo", nilai: ringkas.piutang, page: "piutang", perlu: true },
+      { judul: "Stok menipis", nilai: ringkas.menipis, page: "master", daftar: ringkas.menipis ? "menipis" : undefined, perlu: true },
+      { judul: "Piutang jatuh tempo", nilai: ringkas.piutang, page: "piutang", daftar: "jatuhtempo", perlu: true },
     ] as Status[]),
-    { judul: "Transaksi ditunda", nilai: ringkas.pending, page: "jual" },
+    { judul: "Transaksi ditunda", nilai: ringkas.pending, page: "jual", daftar: ringkas.pending ? "tundaan" : undefined },
   ];
   const memuat = ringkas.jual === null;
   const adaGrafik = !isKasir && ringkas.harian.some((b) => b.total > 0);
@@ -249,7 +249,7 @@ export function Home() {
           </div>
           <div role="group" aria-label="Yang perlu diperhatikan" className="grid flex-none auto-cols-fr grid-flow-col divide-x divide-garis bg-background text-foreground">
             {status.map((k) => (
-              <button key={k.judul} type="button" data-slot="home-status" onClick={() => go(k.page)}
+              <button key={k.judul} type="button" data-slot="home-status" onClick={() => go(k.page, undefined, k.daftar)}
                 className="flex min-h-15 cursor-pointer items-center gap-3 px-4 py-2 text-left text-sm leading-5 font-semibold outline-none transition-colors hover:bg-muted active:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset min-[1200px]:[@media(min-height:680px)]:min-h-20 max-[900px]:gap-2 max-[900px]:px-2 max-[900px]:text-xs">
                 <span className={cn("angka grid h-10 min-w-10 shrink-0 place-items-center rounded-sm px-2 text-2xl leading-none", k.nilai && k.perlu ? "bg-warning text-warning-foreground" : "bg-muted")}>
                   {k.nilai === null ? "–" : rp(k.nilai)}

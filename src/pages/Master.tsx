@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { IkonMenu } from "@/components/IkonMenu";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
@@ -22,13 +24,18 @@ const no: Col = { title: "No", width: 42, align: "right", render: (_, i) => i + 
 const t = (title: string, width: number, key: string): Col => ({ title, width, render: (r) => r[key] });
 const money = (title: string, width: number, key: string): Col => ({ title, width, align: "right", render: (r) => rp(r[key]) });
 const stok = (title: string, key: string): Col => ({ title, width: 92, align: "right", render: (r) => q2(r[key]) });
-/** Stok Akhir: sel diberi tanda kalau stok sudah di bawah atau sama dengan stok minimum (stok minimum > 0). */
+const stokMenipis = (r: Row) => Number(r.stokmin) > 0 && Number(r.stokakhir) <= Number(r.stokmin);
+/** Stok Akhir: kotak merah muda kalau stok sudah menyentuh stok minimum (stok minimum > 0), angka merah saja kalau stoknya minus tanpa stok minimum. */
 const stokAkhir: Col = {
   title: "Stok Akhir", width: 92, align: "right",
   render: (r) => {
-    const menipis = Number(r.stokmin) > 0 && Number(r.stokakhir) <= Number(r.stokmin);
-    return menipis
-      ? <span className="rounded-sm bg-destructive/12 px-1.5 font-semibold text-destructive" title={`Stok tinggal ${q2(r.stokakhir)}, batas minimum ${q2(r.stokmin)}`}>{q2(r.stokakhir)}</span>
+    const minus = Number(r.stokakhir) < 0;
+    if (stokMenipis(r)) {
+      const isi = minus ? `Stok minus ${q2(Math.abs(Number(r.stokakhir)))}` : `Stok tinggal ${q2(r.stokakhir)}`;
+      return <span className="rounded-sm bg-destructive/12 px-1.5 font-semibold text-destructive" title={`${isi}, batas minimum ${q2(r.stokmin)}`}>{q2(r.stokakhir)}</span>;
+    }
+    return minus
+      ? <span className="text-destructive" title="Barang yang keluar lebih banyak daripada yang tercatat masuk. Betulkan lewat Stok Opname.">{q2(r.stokakhir)}</span>
       : q2(r.stokakhir);
   },
 };
@@ -109,14 +116,15 @@ type SimpleTable = "mdkelompok" | "mdkategori" | "mdsatuan";
 const isSimpleTable = (t: MasterTable): t is SimpleTable =>
   t === "mdkelompok" || t === "mdkategori" || t === "mdsatuan";
 
-export function Master(props: { initial?: MasterTable }) {
+/** `menipis`: dibuka dari kotak Stok menipis di Home, jadi hanya barang itu yang tampil. */
+export function Master(props: { initial?: MasterTable; menipis?: boolean }) {
   const { user } = useApp();
   const tab = props.initial ?? "mdbarang";
   if (user.level === "Kasir") return <div className="vbm-area" />;
-  return <MdList table={tab} />;
+  return <MdList table={tab} menipisAwal={tab === "mdbarang" && !!props.menipis} />;
 }
 
-function MdList({ table }: { table: MasterTable }) {
+function MdList({ table, menipisAwal }: { table: MasterTable; menipisAwal: boolean }) {
   const cfg = CFG[table];
   const isSimple = isSimpleTable(table);
   const { go } = useApp();
@@ -127,8 +135,9 @@ function MdList({ table }: { table: MasterTable }) {
   // Pengaturan per komputer "Tampilkan semua barang begitu Data Barang atau Cari Barang dibuka": kalau mati, daftarnya baru diambil saat Anda mencari,
   // menyaring, atau klik Muat Ulang. Sebelum itu cukup `jumlah`-nya, supaya layar kosong tidak dikira datanya hilang.
   const langsung = table !== "mdbarang" || getLocal("tampilkanSemuaBarang") === "1";
-  const [diminta, setDiminta] = useState(langsung);
-  const [memuat, setMemuat] = useState(langsung);
+  const [diminta, setDiminta] = useState(langsung || menipisAwal);
+  const [memuat, setMemuat] = useState(langsung || menipisAwal);
+  const [menipis, setMenipis] = useState(menipisAwal);
   const [dimuat, setDimuat] = useState(false);
   const [jumlah, setJumlah] = useState<number | null>(null);
   const [sel, setSel] = useState<string | null>(null);
@@ -215,12 +224,14 @@ function MdList({ table }: { table: MasterTable }) {
     () => all.filter((r) => {
       if (table === "mdkategori" && kel && String(r.kodekelompok ?? "") !== kel) return false;
       if (!matchFilter(table, filter, r)) return false;
+      // Sama dengan angka di Home (`hitung_ringkas`): barang yang masih aktif dan stoknya sampai batas minimum.
+      if (menipis && !(Number(r.aktif ?? 1) === 1 && stokMenipis(r))) return false;
       if (!cariTunda) return true;
       if (cfg.cari.some((k) => String(r[k] ?? "").toLowerCase().includes(cariTunda))) return true;
       if (table === "mdkategori" && (kelMap.get(String(r.kodekelompok ?? "")) ?? "").toLowerCase().includes(cariTunda)) return true;
       return false;
     }),
-    [all, filter, table, cariTunda, cfg, kel, kelMap],
+    [all, filter, table, cariTunda, cfg, kel, kelMap, menipis],
   );
   const current = rows.find((r) => r[key] === sel);
   // Esc: kalau kotak cari berisi, kosongkan dulu; kalau tidak, tutup layar ini.
@@ -288,7 +299,7 @@ function MdList({ table }: { table: MasterTable }) {
 
   // Pilihan kelompok tidak mempersempit daftar kategori (di EXE asli tidak ada kode yang melakukannya).
   const katList = kategori;
-  const isFiltered = Boolean(cariTunda || kel || kat || Object.values(filter).some(Boolean));
+  const isFiltered = Boolean(cariTunda || kel || kat || menipis || Object.values(filter).some(Boolean));
 
   const kotakCari = (
     <div className="ml-auto flex items-center gap-1.5" data-vb="tCari">
@@ -340,6 +351,13 @@ function MdList({ table }: { table: MasterTable }) {
         )}
         {kotakCari}
       </div>
+      {menipis && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-garis bg-background px-tepi py-2 text-xs" data-slot="saring-menipis">
+          <IkonMenu nama="peringatan" className="size-5 shrink-0 text-warning-ikon" />
+          <p className="font-semibold">Yang tampil hanya barang yang stoknya menipis.</p>
+          <Button type="button" variant="outline" className="h-8 text-xs" onClick={() => setMenipis(false)}>Tampilkan Semua Barang</Button>
+        </div>
+      )}
       <div className="min-h-0 flex-1 px-tepi py-3" data-vb="lsData">
         <GridKosong kosong={rows.length === 0} teks={teksKosong(cfg.title, { dimuat: dimuat && !memuat, diminta: diminta || memuat, jumlah, disaring: isFiltered })}>
           <VbGrid

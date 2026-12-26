@@ -6,7 +6,7 @@ import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { api, errText, Row, TransInput } from "../api";
 import { ntApi } from "../api/keuangan";
 import { kasirApi, perluVerifikasi, pesanKonfirmasi } from "../api/kasir";
-import { orderApi } from "../api/order";
+import { HARI_TUNDAAN, orderApi } from "../api/order";
 import { useApp } from "../appContext";
 import { putarTab } from "../lib/fokusDialog";
 import { useKasirAktif } from "../lib/kasirAktif";
@@ -675,10 +675,10 @@ function PilihModal(props: { title: string; rows: { kode: string; nama: string }
 type CariJenis = "orderjual" | "orderbeli" | "pending";
 const CARI_FORM: Record<CariJenis, string> = { orderjual: "FrmCariOrderJual", orderbeli: "FrmCariOrderBeli", pending: "FrmCariPendingJual" };
 
-function CariDataDialog(props: { jenis: CariJenis; onAmbil: (nomor: string) => void; onClose: () => void }) {
+function CariDataDialog(props: { jenis: CariJenis; /** Tanggal awal yang lebih lama dari hari ini, kalau dibuka dari Home. */ dariAwal?: string; onAmbil: (nomor: string) => void; onClose: () => void }) {
   const formName = CARI_FORM[props.jenis];
   const [q, setQ] = useState("");
-  const [dari, setDari] = useState(today());
+  const [dari, setDari] = useState(props.dariAwal ?? today());
   const [sampai, setSampai] = useState(today());
   const [list, setList] = useState<Row[]>([]);
   const [sel, setSel] = useState<string | null>(null);
@@ -815,7 +815,7 @@ function CariDataDialog(props: { jenis: CariJenis; onAmbil: (nomor: string) => v
             <VbGrid cols={cols} rows={list} rowKey={(r) => String(r[nomorKey])} selected={sel} onSelect={setSel} onOpen={ambil} />
             {list.length === 0 && (
               <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
-                {props.jenis === "pending" ? "Belum ada transaksi yang ditunda." : "Belum ada order yang menunggu diambil."}
+                {`${props.jenis === "pending" ? "Tidak ada transaksi yang ditunda" : "Tidak ada order yang menunggu diambil"} di tanggal ini. Untuk mencari yang lebih lama, ubah tanggal Dari.`}
               </div>
             )}
           </div>
@@ -948,11 +948,12 @@ function StokMinDialog(props: { onPick: (b: Row) => void; onClose: () => void })
 /**
  * Layar transaksi: Penjualan, Pembelian, Order Penjualan, dan Order Pembelian.
  */
-export function TransaksiForm(props: { mode: Mode; order?: boolean }) {
+/** `bukaTundaan`: angka baru (bukan 0) membuka daftar Transaksi Ditunda, dipakai kotak di Home. */
+export function TransaksiForm(props: { mode: Mode; order?: boolean; bukaTundaan?: number }) {
   return <TransaksiIsi {...props} />;
 }
 
-function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) {
+function TransaksiIsi({ mode, order = false, bukaTundaan = 0 }: { mode: Mode; order?: boolean; bukaTundaan?: number }) {
   const { user, setting, go } = useApp();
   const { aktif, laporIsi } = useKasirAktif();
   const modern = true;
@@ -979,6 +980,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
   // Order yang sedang diambil, pending yang sedang dipulihkan, order yang sedang dikoreksi.
   const [noOrder, setNoOrder] = useState("");
   const [noPending, setNoPending] = useState("");
+  const [tundaanLama, setTundaanLama] = useState(false);
   const [noKoreksi, setNoKoreksi] = useState("");
   const [dp, setDp] = useState(0);
   const [cariAwal, setCariAwal] = useState("");
@@ -1399,11 +1401,19 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
     }
   };
 
+  // Dibuka dari Home: daftarnya memakai rentang yang sama dengan angka di Home, bukan hanya hari ini.
+  useEffect(() => {
+    if (!bukaTundaan) return;
+    setTundaanLama(true);
+    setModal((m) => m ?? "pending");
+  }, [bukaTundaan]);
+
   const ambilPending = async (nomor: string) => {
     if (!(await konfirmGanti())) return;
     try {
       const p = await orderApi.getPending(nomor);
       const h = p.header;
+      setTundaanLama(false);
       setModal(null);
       setNoPending(nomor);
       setNoOrder("");
@@ -2039,7 +2049,7 @@ function TransaksiIsi({ mode, order = false }: { mode: Mode; order?: boolean }) 
       )}
       {modal === "pilihorder" && <CariDataDialog jenis={jual ? "orderjual" : "orderbeli"} onClose={() => setModal(null)} onAmbil={(n) => void cetakOrderPilih(n)} />}
       {modal === "stokmin" && <StokMinDialog onPick={tambahStokMin} onClose={() => setModal(null)} />}
-      {modal === "pending" && <CariDataDialog jenis="pending" onClose={() => setModal(null)} onAmbil={(n) => void ambilPending(n)} />}
+      {modal === "pending" && <CariDataDialog jenis="pending" dariAwal={tundaanLama ? addDays(today(), -HARI_TUNDAAN) : undefined} onClose={() => { setTundaanLama(false); setModal(null); }} onAmbil={(n) => void ambilPending(n)} />}
       {msg && (
         <Modal title={formCaption(formName)} onClose={() => setMsg(null)}
           footer={
