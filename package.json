@@ -24,7 +24,8 @@
     "tes:bayar": "node --test tools/cara-bayar.test.mjs",
     "tes:kosong": "node --test tools/daftar-kosong.test.mjs",
     "tes:laporan": "node --test tools/laporan.test.mjs",
-    "tes:daftar": "node --test tools/daftar-file.test.mjs"
+    "tes:daftar": "node --test tools/daftar-file.test.mjs",
+    "tes:label": "node --test tools/label.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

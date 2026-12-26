@@ -9,7 +9,7 @@ jadi tata letak layar lama boleh dipakai. Nama aplikasinya sekarang KasirJet (li
 - `npx tsc --noEmit -p .`: cek tipe. Wajib bersih sebelum selesai.
 - `npm run build`: build tampilan. Wajib berhasil sebelum selesai.
 - `cargo test` di `src-tauri/`: tes backend, termasuk tes E2E siklus toko (`src-tauri/src/tests_e2e.rs`).
-- `npm run tes:draf`, `tes:kolom`, `tes:simpan`, `tes:menu`, `tes:pengaturan`, `tes:jam`, `tes:harga`, `tes:reset`, `tes:struk`, `tes:retur`, `tes:laporan`, `tes:scan`, `tes:angka`, `tes:bayar`, `tes:kosong`, `tes:daftar`: tes kecil tampilan di `tools/`.
+- `npm run tes:draf`, `tes:kolom`, `tes:simpan`, `tes:menu`, `tes:pengaturan`, `tes:jam`, `tes:harga`, `tes:reset`, `tes:struk`, `tes:retur`, `tes:laporan`, `tes:scan`, `tes:angka`, `tes:bayar`, `tes:kosong`, `tes:daftar`, `tes:label`: tes kecil tampilan di `tools/`.
   Modul yang memakai alias `@/` atau berakhiran `.tsx` dimuat lewat `tools/muat.mjs`.
 - Lihat tampilan tanpa Tauri: buka `http://localhost:1420` di browser biasa saat `npm run dev` atau `tauri dev` berjalan.
   `src/dev/tauriMock.ts` meniru backend dengan data contoh, hanya saat pengembangan dan hanya di luar jendela Tauri.
@@ -239,6 +239,7 @@ banyak teks, jarak tepi yang tipis, garis tabel yang pudar, susunan yang tidak s
   Layar atau laporan baru wajib punya entri di `menu.json`, supaya centangnya tersimpan; data lama melengkapinya sendiri (`isi_menu`).
 - **Dialog ubah data** membaca ulang datanya saat dibuka (`useDasar`) dan hanya mengirim isian yang berubah beserta nilai asalnya (`ubahan`, `MasterEdit.tsx`), supaya perubahan dari komputer lain tidak tertimpa.
 - **Kolom Export Data Barang** (`KOLOM_EXPORT` di `Master.tsx`) sama dengan `Template Data.xls` aplikasi lama dan harus tetap bisa diimpor lagi. Judul lain yang diterima ada di `judul_lain` (`impor.rs`).
+- **Barcode label** (`barcode128.ts`): tebal garisnya kelipatan 0,125 mm (satu titik printer label 203 dpi), jadi jangan ditarik selebar label. Di v0.6 barcode 13 angka tidak terbaca karena itu. Barcode pabrik 13 angka digambar sebagai EAN-13, selain itu Code 128.
 - **Stok akhir** = `stokawal + stokmasuk - stokkeluar + stokopname`. Jangan menghitungnya dari nota: nota pindahan tidak lengkap, karena sebagian kode barang pernah diganti atau dihapus.
 - **Satuan dengan harga sendiri** (`unitsOf` dan `hargaJual` di `src/format.ts`). Toko membuat satuan dengan nama bebas untuk harga warung, mis. HRW, BND10, BND20. Isinya bisa 1 barang atau lebih.
   Seperti aplikasi lama, harga satuan yang dipilih kasir selalu dipakai walaupun isinya 1. Isi 0 atau kosong dihitung 1 (di aplikasi lama penjualannya tidak mengurangi stok).

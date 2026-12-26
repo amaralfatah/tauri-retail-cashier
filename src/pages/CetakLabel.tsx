@@ -10,10 +10,10 @@ import { inventoriApi } from "../api/inventori";
 import { useApp } from "../appContext";
 import { CariBarang } from "../components/CariBarang";
 import { EntryGrid, type EntryGridCol, GridKodeInput, useEntryMinRows } from "../components/EntryGrid";
-import { Modal } from "../components/Modal";
+import { Alert, Modal } from "../components/Modal";
 import { qty, rp, today } from "../format";
 import { useMsgBox } from "../vb/VbGrid";
-import { code128Bars } from "./barcode128";
+import { gambarBarcode } from "./barcode128";
 import { FilterBarang } from "./inventoriLib";
 import { NumInput } from "./Transaksi";
 import "./label.css";
@@ -35,12 +35,18 @@ const COLS: EntryGridCol[] = [
 const KODE_BARANG = "Kode Barang";
 const BARCODE = "Barcode";
 
-/** Barcode Code 128 sebagai SVG. */
+/** Lebar satu label barcode dalam mm, sama dengan `.lbl-sheet.barcode` di label.css. */
+const LEBAR_LABEL = 33.6;
+const MM_PER_PX = 25.4 / 96;
+
+/** Barcode sebagai SVG. Lebarnya px bulat, karena browser membulatkan lebar gambar saat mencetak dan garisnya ikut bergeser dari titik printer. */
 export function Barcode({ value }: { value: string }) {
-  const { bars, width } = useMemo(() => code128Bars(value), [value]);
-  const quiet = 10;
+  const { bars, width, modul } = useMemo(() => gambarBarcode(value, LEBAR_LABEL), [value]);
+  const px = Math.ceil((width * modul) / MM_PER_PX);
+  const lebar = (px * MM_PER_PX) / modul;
+  const quiet = (lebar - width) / 2;
   return (
-    <svg className="bc" viewBox={`0 0 ${width + quiet * 2} 10`} preserveAspectRatio="none" shapeRendering="crispEdges" role="img" aria-label={value}>
+    <svg className="bc" style={{ width: px }} viewBox={`0 0 ${lebar} 10`} preserveAspectRatio="none" shapeRendering="crispEdges" role="img" aria-label={value}>
       {bars.map(([x, w], i) => <rect key={i} x={x + quiet} y={0} width={w} height={10} fill="#000" />)}
     </svg>
   );
@@ -141,6 +147,8 @@ export function CetakLabel({ mode }: { mode: LabelMode }) {
       msg.alert(errText(e));
     }
   };
+
+  const terlaluPanjang = useMemo(() => (tag || !preview ? [] : [...new Set(preview.map((i) => i.barcode))].filter((k) => !gambarBarcode(k, LEBAR_LABEL).muat)), [tag, preview]);
 
   const cetakSekarang = async () => {
     document.body.dataset.print = "label";
@@ -308,6 +316,10 @@ export function CetakLabel({ mode }: { mode: LabelMode }) {
         <Modal title={tag ? "Cetak Price Tag" : "Cetak Barcode"} wide onClose={() => setPreview(null)}
           footer={<><Button variant="outline" onClick={() => setPreview(null)}>Tutup</Button><Button autoFocus onClick={() => void cetakSekarang()}>Cetak</Button></>}>
           <p>{preview.length} label siap dicetak. Cek tampilannya di bawah, lalu klik Cetak.</p>
+          {!tag && <p>Di jendela cetak, pilih ukuran kertas yang sama dengan stiker Anda dan pakai skala 100%, supaya barcodenya bisa dibaca scanner.</p>}
+          {terlaluPanjang.length > 0 && (
+            <Alert>{`Kode ini terlalu panjang untuk label, jadi mungkin tidak terbaca scanner: ${terlaluPanjang.slice(0, 5).join(", ")}${terlaluPanjang.length > 5 ? ` dan ${terlaluPanjang.length - 5} lainnya` : ""}. Coba ganti Sumber Barcode, atau pakai kode yang lebih pendek.`}</Alert>
+          )}
           <div className="lbl-preview rounded-md border border-border bg-muted/70"><Sheet mode={mode} items={preview} /></div>
         </Modal>
       )}
