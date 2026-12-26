@@ -127,13 +127,18 @@ jobs:
           # Bagian "Yang baru" tampil sebagai catatan di dialog pembaruan di aplikasi (latest.json memakai isi ini).
           releaseBody: |
             ### Yang baru
+            - Barcode label sekarang lebih mudah dibaca scanner, termasuk barcode pabrik 13 angka. Di jendela cetak, pilih ukuran kertas yang sama dengan stiker Anda dan pakai skala 100%. Coba cetak dan scan satu label dulu.
+            - Klik Stok menipis, Piutang jatuh tempo, atau Transaksi ditunda di Home untuk langsung membuka daftarnya.
+            - Stok minus di Data Barang sekarang berangka merah.
+            - Komputer kasir mengambil versi baru dari komputer Pusat, jadi tidak perlu tersambung ke internet. Perbarui komputer Pusat dulu.
+            - Kalau versi KasirJet di komputer kasir lebih lama dari Pusat, tombol untuk memperbaruinya ada di layar Login.
             - "Lihat struk dulu" menampilkan struk sebelum notanya tersimpan. Notanya baru tersimpan saat Anda menekan tombol di jendela struk itu.
             - Di pembelian, order, retur per barang, opname, dan stok awal, kursor pindah ke kolom jumlah begitu barang masuk, seperti di Toko Pro lama. Barcode yang Anda scan di kolom itu tetap masuk sebagai barang.
             - Barang yang dijual per kemasan bisa diretur per satuan kecil, misalnya 3 PCS dari 1 DUS.
             - Nota pembelian dicetak dengan susunannya sendiri: supplier, jumlah yang dibayar, dan sisa hutangnya.
             - Untuk mengubah banyak barang sekaligus, klik Ekspor di Data Barang, ubah isinya di Excel, lalu impor lagi lewat Alat Bantu Program, tab Import Data. Harga, margin, dan batas stok ikut berubah.
             - Kalau barang yang sama sudah diubah dari komputer lain, perubahan itu tidak lagi tertimpa.
-            - Ukuran label barcode dan price tag sama dengan Toko Pro lama: price tag 18 per lembar A4. Pilih ukuran kertas stiker di pengaturan printer Anda, lalu coba cetak satu baris dulu.
+            - Ukuran label barcode dan price tag sama dengan Toko Pro lama: price tag 18 per lembar A4.
             - Angka di laporan Excel bisa langsung dijumlahkan, dan pilihan yang menyaring laporan terlihat di layar dan di cetakan.
             - Menghapus pelunasan tidak lagi mengubah kas di tanggal lama. KasirJet mencatat koreksinya di hari ini.
             - Centang Hak Akses sekarang berlaku juga untuk Manager. Menu Pengaturan tetap selalu terbuka untuk Manager.
