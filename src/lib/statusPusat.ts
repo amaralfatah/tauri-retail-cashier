@@ -68,6 +68,11 @@ export function mulaiPantauPusat(): () => void {
   return () => { batal = true; lepas?.(); window.clearInterval(t); window.clearInterval(tj); };
 }
 
+/** Komputer kasir ini tertinggal dari Pusat, jadi harus diperbarui dulu supaya bisa dipakai. `versi` = versi komputer ini. */
+export function pusatLebihBaru(k: SambunganKasir, versi: string): boolean {
+  return k.status === "versi-beda" && !!versi && !!k.versiPusat && bandingVersi(k.versiPusat, versi) > 0;
+}
+
 /** Bandingkan nomor versi "1.4.0" dengan "1.3.0": positif bila a lebih baru. */
 export function bandingVersi(a: string, b: string): number {
   const x = a.split(".").map((n) => parseInt(n, 10) || 0), y = b.split(".").map((n) => parseInt(n, 10) || 0);

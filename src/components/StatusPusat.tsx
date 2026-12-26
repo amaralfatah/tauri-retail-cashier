@@ -2,8 +2,8 @@ import { useEffect } from "react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import type { JamPusat, StatusKomputer } from "@/api/pusat";
-import { bacaVersi, bukaPembaruan, cekPembaruan, usePembaruan } from "../lib/pembaruan";
-import { bandingVersi, useStatusPusat } from "../lib/statusPusat";
+import { bacaVersi, mintaPembaruan, usePembaruan } from "../lib/pembaruan";
+import { pusatLebihBaru, useStatusPusat } from "../lib/statusPusat";
 import { IkonMenu, type NamaIkon } from "./IkonMenu";
 import { PermintaanKasir } from "./PermintaanKasir";
 
@@ -81,19 +81,18 @@ export function IkonStatusPusat(props: { onBuka: () => void }) {
 /** Garis di atas layar kerja. Di komputer kasir: versi berbeda (dengan arah ke pembaruan) dan jam berbeda. Di Pusat: komputer kasir yang menunggu izin. */
 export function PeringatanPusat(props: { onBuka: () => void }) {
   const { komputer, jam } = useStatusPusat();
-  const { versi } = usePembaruan();
+  const { versi, mengecek } = usePembaruan();
   useEffect(() => { if (komputer?.mode === "kasir") void bacaVersi(); }, [komputer?.mode]);
   if (komputer?.mode === "pusat") return <PermintaanKasir garis />;
   if (komputer?.mode !== "kasir") return null;
   const baris: { kunci: string; ikon: NamaIkon; teks: string; aksi?: React.ReactNode }[] = [];
   if (komputer.kasir.status === "versi-beda") {
-    const pusatBaru = !!versi && !!komputer.kasir.versiPusat && bandingVersi(komputer.kasir.versiPusat, versi) > 0;
     baris.push({
       kunci: "versi", ikon: "peringatan",
       teks: komputer.kasir.pesan || "Versi KasirJet di komputer ini berbeda dengan Pusat.",
-      aksi: pusatBaru ? (
-        <Button type="button" size="sm" className="h-8 px-3 text-xs font-semibold" onClick={() => { void cekPembaruan().then(() => bukaPembaruan()); }}>
-          Perbarui Sekarang
+      aksi: pusatLebihBaru(komputer.kasir, versi) ? (
+        <Button type="button" size="sm" className="h-8 px-3 text-xs font-semibold" disabled={mengecek} onClick={() => void mintaPembaruan()}>
+          {mengecek ? "Mencari versi baru…" : "Perbarui Sekarang"}
         </Button>
       ) : undefined,
     });

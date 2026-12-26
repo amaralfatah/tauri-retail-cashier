@@ -18,6 +18,8 @@ pub(crate) struct DataPusat {
     pub(crate) sesi: DaftarSesi,
     /// Folder data Pusat (tempat folder foto dan file database).
     pub(crate) folder: PathBuf,
+    /// Penyedia file versi baru; kosong seperti Pusat versi lama.
+    pub(crate) penyalur: Mutex<Option<Arc<crate::jaringan::pembaruan::Penyalur>>>,
 }
 impl Data for DataPusat {
     fn db(&self) -> &Db {
@@ -28,6 +30,9 @@ impl Data for DataPusat {
     }
     fn folder_data(&self) -> Option<PathBuf> {
         Some(self.folder.clone())
+    }
+    fn penyalur(&self) -> Option<Arc<crate::jaringan::pembaruan::Penyalur>> {
+        self.penyalur.lock().unwrap().clone()
     }
 }
 
@@ -54,7 +59,7 @@ pub(crate) fn data_pusat() -> Arc<DataPusat> {
         [],
     )
     .unwrap();
-    Arc::new(DataPusat { db: Db(Mutex::new(conn)), sesi: DaftarSesi::baru(), folder: folder_pusat })
+    Arc::new(DataPusat { db: Db(Mutex::new(conn)), sesi: DaftarSesi::baru(), folder: folder_pusat, penyalur: Mutex::new(None) })
 }
 
 pub(crate) fn nyalakan(data: &Arc<DataPusat>, port: u16) -> ServerJalan {

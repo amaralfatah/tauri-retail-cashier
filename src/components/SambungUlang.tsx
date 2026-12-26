@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { kasir, type StatusKomputer } from "@/api/pusat";
 import { errText } from "../api";
-import { bacaVersi, bukaPembaruan, bukaUlangAplikasi, cekPembaruan, usePembaruan } from "../lib/pembaruan";
-import { bandingVersi, muatStatusPusat } from "../lib/statusPusat";
+import { bacaVersi, bukaUlangAplikasi, mintaPembaruan, usePembaruan } from "../lib/pembaruan";
+import { muatStatusPusat, pusatLebihBaru } from "../lib/statusPusat";
 import { ModalFrame, useMsgBox } from "../vb/VbGrid";
 import { IkonMenu } from "./IkonMenu";
 import { Alert } from "./Modal";
@@ -34,26 +34,18 @@ export function masalahLogin(k: StatusKomputer | null): string | null {
 export function MasalahPusat(props: { k: StatusKomputer; onSambungUlang: () => void }) {
   const { k } = props;
   const { versi, mengecek } = usePembaruan();
-  const [err, setErr] = useState("");
   const beda = k.kasir.status === "versi-beda";
   useEffect(() => { if (beda) void bacaVersi(); }, [beda]);
   const pesan = masalahLogin(k);
   if (!pesan) return null;
-  const pusatBaru = beda && !!versi && !!k.kasir.versiPusat && bandingVersi(k.kasir.versiPusat, versi) > 0;
-  const perbarui = async () => {
-    setErr("");
-    if ((await cekPembaruan()) === "ada") bukaPembaruan();
-    else setErr("Versi baru belum bisa diambil. Pastikan komputer ini tersambung ke internet, lalu coba lagi.");
-  };
   return (
     <div role="status" data-slot="masalah-pusat" className="flex flex-col gap-2.5 rounded-md border border-warning/40 bg-warning/15 p-3 text-xs text-foreground">
       <div className="flex items-start gap-2.5">
         <IkonMenu nama="peringatan" className="size-5 text-warning-ikon" />
         <p className="whitespace-pre-line">{pesan}</p>
       </div>
-      {err && <p role="alert" className="font-medium">{err}</p>}
-      {pusatBaru && (
-        <Button type="button" variant="outline" className="h-9 w-full bg-card text-xs font-semibold" disabled={mengecek} onClick={() => void perbarui()}>
+      {pusatLebihBaru(k.kasir, versi) && (
+        <Button type="button" variant="default" className="h-9 w-full text-xs font-semibold" disabled={mengecek} onClick={() => void mintaPembaruan()}>
           {mengecek ? "Mencari versi baru…" : "Perbarui KasirJet"}
         </Button>
       )}

@@ -12,7 +12,8 @@ import { LatarMerek, Merek } from "../components/Merek";
 import { MasalahPusat, masalahLogin, SambungUlang } from "../components/SambungUlang";
 import { PembaruanDialog } from "../components/PembaruanDialog";
 import { dariPusat } from "../api/pusat";
-import { useStatusPusat } from "../lib/statusPusat";
+import { mintaPembaruan, usePembaruan } from "../lib/pembaruan";
+import { pusatLebihBaru, useStatusPusat } from "../lib/statusPusat";
 import { DIALOG_ISI, DIALOG_KAKI, DIALOG_KOTAK, JudulDialog } from "../components/KerangkaDialog";
 
 /** Pindah fokus ke kontrol bernama `name` di dalam wadah. */
@@ -43,6 +44,9 @@ export function Login(props: { namaUsaha?: string; lupaAwal?: boolean; onLogin: 
   const [sambungUlang, setSambungUlang] = useState(false);
   const { komputer } = useStatusPusat();
   const masalah = masalahLogin(komputer);
+  const { versi, mengecek } = usePembaruan();
+  /** Pusat menolak login dari versi yang lebih lama, jadi Login pun mengantar ke pembaruan. */
+  const perluPerbarui = komputer?.mode === "kasir" && pusatLebihBaru(komputer.kasir, versi);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (!lupa) focusCtl(root.current, "tNamaUser"); }, [lupa]);
@@ -53,6 +57,7 @@ export function Login(props: { namaUsaha?: string; lupaAwal?: boolean; onLogin: 
 
   const masuk = async () => {
     if (busy) return;
+    if (perluPerbarui) { if (!mengecek) void mintaPembaruan(); return; }
     setErrPusat(false);
     if (!iduser.trim()) { setErr("Nama user belum diisi."); focusCtl(root.current, "tNamaUser"); return; }
     setBusy(true);
@@ -130,9 +135,9 @@ export function Login(props: { namaUsaha?: string; lupaAwal?: boolean; onLogin: 
               </Button>
             </div>
             <div data-vb="cLogin" className="flex-1">
-              <Button type="button" variant="default" size="default" disabled={busy} className="h-9 w-full text-xs font-semibold" onClick={masuk}>
+              <Button type="button" variant={perluPerbarui ? "outline" : "default"} size="default" disabled={busy} className="h-9 w-full text-xs font-semibold" onClick={masuk}>
                 <span>Login</span>
-                <Kbd className="border border-primary-foreground/45 bg-transparent text-primary-foreground">Enter</Kbd>
+                <Kbd className={perluPerbarui ? "border border-border bg-muted text-foreground" : "border border-primary-foreground/45 bg-transparent text-primary-foreground"}>Enter</Kbd>
               </Button>
             </div>
           </div>

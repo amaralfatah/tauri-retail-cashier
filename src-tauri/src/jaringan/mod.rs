@@ -9,6 +9,7 @@ pub mod golongan;
 pub mod kendali;
 pub mod klien;
 pub mod mode;
+pub mod pembaruan;
 pub mod perangkat;
 pub mod permintaan;
 pub mod server;

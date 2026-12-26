@@ -310,7 +310,7 @@ const BAGIAN: Bagian[] = [
         "Di layar login komputer kasir, klik Sambungkan ulang ke Pusat. Tombol ini muncul saat komputer kasir tidak bisa memakai Pusat.",
         "Pilih komputer Pusat toko Anda, lalu klik Sambungkan. Di Pusat, pastikan 4 angkanya sama, lalu klik Izinkan.",
       ] },
-      { p: "Kalau toko Anda tidak memakai Pusat itu lagi, klik Atur ulang komputer ini di jendela yang sama. KasirJet terbuka lagi seperti baru dipasang, dan Anda bisa memilih lagi cara memakainya. Data di Pusat tidak terhapus. Kalau versi KasirJet di komputer kasir lebih lama dari Pusat, layar login menampilkan tombol Perbarui KasirJet." },
+      { p: "Kalau toko Anda tidak memakai Pusat itu lagi, klik Atur ulang komputer ini di jendela yang sama. KasirJet terbuka lagi seperti baru dipasang, dan Anda bisa memilih lagi cara memakainya. Data di Pusat tidak terhapus. Kalau versi KasirJet di komputer kasir lebih lama dari Pusat, layar login menampilkan tombol Perbarui KasirJet. Anda tidak perlu login untuk menekannya." },
       { p: "Kalau tab Komputer Pusat menampilkan pesan bahwa jalur dipakai program lain, tutup program itu, lalu buka lagi KasirJet. Kalau KasirJet dipindah ke folder lain atau dipasang ulang, izin Windows yang lama tidak berlaku lagi. Klik Beri izin sekali lagi. Kalau muncul tombol Perbarui izin, klik tombol itu supaya Pusat juga muncul di komputer kasir yang disambung kabel langsung. Izin ikut terhapus saat KasirJet dihapus dari komputer." },
     ],
   },
@@ -318,7 +318,8 @@ const BAGIAN: Bagian[] = [
     id: "versi", judul: "Versi baru aplikasi",
     isi: [
       { p: "Kalau komputer tersambung ke internet, program memeriksa versi baru sendiri beberapa detik setelah dibuka. Kalau ada, ikon panah ke bawah muncul di bilah atas dan pemberitahuan muncul di layar utama." },
-      { p: "Klik Perbarui Sekarang untuk memasangnya. Hanya akun Manager yang bisa memperbarui. Selesaikan dulu transaksi yang sedang berjalan, karena program akan tertutup sebentar lalu terbuka lagi sendiri." },
+      { p: "Klik Perbarui Sekarang untuk memasangnya. Hanya akun Manager yang bisa memperbarui, kecuali di komputer kasir: di sana semua akun boleh, karena versinya mengikuti Pusat. Selesaikan dulu transaksi yang sedang berjalan, karena program akan tertutup sebentar lalu terbuka lagi sendiri." },
+      { p: "Komputer kasir mengambil versi baru dari komputer Pusat, jadi tidak perlu tersambung ke internet. Perbarui komputer Pusat dulu, lalu biarkan KasirJet terbuka di sana dan internetnya menyala beberapa menit." },
       { p: "Data toko Anda aman. Program menyimpan salinannya otomatis sebelum memperbarui." },
       { p: "Untuk memeriksa sendiri kapan saja, klik Cek Update di bagian atas panduan ini." },
     ],

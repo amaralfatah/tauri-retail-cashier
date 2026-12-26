@@ -10,6 +10,7 @@
 
 use super::golongan::{golongan, perintah_baca, perintah_simpan, Golongan};
 use super::mode::{Mode, Pengaturan, Sambungan};
+use super::pembaruan::Gagal;
 use super::temu::Pencari;
 use crate::auth::{Session, User};
 use crate::db::{e, Res};
@@ -29,6 +30,11 @@ const WAKTU_BACA: Duration = Duration::from_secs(10);
 const WAKTU_SIMPAN: Duration = Duration::from_secs(30);
 /// Laporan dengan rentang panjang (sebulan sampai setahun) dihitung lama di Pusat, jadi ditunggu lebih lama dari perintah baca lain.
 const WAKTU_LAPORAN: Duration = Duration::from_secs(60);
+/// Pusat bertanya ke GitHub dulu sebelum menjawab keterangan versi baru.
+const WAKTU_KETERANGAN: Duration = Duration::from_secs(15);
+/// File pemasang: Pusat mungkin harus mengunduhnya dulu lewat internet yang lambat.
+const WAKTU_BERKAS: Duration = Duration::from_secs(15 * 60);
+const BATAS_BERKAS: usize = 200 * 1024 * 1024;
 /// Batas menyambung. Tanpa ini, laporan ke Pusat yang sudah mati baru menyerah setelah `WAKTU_LAPORAN`.
 const WAKTU_SAMBUNG: Duration = Duration::from_secs(5);
 
@@ -499,6 +505,41 @@ impl Klien {
     /// Versi Pusat yang terakhir dilaporkan `/halo`.
     pub fn versi_pusat(&self) -> Option<String> {
         kunci(&self.keadaan).versi_pusat.clone().filter(|v| !v.is_empty())
+    }
+
+    /// `GET` ke rute pembaruan di Pusat dengan token komputer ini. Jawaban yang bukan 2xx menjadi `Gagal`.
+    async fn ambil_pembaruan(&self, jalur: &str, batas: Duration) -> Result<reqwest::Response, Gagal> {
+        let s = self.sambungan().ok_or(Gagal::TidakAda)?;
+        let token = s.token.clone().ok_or(Gagal::TidakAda)?;
+        let a = self.alamat_aktif(&s).await.map_err(|_| Gagal::TidakAda)?;
+        let res = self.http.get(format!("http://{a}/api/v1/{jalur}")).bearer_auth(token).timeout(batas).send().await.map_err(|_| Gagal::TidakAda)?;
+        if res.status().is_success() {
+            return Ok(res);
+        }
+        // Pusat versi lama belum mengenal rute ini dan menjawab 404 tanpa isi.
+        let v: Value = res.json().await.unwrap_or(Value::Null);
+        Err(Gagal::dari_kode(v["kode"].as_str().unwrap_or("")))
+    }
+
+    /// Isi `latest.json` untuk versi Pusat, dari Pusat.
+    pub async fn keterangan_pembaruan(&self) -> Result<Value, Gagal> {
+        let v: Value = self.ambil_pembaruan("pembaruan", WAKTU_KETERANGAN).await?.json().await.map_err(|_| Gagal::TidakAda)?;
+        Ok(v["hasil"].clone())
+    }
+
+    /// File pemasang dari Pusat. Tanda tangannya belum diperiksa; `Update::install` yang memeriksanya.
+    pub async fn berkas_pembaruan(&self, platform: &str, mut maju: impl FnMut(usize, Option<u64>)) -> Result<Vec<u8>, Gagal> {
+        let mut res = self.ambil_pembaruan(&format!("pembaruan/{platform}"), WAKTU_BERKAS).await?;
+        let total = res.content_length();
+        let mut isi = Vec::new();
+        while let Some(potong) = res.chunk().await.map_err(|_| Gagal::TidakAda)? {
+            if isi.len() + potong.len() > BATAS_BERKAS {
+                return Err(Gagal::TidakAda);
+            }
+            maju(potong.len(), total);
+            isi.extend_from_slice(&potong);
+        }
+        Ok(isi)
     }
 
     /// Satu kali pemeriksaan `/halo`. Mengembalikan `true` bila Pusat menjawab.

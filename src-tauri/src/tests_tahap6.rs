@@ -7,7 +7,8 @@ use crate::database::{cadangan_sebelum_kasir, cek_file_backup, pulihkan};
 use crate::db::{self, Db};
 use crate::jaringan::golongan::{golongan, Golongan, DATA};
 use crate::jaringan::klien::{pesan_versi, Status};
-use crate::pembaruan_pusat::alamat_versi;
+use crate::jaringan::pembaruan::Gagal;
+use crate::pembaruan_pusat::{alamat_versi, pesan_gagal, platform_untuk};
 use crate::tests_klien::{data_pusat, jalan, kasir_baru, kasir_baru_versi, nyalakan, tunggu, DataPusat, Kasir};
 use crate::PARAMETER_PERINTAH;
 use serde_json::{json, Value};
@@ -287,6 +288,118 @@ fn pesan_versi_dan_alamat_pembaruan_ke_versi_pusat() {
     assert!(alamat_versi(terbaru, "../x").is_none());
     assert!(alamat_versi(terbaru, "").is_none());
     assert!(alamat_versi("https://contoh.id/latest.json", "1.0.0").is_none());
+}
+
+/// Rilis yang belum diterbitkan tidak boleh disalahkan ke internet, dan rincian teknis tidak tampil ke pengguna.
+#[test]
+fn pesan_gagal_membedakan_rilis_yang_belum_ada_dan_internet() {
+    use tauri_plugin_updater::Error;
+    let belum_ada = pesan_gagal(&Error::ReleaseNotFound, "0.6.2", None);
+    assert!(belum_ada.contains("versi 0.6.2") && belum_ada.contains("belum tersedia") && !belum_ada.contains("internet"), "{belum_ada}");
+    let putus = pesan_gagal(&Error::Network("dns error".into()), "0.6.2", Some(Gagal::TanpaInternet));
+    assert!(putus.contains("internet") && !putus.contains("dns error"), "{putus}");
+    // Komputer kasir tanpa internet tetap diberi tahu kalau Pusat sudah memastikan rilisnya belum ada.
+    let kata_pusat = pesan_gagal(&Error::Network("dns error".into()), "0.6.2", Some(Gagal::BelumTerbit));
+    assert_eq!(kata_pusat, belum_ada);
+}
+
+/* ---------------- file versi baru dari Pusat ---------------- */
+
+/// GitHub tiruan: `latest.json` untuk `v<versi>` selama `nyala`, 500 bila tidak. Mengembalikan alamat rilis terbarunya.
+fn github_tiruan(versi: &'static str, nyala: Arc<std::sync::atomic::AtomicBool>) -> String {
+    use axum::{extract::Path, http::StatusCode, routing::get, Json, Router};
+    use std::sync::atomic::Ordering;
+    let soket = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    soket.set_nonblocking(true).unwrap();
+    let alamat = soket.local_addr().unwrap();
+    let rute = Router::new().route(
+        "/releases/download/{tag}/latest.json",
+        get(move |Path(tag): Path<String>| async move {
+            if !nyala.load(Ordering::SeqCst) {
+                return Err(StatusCode::INTERNAL_SERVER_ERROR);
+            }
+            if tag != format!("v{versi}") {
+                return Err(StatusCode::NOT_FOUND);
+            }
+            Ok(Json(json!({ "version": versi, "notes": "Catatan", "platforms": {
+                "windows-x86_64": { "signature": "tanda-64", "url": "https://contoh.id/64" },
+                "windows-x86_64-nsis": { "signature": "tanda-64", "url": "https://contoh.id/64" },
+                "windows-i686": { "signature": "tanda-32", "url": "https://contoh.id/32" },
+            }})))
+        }),
+    );
+    tauri::async_runtime::spawn(async move {
+        axum::serve(tokio::net::TcpListener::from_std(soket).unwrap(), rute).await.unwrap();
+    });
+    format!("http://{alamat}/releases/latest/download/latest.json")
+}
+
+#[test]
+fn kasir_yang_tertinggal_mengambil_file_versi_baru_dari_pusat_tanpa_internet() {
+    use crate::jaringan::pembaruan::Penyalur;
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    let data = data_pusat();
+    let nyala = Arc::new(AtomicBool::new(true));
+    let unduhan = Arc::new(AtomicU32::new(0));
+    let isi_file = vec![7u8; 300_000];
+    let folder = folder_baru("pembaruan");
+    let (n, u, f) = (nyala.clone(), unduhan.clone(), isi_file.clone());
+    let penyalur = Arc::new(Penyalur::baru(folder.clone(), github_tiruan(VERSI, nyala.clone()), VERSI, Arc::new(move |k, platform| {
+        let (nyala, f) = (n.load(Ordering::SeqCst), f.clone());
+        u.fetch_add(1, Ordering::SeqCst);
+        assert!(k["platforms"][&platform].is_object());
+        Box::pin(async move { if nyala { Ok(f) } else { Err("tidak ada internet".into()) } })
+    })));
+    *data.penyalur.lock().unwrap() = Some(penyalur);
+    let server = nyalakan(&data, 0);
+    let kasir = kasir_baru_versi(server.alamat.port(), Some("0.0.1"));
+    let (kode, _) = server.pusat.kode_baru().unwrap();
+    jalan(kasir.klien.sambung(Some(kode))).unwrap();
+    assert!(jalan(kasir.klien.periksa()));
+    assert_eq!(kasir.klien.status(), Status::VersiBeda);
+
+    // Kunci versi menolak perintah data, tetapi file versi baru tetap bisa diambil.
+    let k = jalan(kasir.klien.keterangan_pembaruan()).unwrap();
+    assert_eq!(k["version"], VERSI);
+    let p = platform_untuk(&k, "https://contoh.id/64").unwrap();
+    assert_eq!(p, "windows-x86_64");
+    let mut terima = 0;
+    let mut total = None;
+    let isi = jalan(kasir.klien.berkas_pembaruan(&p, |n, t| { terima += n; total = t; })).unwrap();
+    assert!(isi == isi_file && terima == isi_file.len() && total == Some(isi_file.len() as u64));
+
+    // Internet di Pusat mati: file yang sudah pernah diambil tetap tersedia tanpa unduhan baru, yang belum pernah diambil tidak.
+    nyala.store(false, Ordering::SeqCst);
+    assert_eq!(jalan(kasir.klien.keterangan_pembaruan()).unwrap()["version"], VERSI);
+    assert!(jalan(kasir.klien.berkas_pembaruan("windows-x86_64-nsis", |_, _| {})).unwrap() == isi_file);
+    assert_eq!(unduhan.load(Ordering::SeqCst), 1);
+    assert_eq!(jalan(kasir.klien.berkas_pembaruan("windows-i686", |_, _| {})).unwrap_err(), Gagal::TanpaInternet);
+    assert_eq!(jalan(kasir.klien.berkas_pembaruan("tidak-dikenal", |_, _| {})).unwrap_err(), Gagal::TidakAda);
+
+    // Hanya komputer yang sudah disambungkan yang dilayani, dan alamat di luar latest.json tidak bisa diminta.
+    let http = crate::jaringan::klien::klien_http();
+    for jalur in ["pembaruan", "pembaruan/windows-x86_64", "pembaruan/..%2F..%2Ftokopro.db"] {
+        let status = jalan(http.get(format!("http://{}/api/v1/{jalur}", server.alamat)).send()).unwrap().status().as_u16();
+        assert_eq!(status, 401, "{jalur}");
+    }
+    assert_eq!(jalan(kasir.klien.berkas_pembaruan("..%2Flatest.json", |_, _| {})).unwrap_err(), Gagal::TidakAda);
+}
+
+#[test]
+fn pusat_menyebut_kenapa_file_versi_baru_tidak_ada() {
+    use crate::jaringan::pembaruan::Penyalur;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let data = data_pusat();
+    let server = nyalakan(&data, 0);
+    let kasir = hubungkan(&server);
+    // Pusat tanpa penyedia (sama artinya dengan Pusat versi lama): kasir mencoba GitHub sendiri.
+    assert_eq!(jalan(kasir.klien.keterangan_pembaruan()).unwrap_err(), Gagal::TidakAda);
+    let nyala = Arc::new(AtomicBool::new(true));
+    let alamat = github_tiruan("0.0.9", nyala.clone());
+    *data.penyalur.lock().unwrap() = Some(Arc::new(Penyalur::baru(folder_baru("belum-terbit"), alamat, VERSI, Arc::new(|_, _| Box::pin(async { Err("tidak dipanggil".into()) })))));
+    assert_eq!(jalan(kasir.klien.keterangan_pembaruan()).unwrap_err(), Gagal::BelumTerbit);
+    nyala.store(false, Ordering::SeqCst);
+    assert_eq!(jalan(kasir.klien.keterangan_pembaruan()).unwrap_err(), Gagal::TanpaInternet);
 }
 
 /* ---------------- cadangan sebelum jadi Kasir ---------------- */

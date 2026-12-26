@@ -183,6 +183,8 @@ Pembagian ini disimpan sebagai daftar konstan di `src-tauri/src/jaringan/golonga
 
 | Rute | Butuh token perangkat | Isi |
 |---|---|---|
+| `GET /pembaruan` | ya | `latest.json` untuk versi Pusat (6.4). Tidak memeriksa versi pengirim |
+| `GET /pembaruan/{platform}` | ya | isi file pemasang, mis. `windows-x86_64` (6.4) |
 | `GET /halo` | tidak | nama toko, nama komputer Pusat, versi aplikasi, `user_version`, jam Pusat, status (`siap`/`perawatan`) |
 | `POST /sambung` | tidak (butuh kode sambung) | tukar kode sambung dengan token perangkat |
 | `POST /jalankan` | ya | `{ perintah, args, sesi, idPermintaan? }` → `{ ok, hasil }` atau `{ ok: false, pesan, kode }` |
@@ -599,7 +601,7 @@ Sekarang layar Login komputer kasir (`src/components/SambungUlang.tsx`) menampil
 | Status | Yang tampil |
 |---|---|
 | `ditolak`, `terputus` | Sebab, dan tombol "Sambungkan ulang ke Pusat" |
-| `versi-beda` | Pesan versi, tombol "Perbarui KasirJet" (bila Pusat lebih baru), dan "Sambungkan ulang ke Pusat" |
+| `versi-beda` | Pesan versi, tombol biru "Perbarui KasirJet" (bila Pusat lebih baru), dan "Sambungkan ulang ke Pusat". Login dan Enter membuka pembaruan yang sama |
 | `perawatan` | Pesan saja |
 
 - **Sambungkan ulang** (`kasir_sambung_ulang`, lalu `kasir_minta_izin` atau `kasir_sambung`) tidak butuh login di kasir, karena Manager di Pusat yang mengizinkan (5.6). Token, nama, dan alamat lama tidak dipakai,
@@ -607,9 +609,11 @@ Sekarang layar Login komputer kasir (`src/components/SambungUlang.tsx`) menampil
   dibatalkan (`kasir_batal_sambung_ulang`), atau terputus karena aplikasi ditutup tidak menghilangkan sambungan lama.
 - **Atur ulang komputer ini** (`kasir_atur_ulang`) mengganti nama `pusat.json` menjadi `pusat-lama.json`, lalu aplikasi dibuka ulang. Layar pilihan awal muncul, atau mode Tunggal bila `tokopro.db` di komputer itu
   sudah berisi data. Database tidak disentuh. Ditolak bila Pusat ternyata bisa dipakai login; di keadaan itu Manager mengubahnya di layar Komputer Pusat.
+- **Perbarui KasirJet** (`mintaPembaruan`, dipakai juga oleh garis peringatan dan layar Komputer Pusat) selalu berakhir di dialog: versi baru yang siap dipasang, atau sebab kegagalannya dengan tombol Coba Lagi.
+  Rilis versi Pusat yang belum diterbitkan (masih draft) dibedakan dari internet yang putus (`pesan_gagal`). Tombol ini baru ada sejak v0.6.0: kasir di v0.5.0 atau lebih lama harus dipasang manual sekali.
 - **Ganti Pengguna** di kasir yang berstatus `ditolak` tetap kembali ke layar Login walau Pusat menolak perintah `logout`.
 
-Tesnya di `tests_pilih_pusat.rs`. Lihat tampilannya di browser dev: `?simulasiPusat=ditolak&tanpaLogin=1` (juga `terputus` dan `versi-beda`).
+Tesnya di `tests_pilih_pusat.rs`. Lihat tampilannya di browser dev: `?simulasiPusat=ditolak&tanpaLogin=1` (juga `terputus` dan `versi-beda`; tambahkan `&simulasiUpdate=cek-gagal` untuk kegagalannya).
 
 ## 6. Fitur yang perlu perlakuan khusus
 
@@ -652,6 +656,13 @@ jadi kecocokan sebagian tidak bisa dijamin.
   terbaru. Rust Kasir memakai `updater_builder().endpoints(...)` dengan alamat
   `.../releases/download/v<versi-pusat>/latest.json` milik tag itu. (Cek dulu di dokumentasi tauri-plugin-updater 2.x sebelum
   mengerjakan Tahap 6, termasuk apakah `latest.json` ikut diunggah di setiap tag.)
+- **File diambil dari Pusat dulu** (26-12-2026, permintaan pemilik proyek: komputer kasir sering tidak punya internet). Kodenya di `jaringan/pembaruan.rs` (`Penyalur`) dan `pembaruan_pusat.rs`.
+  - Pusat mengambil `latest.json` versinya sendiri dan file pemasangnya dari GitHub, memeriksa tanda tangannya, lalu menyimpannya di `pembaruan/v<versi>/` di folder data aplikasi. File untuk 64-bit dan 32-bit
+    disiapkan 20 detik setelah server menyala dan dicoba lagi tiap 10 menit, jadi Pusat yang internetnya hanya menyala sebentar tetap bisa melayani kasir. File versi lama dihapus.
+  - Kasir memakai `restore_update` lalu `verify` dan `install` dari plugin updater. Tanda tangan dan nomor versi di dalamnya diperiksa di Kasir, jadi lalu lintas HTTP di jaringan toko tidak perlu dipercaya.
+  - Bila Pusat tidak bisa menyediakannya (Pusat versi lama, belum pernah punya internet, atau filenya ditolak), Kasir mengambilnya langsung dari GitHub seperti sebelumnya.
+  - Berlaku untuk komputer kasir yang sudah memakai versi dengan fitur ini. Kasir di v0.6.2 atau lebih lama masih butuh internet untuk naik ke versi ini.
+  - **Belum diuji di Windows dengan rilis sungguhan.**
 - **Kasir lebih baru:** Kasir menolak tersambung dengan pesan "Perbarui Toko Pro di komputer Pusat dulu".
 - Di mode Kasir, tombol Cek Update di Bantuan dan pemberitahuan di Home hanya menawarkan versi Pusat.
 - Pemasangan pembaruan di Kasir tidak lagi dibatasi pada login Manager di Pusat, karena Kasir hanya bisa naik ke versi yang

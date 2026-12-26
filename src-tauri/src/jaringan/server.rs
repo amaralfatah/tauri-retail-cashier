@@ -7,6 +7,8 @@
 //! | `POST /minta` | tidak (izin Manager di Pusat) | minta izin tanpa kode, lalu tanya berulang sampai dijawab |
 //! | `POST /sesi` | ya | token sesi baru untuk perangkat ini (bila sesi lama sudah dihapus) |
 //! | `POST /jalankan` | ya | jalankan satu perintah data dengan sesi si pengirim |
+//! | `GET /pembaruan` | ya | `latest.json` untuk versi Pusat (rancangan 6.4) |
+//! | `GET /pembaruan/{platform}` | ya | isi file pemasang untuk satu platform; satu-satunya jawaban yang bukan JSON |
 //!
 //! Jawaban selalu `{ ok: true, hasil }` atau `{ ok: false, pesan, kode }`. Status HTTP: 401 tanpa token yang sah,
 //! 403 untuk perintah yang tidak boleh lewat jaringan, 429 untuk yang terkunci. Kesalahan dari perintah itu sendiri
@@ -14,6 +16,7 @@
 
 use super::batas::{Pembatas, LAMA_KUNCI, MAKS_SALAH};
 use super::golongan::{golongan, perintah_simpan, Golongan};
+use super::pembaruan::{Gagal, Penyalur};
 use super::perangkat;
 use super::permintaan::{DaftarPermintaan, Jawaban};
 use super::temu;
@@ -22,7 +25,7 @@ use crate::dispatch;
 use crate::konteks::Konteks;
 use crate::sesi::{catat_setelah_perintah, DaftarSesi};
 use axum::body::Body;
-use axum::extract::{ConnectInfo, State};
+use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -59,6 +62,10 @@ pub trait Data: Send + Sync + 'static {
     fn folder_data(&self) -> Option<std::path::PathBuf> {
         None
     }
+    /// Penyedia file versi baru untuk komputer kasir.
+    fn penyalur(&self) -> Option<Arc<Penyalur>> {
+        None
+    }
 }
 
 impl Data for tauri::AppHandle {
@@ -72,6 +79,10 @@ impl Data for tauri::AppHandle {
     }
     fn folder_data(&self) -> Option<std::path::PathBuf> {
         crate::lokasi::folder_toko(self).ok()
+    }
+    fn penyalur(&self) -> Option<Arc<Penyalur>> {
+        use tauri::Manager;
+        self.try_state::<Arc<Penyalur>>().map(|p| p.inner().clone())
     }
 }
 
@@ -365,6 +376,16 @@ pub fn mulai(data: Arc<dyn Data>, ip: IpAddr, port: u16, nama_komputer: String, 
             }
         });
     }
+    // `tauri dev` tidak punya rilis dengan versinya, jadi tidak ada yang disiapkan.
+    if let Some(p) = pusat.data.penyalur().filter(|_| !cfg!(debug_assertions)) {
+        let mut henti_siapkan = tunggu.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::select! {
+                _ = henti_siapkan.changed() => {}
+                _ = p.siapkan() => {}
+            }
+        });
+    }
     let rute = rute(pusat.clone());
     tauri::async_runtime::spawn(async move {
         let Ok(listener) = tokio::net::TcpListener::from_std(soket) else { return };
@@ -384,6 +405,8 @@ fn rute(pusat: Arc<Pusat>) -> Router {
         .route("/api/v1/minta", post(minta))
         .route("/api/v1/sesi", post(sesi_baru))
         .route("/api/v1/jalankan", post(jalankan))
+        .route("/api/v1/pembaruan", get(pembaruan))
+        .route("/api/v1/pembaruan/{platform}", get(pembaruan_berkas))
         .with_state(pusat)
 }
 
@@ -658,6 +681,38 @@ async fn sesi_baru(State(p): State<Arc<Pusat>>, headers: HeaderMap) -> Response 
         Ok(Ok(sesi)) => ok(json!({ "sesi": sesi })),
         Ok(Err(err)) => galat_dalam(err),
         Err(r) => r,
+    }
+}
+
+fn tolak_pembaruan(g: Gagal) -> Response {
+    let (status, pesan) = match g {
+        Gagal::BelumTerbit => (StatusCode::NOT_FOUND, "Versi ini belum tersedia untuk diunduh."),
+        Gagal::TanpaInternet => (StatusCode::BAD_GATEWAY, "Komputer Pusat belum bisa mengambil file versi baru. Sambungkan komputer Pusat ke internet, lalu coba lagi."),
+        Gagal::TidakAda => (StatusCode::NOT_FOUND, "Komputer Pusat tidak punya file versi baru untuk komputer ini."),
+    };
+    tolak(status, g.kode(), pesan)
+}
+
+/// Kedua rute pembaruan tidak memeriksa versi pengirim, karena yang membutuhkannya justru komputer kasir yang versinya berbeda.
+async fn pembaruan(State(p): State<Arc<Pusat>>, headers: HeaderMap) -> Response {
+    if let Err(r) = kenali(&p, &headers).await {
+        return r;
+    }
+    let Some(penyalur) = p.data.penyalur() else { return tolak_pembaruan(Gagal::TidakAda) };
+    match penyalur.keterangan().await {
+        Ok(v) => ok(v),
+        Err(g) => tolak_pembaruan(g),
+    }
+}
+
+async fn pembaruan_berkas(State(p): State<Arc<Pusat>>, Path(platform): Path<String>, headers: HeaderMap) -> Response {
+    if let Err(r) = kenali(&p, &headers).await {
+        return r;
+    }
+    let Some(penyalur) = p.data.penyalur() else { return tolak_pembaruan(Gagal::TidakAda) };
+    match penyalur.berkas(&platform).await {
+        Ok(isi) => ([(header::CONTENT_TYPE, "application/octet-stream")], isi).into_response(),
+        Err(g) => tolak_pembaruan(g),
     }
 }
 

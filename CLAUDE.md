@@ -316,6 +316,7 @@ Aturan:
 - Tanggal di tampilan: `today()` dan `sekarang()` memakai selisih jam **dinding** Pusat (`terapkanJamPusat`, `src/format.ts`), bukan selisih epoch. Tes: `npm run tes:jam`.
 - Server Pusat memeriksa token dari header sebelum membaca badan, mereservasi percobaan login (`Pembatas::coba`) per perangkat dan per IP, dan membatasi masa terima otomatis (10 perangkat, satu per IP). Di tes, header `x-uji-ip` meniru alamat pengirim.
 - Komputer kasir yang tidak bisa login punya jalan keluar di layar Login (`src/components/SambungUlang.tsx`, rancangan 5.7). Jangan menaruh perbaikan sambungan hanya di layar yang butuh login.
+- File versi baru untuk komputer kasir disediakan Pusat (`jaringan/pembaruan.rs`), dan GitHub hanya cadangan. Kasir wajib memasangnya lewat `restore_update` dan `install` supaya tanda tangannya diperiksa.
 - Kasir tidak membuka database. Jangan memakai `Db` untuk data toko dari perintah Lokal di komputer Kasir.
 - Kode Windows memakai `#[cfg(windows)]`. Di macOS tidak bisa dijalankan, tetapi bisa dicek: `rustup target add x86_64-pc-windows-msvc`, lalu
   `cargo check --target x86_64-pc-windows-msvc` (di macOS gagal di C dependensi `ring`; CI Windows di `.github/workflows/release.yml` yang menguji penuh).

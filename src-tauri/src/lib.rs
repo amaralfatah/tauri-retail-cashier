@@ -536,6 +536,8 @@ pub fn run() {
         .setup(|app| {
             let kendali = jaringan::kendali::Kendali::baru(konteks::folder_data_aplikasi(app.handle())?.join("pusat.json"));
             app.manage(lokasi::DataHilang::default());
+            // Sebelum server Pusat menyala, supaya komputer kasir langsung bisa mengambil file versi baru.
+            app.manage(pembaruan_pusat::penyalur(app.handle())?);
             if kendali.mode() == jaringan::mode::Mode::Kasir {
                 // Komputer kasir tidak membuka database. Perintah lokal tetap butuh `Db`, jadi dipasang yang kosong di memori
                 // (tanpa file, tanpa tabel); perintah data tidak pernah menyentuhnya karena semuanya dikirim ke Pusat.

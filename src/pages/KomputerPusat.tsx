@@ -13,8 +13,8 @@ import { PilihanPeran, terapkanPeran, type IsianPeran } from "../components/Pili
 import { PilihPusat, SambungBatal, tujuanPusat, useIzinPusat, type IsianPusat } from "../components/PilihPusat";
 import { IkonMenu } from "../components/IkonMenu";
 import { ringkasStatus, teksJamBeda, WARNA_NADA } from "../components/StatusPusat";
-import { bacaVersi, bukaPembaruan, cekPembaruan, usePembaruan } from "../lib/pembaruan";
-import { bandingVersi, muatStatusPusat, useStatusPusat } from "../lib/statusPusat";
+import { bacaVersi, mintaPembaruan, usePembaruan } from "../lib/pembaruan";
+import { muatStatusPusat, pusatLebihBaru, useStatusPusat } from "../lib/statusPusat";
 import { useMsgBox } from "../vb/VbGrid";
 
 /** Tombol salin: menyalin teks ke papan klip, lalu sebentar menampilkan "Tersalin". */
@@ -234,7 +234,7 @@ function IsiPusat(props: { k: StatusKomputer; manager: boolean }) {
 function IsiKasir(props: { k: StatusKomputer; manager: boolean }) {
   const { k, manager } = props;
   const { jam } = useStatusPusat();
-  const { versi } = usePembaruan();
+  const { versi, mengecek } = usePembaruan();
   const r = ringkasStatus(k);
   const [n, setN] = useState<IsianPusat>({ nama: k.kasir.pusat ?? "", kode: "" });
   const izin = useIzinPusat(() => setN((s) => ({ ...s, nama: s.manual ? s.nama : s.dipilih?.namaKomputer ?? s.nama, manual: true })));
@@ -256,7 +256,6 @@ function IsiKasir(props: { k: StatusKomputer; manager: boolean }) {
       await muatStatusPusat();
     } catch (e) { if (!(e instanceof SambungBatal)) setErr(errText(e)); void muatStatusPusat(); } finally { setSibuk(false); }
   };
-  const pusatBaru = !!versi && !!k.kasir.versiPusat && bandingVersi(k.kasir.versiPusat, versi) > 0;
   const jamBeda = teksJamBeda(jam);
 
   return (
@@ -269,8 +268,8 @@ function IsiKasir(props: { k: StatusKomputer; manager: boolean }) {
           </div>
         )}
         {k.kasir.pesan && k.kasir.status !== "tersambung" && <Alert kind={k.kasir.status === "terputus" || k.kasir.status === "ditolak" ? "error" : "info"}>{k.kasir.pesan}</Alert>}
-        {pusatBaru && k.kasir.status === "versi-beda" && (
-          <div><Button type="button" size="sm" className="h-8 px-3 text-xs font-semibold" onClick={() => { void cekPembaruan().then(() => bukaPembaruan()); }}>Perbarui Sekarang</Button></div>
+        {pusatLebihBaru(k.kasir, versi) && (
+          <div><Button type="button" size="sm" className="h-8 px-3 text-xs font-semibold" disabled={mengecek} onClick={() => void mintaPembaruan()}>{mengecek ? "Mencari versi baru…" : "Perbarui Sekarang"}</Button></div>
         )}
         {jamBeda && <Alert kind="info">{jamBeda}. Transaksi tetap memakai jam Pusat, tetapi sebaiknya benarkan jam Windows di komputer ini.</Alert>}
         {k.kasir.alamat && <p className="text-xs text-muted-foreground">Alamat Pusat saat ini: <span className="tabular-nums">{k.kasir.alamat}</span></p>}

@@ -16,6 +16,8 @@ interface Status {
   /** Versi aplikasi yang sedang berjalan ("" sampai terbaca). */
   versi: string;
   dialog: boolean;
+  /** Kenapa versi baru yang diminta pengguna belum bisa diambil (tampil di dialog), atau "". */
+  gagal: string;
   mengecek: boolean;
   /** Versi yang pemberitahuan Berandanya sudah ditutup di komputer ini (selama aplikasi terbuka). */
   noticeDitutup: string;
@@ -23,7 +25,7 @@ interface Status {
   kasir: boolean;
 }
 
-let status: Status = { baru: null, versi: "", dialog: false, mengecek: false, noticeDitutup: "", kasir: false };
+let status: Status = { baru: null, versi: "", dialog: false, gagal: "", mengecek: false, noticeDitutup: "", kasir: false };
 const pendengar = new Set<() => void>();
 const ubah = (p: Partial<Status>) => { status = { ...status, ...p }; pendengar.forEach((f) => f()); };
 export const usePembaruan = () => useSyncExternalStore((f) => { pendengar.add(f); return () => { pendengar.delete(f); }; }, () => status);
@@ -67,14 +69,31 @@ export function catatanBersih(body: string | undefined): string {
     .slice(0, 1500);
 }
 
-/** Memeriksa versi baru. Tidak pernah melempar error: kegagalan (mis. tidak ada internet) hanya dicatat di console. */
-export async function cekPembaruan(): Promise<HasilCek> {
-  if (status.mengecek) return status.baru ? "ada" : "terbaru";
+const GAGAL_CEK = "Versi baru belum bisa diambil. Pastikan komputer ini tersambung ke internet, lalu coba lagi.";
+/** Sebab kegagalan terakhir dalam bahasa pengguna. Hanya komputer kasir yang punya sebab khusus, dari `pembaruan_pusat_cek`. */
+let sebab = "";
+let berjalan: Promise<HasilCek> | null = null;
+
+/**
+ * Memeriksa versi baru. Tidak pernah melempar error: kegagalan (mis. tidak ada internet) hanya dicatat di console.
+ * Pemeriksaan yang sedang berjalan dipakai bersama, supaya tombol yang ditekan saat cek otomatis tidak dikira gagal.
+ */
+export function cekPembaruan(): Promise<HasilCek> {
+  berjalan ??= periksa().finally(() => { berjalan = null; });
+  return berjalan;
+}
+
+async function periksa(): Promise<HasilCek> {
+  sebab = "";
   ubah({ mengecek: true });
   try {
     const sekarang = (await bacaVersi()) || status.versi;
     if (simulasi()) {
       await new Promise((r) => setTimeout(r, 400));
+      if (new URLSearchParams(window.location.search).get("simulasiUpdate") === "cek-gagal") {
+        sebab = "KasirJet versi 9.9.9, yang dipakai Pusat, belum tersedia untuk diunduh. Coba lagi nanti. Kalau tetap tidak bisa, pasang KasirJet versi 9.9.9 di komputer ini dengan file yang dipakai di komputer Pusat.";
+        throw new Error("simulasi cek gagal");
+      }
       tertunda = {
         async downloadAndInstall(onEvent) {
           const total = 24_000_000;
@@ -89,9 +108,10 @@ export async function cekPembaruan(): Promise<HasilCek> {
     }
     if (!diJendelaTauri()) return "terbaru";
     if (await modeKasir()) {
-      // Komputer Kasir hanya boleh naik ke versi Pusat, jadi pengecekannya lewat Rust (alamat rilis sesuai versi Pusat).
+      // Komputer Kasir hanya boleh naik ke versi Pusat, jadi pengecekannya lewat Rust (dari Pusat, atau dari rilis versi Pusat di GitHub).
       ubah({ kasir: true });
-      const info = await perintahTauri<{ version: string; currentVersion: string; body?: string } | null>("pembaruan_pusat_cek");
+      const info = await perintahTauri<{ version: string; currentVersion: string; body?: string } | null>("pembaruan_pusat_cek")
+        .catch((e) => { if (typeof e === "string") sebab = e; throw e; });
       if (!info) { tertunda = null; ubah({ baru: null }); return "terbaru"; }
       tertunda = {
         async downloadAndInstall(onEvent) {
@@ -125,7 +145,12 @@ export function mulaiCekOtomatis(): () => void {
   return () => window.clearTimeout(t);
 }
 
-export const bukaPembaruan = () => ubah({ dialog: true });
+export const bukaPembaruan = () => ubah({ dialog: true, gagal: "" });
+/** Untuk tombol "Perbarui": periksa dulu, lalu buka dialognya. Kalau versinya belum bisa diambil, dialog itu menampilkan sebabnya. */
+export async function mintaPembaruan(): Promise<void> {
+  const hasil = await cekPembaruan();
+  ubah({ dialog: true, gagal: hasil === "ada" ? "" : sebab || GAGAL_CEK });
+}
 export const tutupPembaruan = () => ubah({ dialog: false });
 export const tutupNotice = () => { if (status.baru) ubah({ noticeDitutup: status.baru.versi }); };
 
@@ -143,7 +168,7 @@ export async function pasangPembaruan(onKemajuan: (k: Kemajuan) => void): Promis
   let unduh = 0;
   let total: number | null = null;
   await tertunda.downloadAndInstall((e) => {
-    if (e.event === "Started") { total = e.data.contentLength ?? null; onKemajuan({ unduh: 0, total }); }
+    if (e.event === "Started") { unduh = 0; total = e.data.contentLength ?? null; onKemajuan({ unduh: 0, total }); }
     else if (e.event === "Progress") { unduh += e.data.chunkLength; onKemajuan({ unduh, total }); }
   });
   if (simulasi()) return;

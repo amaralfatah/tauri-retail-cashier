@@ -2,21 +2,36 @@ import { useContext, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { AppCtx } from "../appContext";
-import { pasangPembaruan, tutupPembaruan, usePembaruan, type Kemajuan } from "../lib/pembaruan";
+import { mintaPembaruan, pasangPembaruan, tutupPembaruan, usePembaruan, type Kemajuan } from "../lib/pembaruan";
 import { ModalFrame } from "../vb/VbGrid";
+import { Alert } from "./Modal";
 
 const mb = (n: number) => `${(n / 1048576).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 const JUDUL = "Versi Baru KasirJet";
 
 /** Dialog pembaruan: menjelaskan, mengunduh dengan kemajuan, lalu memasang dan membuka ulang aplikasi. Dipasang di App dan di layar Login. */
 export function PembaruanDialog() {
-  const { baru, dialog, kasir } = usePembaruan();
+  const { baru, dialog, gagal, mengecek, kasir } = usePembaruan();
   // Kosong di layar Login: di sana hanya komputer kasir yang bisa membuka dialog ini.
   const user = useContext(AppCtx)?.user;
   const [fase, setFase] = useState<"tanya" | "unduh" | "gagal">("tanya");
   const [k, setK] = useState<Kemajuan>({ unduh: 0, total: null });
   const sedang = useRef(false);
-  if (!dialog || !baru) return null;
+  if (!dialog) return null;
+  if (gagal) {
+    return (
+      <ModalFrame title={JUDUL} width={500} onClose={tutupPembaruan}
+        footer={<>
+          <Button type="button" variant="outline" size="default" className="h-8 gap-1.5 px-3 text-xs font-medium" onClick={tutupPembaruan}>Tutup <Kbd>Esc</Kbd></Button>
+          <Button type="button" variant="default" size="default" autoFocus disabled={mengecek} className="h-8 px-4 text-xs font-semibold" onClick={() => void mintaPembaruan()}>
+            {mengecek ? "Mencari versi baru…" : "Coba Lagi"}
+          </Button>
+        </>}>
+        <Alert>{gagal}</Alert>
+      </ModalFrame>
+    );
+  }
+  if (!baru) return null;
 
   const manager = user?.level === "Manager" || kasir; // Komputer Kasir hanya bisa naik ke versi Pusat, jadi semua akun boleh.
   const tutup = () => { setFase("tanya"); tutupPembaruan(); };
@@ -77,7 +92,9 @@ export function PembaruanDialog() {
 
         {fase === "gagal" && (
           <p role="alert" className="rounded-md bg-destructive/10 p-3 text-xs font-medium text-destructive">
-            Versi baru belum berhasil diunduh. Periksa koneksi internet Anda, lalu coba lagi.
+            {kasir
+              ? "Versi baru belum berhasil dipasang. Pastikan komputer Pusat menyala dan KasirJet terbuka di sana, lalu coba lagi."
+              : "Versi baru belum berhasil diunduh. Periksa koneksi internet Anda, lalu coba lagi."}
           </p>
         )}
 
